@@ -1296,6 +1296,12 @@ async function flushCbtIncomplete(cbt=state.cbt){
   try{await cbt.incompletePromise}catch{}
   if(!cbt.submitted&&cbt.incompleteRegistered&&!cbtIncompleteCancelled.has(String(cbt.attemptId)))upsertCbtIncompleteMeta(cbt,{notify:true});
 }
+function readCbtHistoryMeta(){
+  try{const parsed=JSON.parse(localStorage.getItem(CBT_HISTORY_META_KEY)||"[]");return Array.isArray(parsed)?parsed:[]}catch{return[]}
+}
+function writeCbtHistoryMeta(next){
+  try{localStorage.setItem(CBT_HISTORY_META_KEY,JSON.stringify(Array.isArray(next)?next:[]))}catch{}
+}
 function setCbtHistoryTags(id,tags){
   const key=String(id||"");
   if(!key)return;
@@ -6052,6 +6058,7 @@ function upsertStylusHubCard(test,merged,xpath){
     category:String(test?.category||""),
     sourceLabel:String(test?.sourceLabel||""),
     subjects,chapters,chapterCount:chapters.size,
+    tags:Array.isArray(prev?.tags)?prev.tags:[],
     createdAt:prev?.createdAt||Date.now(),
     updatedAt:Date.now(),
     ...counts
@@ -6462,6 +6469,7 @@ function setStylusHubCardTags(id,tags){
   const clean=[...new Set((Array.isArray(tags)?tags:[]).map(t=>String(t||"").trim().slice(0,28)).filter(Boolean))].slice(0,12);
   const next=getStylusHubCards().map(c=>String(c.id)===sid?{...c,tags:clean,updatedAt:Date.now()}:c);
   try{localStorage.setItem(SH_CARDS_KEY,JSON.stringify(next))}catch{}
+  stylusHubState.cards=next;
   try{window.BackupManager?.markDirty?.()}catch{}
   renderStylusHub();
 }
