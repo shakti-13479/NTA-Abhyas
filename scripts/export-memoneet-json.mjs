@@ -1,12 +1,13 @@
 /**
- * Exports data/memoneet/*.db (+ ncert_pages/*.json) into compact per-chapter
- * static JSON files under public/data/memoneet/ for zero-lag deployment on
- * Vercel, Railway, Netlify, or any static host (no SQLite runtime required).
+ * Exports data/memoneet/*.db (+ ncert_pages/*.json) into compact, deduplicated,
+ * gzipped per-chapter JSON slices under public/data/memoneet/ (~8-12 MB total)
+ * for instant zero-lag serving on Vercel, Railway, Netlify, or any static host.
  *
  * Usage: node scripts/export-memoneet-json.mjs
  */
 import fs from "node:fs";
 import path from "node:path";
+import zlib from "node:zlib";
 import handler from "../api/memoneet.js";
 
 const OUT_DIR = path.join(process.cwd(), "public", "data", "memoneet");
@@ -25,20 +26,53 @@ function callApi(method, query, body) {
   });
 }
 
+// Compact tuple schema (zero duplication — explanation stored ONCE per question)
+function compactQuestion(q) {
+  const opts = (q.answers || []).map(a => a.body || a.body_html || "");
+  const ci = (q.answers || []).findIndex(a => a.correct);
+  return {
+    i: q.id,
+    u: q.uid,
+    c: q.chapterUid || "",
+    cn: q.chapter || "",
+    t: q.topicUid || "",
+    tn: q.topic || "",
+    b: q.body || "",
+    o: opts,
+    a: ci,
+    e: q.explanation_html || "",
+    qi: q.qImage || "",
+    ei: q.eImage || "",
+    v: q.videoUrl || "",
+    p2: q.ncert22 || "",
+    p3: q.ncert23 || "",
+    d: q.difficulty || "",
+    y: q.quizType || "mcq",
+    n: q.isNpcm ? 1 : 0
+  };
+}
+
+function writeGz(filePath, obj) {
+  const buf = zlib.gzipSync(Buffer.from(JSON.stringify(obj)), { level: 9 });
+  fs.writeFileSync(filePath, buf);
+  return buf.length;
+}
+
+fs.rmSync(OUT_DIR, { recursive: true, force: true });
 fs.mkdirSync(OUT_DIR, { recursive: true });
 
+let totalBytes = 0;
+
 const summary = await callApi("GET", { action: "summary" });
-fs.writeFileSync(path.join(OUT_DIR, "summary.json"), JSON.stringify(summary));
-console.log("Wrote summary.json");
+totalBytes += writeGz(path.join(OUT_DIR, "summary.json.gz"), summary);
 
 for (const subj of SUBJECTS) {
   const tree = await callApi("GET", { action: "tree", subject: subj });
-  fs.writeFileSync(path.join(OUT_DIR, `tree-${subj}.json`), JSON.stringify(tree));
-  console.log(`Wrote tree-${subj}.json (${tree.chapters.length} chapters)`);
+  totalBytes += writeGz(path.join(OUT_DIR, `tree-${subj}.json.gz`), tree);
 
   for (const ed of ["23", "22"]) {
     const pages = await callApi("GET", { action: "pages", subject: subj, edition: ed });
-    fs.writeFileSync(path.join(OUT_DIR, `pages-${subj}-${ed}.json`), JSON.stringify(pages));
+    totalBytes += writeGz(path.join(OUT_DIR, `pages-${subj}-${ed}.json.gz`), pages);
   }
 
   const chDir = path.join(OUT_DIR, subj);
@@ -51,7 +85,7 @@ for (const subj of SUBJECTS) {
       limit: 5000
     });
     const safeUid = String(ch.uid).replace(/[^a-zA-Z0-9_-]/g, "_");
-    fs.writeFileSync(path.join(chDir, `${safeUid}.json`), JSON.stringify(qRes));
+    totalBytes += writeGz(path.join(chDir, `${safeUid}.json.gz`), (qRes.questions || []).map(compactQuestion));
   }
   const npcm = await callApi("POST", {}, {
     action: "questions",
@@ -60,8 +94,8 @@ for (const subj of SUBJECTS) {
     includeNpcm: true,
     limit: 5000
   });
-  fs.writeFileSync(path.join(chDir, "_npcm.json"), JSON.stringify(npcm));
-  console.log(`Exported ${subj} chapter slices + NPCM`);
+  totalBytes += writeGz(path.join(chDir, "_npcm.json.gz"), (npcm.questions || []).map(compactQuestion));
+  console.log(`Exported ${subj} (${tree.chapters.length} chapters + NPCM)`);
 }
 
-console.log(`Done! Static MemoNEET export written to ${OUT_DIR}`);
+console.log(`Done! Total compact gzipped size: ${(totalBytes / 1024 / 1024).toFixed(2)} MB`);

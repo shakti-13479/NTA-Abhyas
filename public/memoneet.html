@@ -166,16 +166,159 @@ button,input,select{font:inherit}
     bSearch: ""
   };
 
+  const staticCache = new Map();
+  let forceStatic = false;
+  async function fetchGzJson(path) {
+    if (staticCache.has(path)) return staticCache.get(path);
+    const r = await fetch(path);
+    if (!r.ok) throw new Error(`Static ${path} HTTP ${r.status}`);
+    let data;
+    const enc = String(r.headers.get("content-encoding") || "").toLowerCase();
+    if (enc.includes("gzip") || typeof DecompressionStream !== "function") {
+      data = await r.json();
+    } else {
+      const ds = new DecompressionStream("gzip");
+      const text = await new Response(r.body.pipeThrough(ds)).text();
+      data = JSON.parse(text);
+    }
+    staticCache.set(path, data);
+    return data;
+  }
+  function expandCompact(q, subj) {
+    const subjLabel = subj.charAt(0).toUpperCase() + subj.slice(1);
+    const labels = ["A", "B", "C", "D"];
+    const badges = [
+      q.p3 ? `NCERT '23: ${q.p3}` : "",
+      q.p2 && q.p2 !== q.p3 ? `NCERT '22: ${q.p2}` : ""
+    ].filter(Boolean);
+    return {
+      id: q.i, uid: q.u, subject: subjLabel, subjectId: subj,
+      section: q.cn || subjLabel, chapter: q.cn || "General", chapterUid: q.c || "",
+      topic: q.tn || "", topicUid: q.t || "",
+      question_code: `MN-${subj.slice(0, 3).toUpperCase()}-${q.u}`,
+      pmarks: 4, nmarks: 1,
+      body: q.b || "", body_html: q.b || "",
+      directive: badges.length ? `<span style="display:inline-block;padding:2px 7px;margin-bottom:4px;background:#fef3c7;color:#92400e;border:1px solid #d97706;border-radius:3px;font-size:10px;font-weight:700">${esc(badges.join(" · "))}</span>` : "",
+      explanation_html: q.e || "", aakashSolution: q.e || "",
+      mediaHtml: q.qi ? `<img src="${esc(q.qi)}" alt="Question diagram" loading="lazy" style="max-width:100%;border-radius:4px;border:1px solid #cbd5e1">` : "",
+      qImage: q.qi || "", eImage: q.ei || "", videoUrl: q.v || "",
+      ncert22: q.p2 || "", ncert23: q.p3 || "",
+      difficulty: q.d || "", quizType: q.y || "mcq", isNpcm: Boolean(q.n),
+      answers: (q.o || []).map((body, idx) => ({
+        code: labels[idx] || String(idx + 1), label: labels[idx] || String(idx + 1),
+        body, body_html: body, correct: idx === q.a, is_correct: idx === q.a,
+        explanation: q.e || "", explanation_html: q.e || ""
+      }))
+    };
+  }
+  async function staticApi(params, postBody) {
+    const p = postBody || params || {};
+    const action = String(p.action || "summary").toLowerCase();
+    if (action === "summary") return fetchGzJson("/data/memoneet/summary.json.gz");
+    if (action === "tree") return fetchGzJson(`/data/memoneet/tree-${String(p.subject || "biology").toLowerCase()}.json.gz`);
+    if (action === "pages") {
+      const subj = String(p.subject || "biology").toLowerCase();
+      const ed = String(p.edition || "23") === "22" ? "22" : "23";
+      const cls = String(p.class || "").trim();
+      const d = await fetchGzJson(`/data/memoneet/pages-${subj}-${ed}.json.gz`);
+      const pages = cls ? (d.pages || []).filter(x => x.page.startsWith(`${cls}-`)) : (d.pages || []);
+      return { ok: true, subject: subj, edition: ed, pages };
+    }
+    if (action === "page") {
+      const subj = String(p.subject || "biology").toLowerCase();
+      const ed = String(p.edition || "23") === "22" ? "22" : "23";
+      const pageKey = String(p.page || "").trim();
+      const tree = await fetchGzJson(`/data/memoneet/tree-${subj}.json.gz`);
+      const pagesD = await fetchGzJson(`/data/memoneet/pages-${subj}-${ed}.json.gz`);
+      const pgMeta = (pagesD.pages || []).find(x => x.page === pageKey);
+      const chObj = pgMeta?.chapterName ? (tree.chapters || []).find(c => c.name === pgMeta.chapterName) : null;
+      const targets = chObj ? [chObj] : (tree.chapters || []).slice(0, 6);
+      const pgNum = String(Number(pageKey.split("-")[1] || pageKey));
+      const matched = [];
+      for (const ch of targets) {
+        const safe = String(ch.uid).replace(/[^a-zA-Z0-9_-]/g, "_");
+        const arr = await fetchGzJson(`/data/memoneet/${subj}/${safe}.json.gz`);
+        for (const q of arr) {
+          const raw = ed === "22" ? q.p2 : q.p3;
+          if (raw && (raw === pageKey || raw.includes(pgNum))) matched.push(expandCompact(q, subj));
+        }
+      }
+      const keyLines = [];
+      const seen = new Set();
+      for (const qItem of matched) {
+        const plain = String(qItem.explanation_html || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+        const s = plain.split(/(?<=[.!?])\s+/)[0] || "";
+        if (s.length >= 25 && s.length <= 240 && !seen.has(s.toLowerCase())) {
+          seen.add(s.toLowerCase());
+          keyLines.push({ qid: qItem.id, topic: qItem.topic || qItem.chapter, text: s, difficulty: qItem.difficulty });
+        }
+      }
+      return { ok: true, subject: subj, edition: ed, page: pageKey, chapterName: pgMeta?.chapterName || subj, questions: matched, keyLines: keyLines.slice(0, 24) };
+    }
+    if (action === "questions") {
+      const subjs = Array.isArray(p.subjects) && p.subjects.length ? p.subjects : [p.subject || "biology"];
+      const chSet = Array.isArray(p.chapterUids) && p.chapterUids.length ? new Set(p.chapterUids.map(String)) : null;
+      const tpSet = Array.isArray(p.topicUids) && p.topicUids.length ? new Set(p.topicUids.map(String)) : null;
+      const diffSet = Array.isArray(p.difficulty) && p.difficulty.length ? new Set(p.difficulty.map(String)) : null;
+      const typeSet = Array.isArray(p.types) && p.types.length ? new Set(p.types.map(x => String(x).toLowerCase())) : null;
+      const exSet = new Set((Array.isArray(p.excludeIds) ? p.excludeIds : []).map(String));
+      const kw = String(p.search || "").trim().toLowerCase();
+      const out = [], ded = new Set();
+      let excludedCount = 0;
+      for (const subjRaw of subjs) {
+        const subj = String(subjRaw).toLowerCase();
+        const tree = await fetchGzJson(`/data/memoneet/tree-${subj}.json.gz`);
+        const npcmOnly = Boolean(typeSet && typeSet.size === 1 && typeSet.has("npcm"));
+        const files = [];
+        if (!npcmOnly) {
+          for (const ch of (tree.chapters || [])) {
+            if (chSet && !chSet.has(ch.uid)) continue;
+            if (tpSet && !(ch.topics || []).some(t => tpSet.has(t.uid))) continue;
+            files.push(`${String(ch.uid).replace(/[^a-zA-Z0-9_-]/g, "_")}.json.gz`);
+          }
+        }
+        if (p.includeNpcm || typeSet?.has("npcm")) files.push("_npcm.json.gz");
+        for (const fn of files) {
+          const arr = await fetchGzJson(`/data/memoneet/${subj}/${fn}`);
+          for (const q of arr) {
+            if (ded.has(q.i)) continue;
+            if (exSet.has(q.i) || exSet.has(q.u)) { excludedCount++; continue; }
+            if (tpSet && !q.n && !tpSet.has(q.t)) continue;
+            if (diffSet && !q.n && !diffSet.has(String(q.d || ""))) continue;
+            if (typeSet && !typeSet.has(String(q.y || "mcq").toLowerCase())) continue;
+            if (p.hasImage && !q.qi) continue;
+            if (p.hasVideo && !q.v) continue;
+            if (kw && !`${q.b || ""} ${q.e || ""} ${q.tn || ""}`.toLowerCase().includes(kw)) continue;
+            ded.add(q.i);
+            out.push(expandCompact(q, subj));
+          }
+        }
+      }
+      if (p.shuffle) {
+        for (let i = out.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [out[i], out[j]] = [out[j], out[i]]; }
+      }
+      const lim = Number(p.limit) > 0 ? Math.min(500, Number(p.limit)) : 300;
+      return { ok: true, totalMatched: out.length, excludedCount, returned: Math.min(out.length, lim), questions: out.slice(0, lim) };
+    }
+    throw new Error(`Unknown action: ${action}`);
+  }
   const api = async (params, postBody = null) => {
-    const url = "/api/memoneet" + (params ? "?" + new URLSearchParams(params).toString() : "");
-    const r = await fetch(url, postBody ? {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(postBody)
-    } : {});
-    const j = await r.json().catch(() => null);
-    if (!r.ok || !j?.ok) throw new Error(j?.error || `HTTP ${r.status}`);
-    return j;
+    if (!forceStatic) {
+      try {
+        const url = "/api/memoneet" + (params ? "?" + new URLSearchParams(params).toString() : "");
+        const r = await fetch(url, postBody ? {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(postBody)
+        } : {});
+        const j = await r.json().catch(() => null);
+        if (r.ok && j?.ok) return j;
+        forceStatic = true;
+      } catch {
+        forceStatic = true;
+      }
+    }
+    return staticApi(params, postBody);
   };
 
   async function ensureSummary() {
