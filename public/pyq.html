@@ -882,7 +882,14 @@ async function runSubjDialog(launchMode="cbt"){
       const cbtData={t:{id:`subj-${subj}`,title:`${subj} PYQ · ${yrDesc}`,marks:picked.length*4,durationMinutes:durMin,isSubjectwise:true,subject:subj},secs:[],qs:picked};
       if(launchMode==="stylushub"){
         const merged=picked.map((q,i)=>pyqToCbtMerged(q,i,cbtData));
-        const test={testName:`${subj} PYQ (${yrDesc})`,durationMinutes:durMin,maxMarks:merged.reduce((sum,q)=>sum+(Number(q.pmarks)||4),0),category:"PYQ"};
+        const locPath=[
+          {label:"Home",module:"abhyas"},
+          {label:"PYQ Studio",module:"pyq"},
+          {label:"Subjectwise",module:"pyq"},
+          {label:subj,module:""},
+          {label:yrDesc,module:""}
+        ];
+        const test={testName:`${subj} PYQ (${yrDesc})`,durationMinutes:durMin,maxMarks:merged.reduce((sum,q)=>sum+(Number(q.pmarks)||4),0),category:"PYQ",locationPath:locPath};
         if(window.parent&&window.parent!==window){
           const shSubjKey=`/pyq/subject/${subj.toLowerCase()}`;
           picked.forEach((q,idx)=>{
@@ -1073,13 +1080,21 @@ function launchPyqCbtInParent(data,title,listedMinutes=0,storageId="",opts={}){
   const rawId=String(storageId||data.t?.id||`pyq-${Date.now()}`);
   const cbtTitle=String(title||data.t?.title||"PYQ Test");
   const durationMinutes=pyqCbtMinutes(data,listedMinutes);
+  const locPath=[
+    {label:"Home",module:"abhyas"},
+    {label:"PYQ Studio",module:"pyq"},
+    data.t?.isSubjectwise?{label:"Subjectwise",module:""}:null,
+    data.t?.subject?{label:String(data.t.subject),module:""}:null,
+    {label:cbtTitle,module:""}
+  ].filter(Boolean);
   const test={
     id:`pyq-${rawId}`,
     testName:cbtTitle,
     title:cbtTitle,
     durationMinutes,
     maxMarks:Number(data.t?.marks)||merged.reduce((sum,q)=>sum+(Number(q.pmarks)||4),0),
-    category:"PYQ"
+    category:"PYQ",
+    locationPath:locPath
   };
   const payload={
     type:"EXTERNAL_LAUNCH_CBT",

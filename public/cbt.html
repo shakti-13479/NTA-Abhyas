@@ -572,9 +572,17 @@ h1{font-family:"Inter",monospace;font-size:clamp(1.7rem,4vw,2.5rem);letter-spaci
       };
       if (target === 'stylushub') {
         if (window.parent && window.parent !== window) {
+          const cTest = {
+            ...(testObj || {}),
+            locationPath: [
+              { label: 'Home', module: 'abhyas' },
+              { label: 'CBT Builder', module: 'cbt' },
+              { label: String(testObj?.testName || 'Custom Mock'), module: '' }
+            ]
+          };
           window.parent.postMessage({
             type: 'OPEN_STYLUSHUB_QUESTIONS',
-            test: testObj,
+            test: cTest,
             merged,
             xpath: `stylushub:custom-cbt:${Date.now()}:${merged.length}`,
             sourceLabel: 'CBT Builder'

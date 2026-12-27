@@ -1212,12 +1212,19 @@
   }
 
   function sendExternalTest(mode, t, merged) {
+    const locPath = [
+      { label: 'Home', module: 'abhyas' },
+      { label: 'Aakash', module: 'aakash' },
+      t.category ? { label: String(t.category), module: '' } : null,
+      (t.title || t.name) ? { label: String(t.title || t.name), module: '' } : null
+    ].filter(Boolean);
     const testObj = {
       id: t.id,
       testName: t.title || t.name || `Aakash Test ${t.id}`,
       title: t.title || t.name,
       durationMinutes: Number(t.durationMinutes) || Math.max(15, merged.length * 2),
-      maxMarks: merged.reduce((s, q) => s + (Number(q.pmarks) || 4), 0)
+      maxMarks: merged.reduce((s, q) => s + (Number(q.pmarks) || 4), 0),
+      locationPath: locPath
     };
     if (!window.parent || window.parent === window) return;
     const xpath = `/aakash/${t.id}`;

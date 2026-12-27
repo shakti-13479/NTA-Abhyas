@@ -1364,9 +1364,17 @@ body.embedded .topbar{display:none}
         qbgen.classList.remove('on');
         if (targetMode === 'stylushub') {
           if (window.parent && window.parent !== window) {
+            const bTest = {
+              ...(testObj || {}),
+              locationPath: [
+                { label: 'Home', module: 'abhyas' },
+                { label: 'Question Bank', module: 'qbank' },
+                { label: String(testObj?.testName || 'Generated Set'), module: '' }
+              ]
+            };
             window.parent.postMessage({
               type: 'OPEN_STYLUSHUB_QUESTIONS',
-              test: testObj,
+              test: bTest,
               merged,
               xpath: `stylushub:qbank:${Date.now()}:${sampleOpts.seed}:${merged.length}`,
               sourceLabel: 'Question Bank'

@@ -2954,7 +2954,16 @@ window.MathJax = {
       npgen.classList.remove('on');
       if (isMaximized) await setMaximized(false);
       if (window.parent && window.parent !== window) {
-        window.parent.postMessage({ type: 'OPEN_STYLUSHUB_QUESTIONS', test: payload.test, merged: payload.merged, xpath: `stylushub:${payload.xpath}`, sourceLabel: 'NeetPrep' }, location.origin);
+        const npTest = {
+          ...(payload.test || {}),
+          locationPath: [
+            { label: 'Home', module: 'abhyas' },
+            { label: 'NeetPrep', module: 'neetprep' },
+            { label: 'Live Question Bank', module: 'neetprep' },
+            { label: String(payload.test?.testName || 'Generated Set'), module: '' }
+          ]
+        };
+        window.parent.postMessage({ type: 'OPEN_STYLUSHUB_QUESTIONS', test: npTest, merged: payload.merged, xpath: `stylushub:${payload.xpath}`, sourceLabel: 'NeetPrep' }, location.origin);
       } else {
         alert('Open NeetPrep inside Q-Hub to use StylusHub.');
       }
