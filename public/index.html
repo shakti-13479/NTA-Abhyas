@@ -233,6 +233,8 @@ body{font-family:"Space Mono","Courier New",monospace;background-color:var(--bg)
 .sh-chip{flex:none;padding:4px 10px;border:2px solid #1e1a17;background:#fffaf0;color:#1e1a17;font:800 10px "Space Mono",monospace;cursor:pointer;box-shadow:2px 2px 0 #dcc58f}
 .sh-chip.on{background:#e0b24a;box-shadow:2px 2px 0 #1e1a17}
 .sh-chip:active{transform:translate(1px,1px);box-shadow:none}
+.sh-chip-sep{flex:none;align-self:center;color:#8a6418;font:800 12px "Space Mono",monospace;padding:0 1px;user-select:none}
+.sh-chip-div{flex:none;align-self:stretch;width:2px;background:#c8b89a;margin:2px 3px}
 .sh-hub{padding:6px 12px 30px;width:100%;max-width:1120px;margin:0 auto}
 .sh-hub #shList{display:flex;flex-direction:column;gap:8px}
 .sh-card{width:100%;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:stretch;border:2px solid #1e1a17;border-left:6px solid #e0b24a;background:#fffaf0;color:#1e1a17;box-shadow:3px 3px 0 #dcc58f;cursor:pointer;touch-action:manipulation;transition:transform .08s,box-shadow .08s,background .08s}
@@ -5378,6 +5380,7 @@ window.addEventListener("message",event=>{
     stylusHubState.activeCardId=null;
     stylusHubState.lastScrollY=0;
     stylusHubState.filter="ALL";
+    stylusHubState.filterPath=[];
     saveStylusHubResume(null,0);
     selectModule("stylushub",{syncUrl:true});
     renderStylusHub();
@@ -5808,7 +5811,7 @@ const SH_SNAP_STORE="snaps";
 const SH_SNAP_LRU_MAX=6;
 const SH_FAB_POS_KEY="qhubStylusHubFabPosV1";
 const SH_RESUME_KEY="qhubStylusHubResumeV1";
-const stylusHubState={cards:[],activeCardId:null,paletteFilter:"all",palettePos:null,filter:"ALL",lastScrollY:0};
+const stylusHubState={cards:[],activeCardId:null,paletteFilter:"all",palettePos:null,filter:"ALL",filterPath:[],lastScrollY:0};
 const stylusSnapMem=new Map();
 function setStylusSnapMem(id,snap){
   const sid=String(id);
@@ -6158,9 +6161,40 @@ function renderStylusHub(){
   stylusHubState.cards=cards;
   const fmtDate=ts=>{try{return new Date(ts).toLocaleString()}catch{return""}};
   const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));
-  const sourceOf=r=>String(r.testName||"Other").replace(/\s*·\s*\d+\s*$/,"").trim()||"Other";
-  const sources=[...new Set(cards.map(sourceOf))].sort();
-  if(stylusHubState.filter!=="ALL"&&!sources.includes(stylusHubState.filter))stylusHubState.filter="ALL";
+  const locSegmentsOf=r=>{
+    const trail=buildCardLocationTrail(r);
+    const cleanTitle=formatCleanCardName(r?.testName||"").toLowerCase();
+    let segs=trail.map(t=>String(t?.label||"").trim()).filter(l=>l&&l.toLowerCase()!=="home");
+    if(segs.length>1&&segs[segs.length-1].toLowerCase()===cleanTitle)segs.pop();
+    else if(segs.length>3)segs=segs.slice(0,-1);
+    segs=segs.filter((s,i)=>i===0||s.toLowerCase()!==segs[i-1].toLowerCase());
+    return segs.slice(0,4);
+  };
+  const cardMatchesPath=(r,fp)=>{
+    if(!fp.length)return true;
+    const segs=locSegmentsOf(r);
+    return fp.every((lbl,i)=>(segs[i]||"").toLowerCase()===lbl.toLowerCase());
+  };
+  let filterPath=Array.isArray(stylusHubState.filterPath)?[...stylusHubState.filterPath]:[];
+  while(filterPath.length&&!cards.some(r=>cardMatchesPath(r,filterPath)))filterPath.pop();
+  stylusHubState.filterPath=filterPath;
+  const pathCards=cards.filter(r=>cardMatchesPath(r,filterPath));
+  const childMap=new Map();
+  for(const r of pathCards){
+    const seg=locSegmentsOf(r)[filterPath.length];
+    if(!seg)continue;
+    const k=seg.toLowerCase();
+    const cur=childMap.get(k);
+    if(cur)cur.count++;
+    else childMap.set(k,{label:seg,count:1});
+  }
+  const childChips=[...childMap.values()].sort((a,b)=>b.count-a.count||a.label.localeCompare(b.label));
+  const pathCountAt=idx=>cards.filter(r=>cardMatchesPath(r,filterPath.slice(0,idx+1))).length;
+  const chipsHtml=cards.length?`<div class="sh-chips" id="shChips">`
+    +`<button type="button" class="sh-chip${filterPath.length?"":" on"}" data-sh-path-idx="-1">ALL (${cards.length})</button>`
+    +filterPath.map((lbl,i)=>`<span class="sh-chip-sep" aria-hidden="true">›</span><button type="button" class="sh-chip${i===filterPath.length-1?" on":""}" data-sh-path-idx="${i}" title="${i===filterPath.length-1?"Tap to go up one level":"Filter to "+esc(lbl)}">${esc(lbl)} (${pathCountAt(i)})</button>`).join("")
+    +(childChips.length?(filterPath.length?`<span class="sh-chip-div" aria-hidden="true"></span>`:"")+childChips.map(c=>`<button type="button" class="sh-chip" data-sh-child="${esc(c.label)}">${esc(c.label)} (${c.count})</button>`).join(""):"")
+    +`</div>`:"";
   const q=String(stylusHubState.search||"").trim().toLowerCase();
   const activeTagF=String(stylusHubState.tagFilter||"").trim().toLowerCase();
   const SH_QUICK_TAGS=[["","#All"],["Revision","#Revision"],["Weak","#Weak"],["Doubt","#Doubt"],["Unsolved","#Unsolved"],["Imp","#Imp"]];
@@ -6170,16 +6204,15 @@ function renderStylusHub(){
     if(tf==="imp")return list.includes("imp")||list.includes("important");
     return list.includes(tf);
   };
-  const shown=cards.filter(r=>{
-    if(stylusHubState.filter!=="ALL"&&sourceOf(r)!==stylusHubState.filter)return false;
+  const shown=pathCards.filter(r=>{
     if(!cardMatchesTag(r,activeTagF))return false;
     if(!q)return true;
-    const hay=[r.testName,...(r.subjects||[]).map(s=>s.name),...(Array.isArray(r.tags)?r.tags:[])].join(" ").toLowerCase();
+    const hay=[r.testName,...locSegmentsOf(r),...(r.subjects||[]).map(s=>s.name),...(Array.isArray(r.tags)?r.tags:[])].join(" ").toLowerCase();
     return hay.includes(q);
   });
   $("#app").innerHTML=`<section class="sh-shell" id="stylushubShell">
     <header class="sh-bar"><b>🖊 STYLUSHUB</b><button class="sh-max" type="button" id="shMaxBtn" title="Maximize" aria-label="Maximize"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H3v5M16 3h5v5M3 16v5h5M21 16v5h-5"/></svg></button></header>
-    ${cards.length?`<div class="sh-chips" id="shChips">${[["ALL",cards.length],...sources.map(src=>[src,cards.filter(r=>sourceOf(r)===src).length])].map(([label,count])=>`<button type="button" class="sh-chip${stylusHubState.filter===label?" on":""}" data-sh-filter="${esc(label)}">${esc(label)} (${count})</button>`).join("")}</div>`:""}
+    ${chipsHtml}
     <div class="sh-hub">
       ${cards.length?`<div class="sh-search-row">
         <div class="sh-search-wrap"><span aria-hidden="true">🔍</span><input id="shSearchInput" type="search" placeholder="Search title or tags…" value="${esc(stylusHubState.search||"")}" aria-label="Search StylusHub cards">${q?`<button type="button" class="sh-search-clr" id="shSearchClr" title="Clear search">×</button>`:""}</div>
@@ -6229,10 +6262,21 @@ function renderStylusHub(){
     renderStylusHub();
   });
   $("#shChips")?.addEventListener("click",e=>{
-    const chip=e.target.closest("[data-sh-filter]");
-    if(!chip)return;
-    stylusHubState.filter=chip.dataset.shFilter;
-    renderStylusHub();
+    const pb=e.target.closest("[data-sh-path-idx]");
+    if(pb){
+      const idx=Number(pb.dataset.shPathIdx);
+      const cur=Array.isArray(stylusHubState.filterPath)?stylusHubState.filterPath:[];
+      stylusHubState.filterPath=idx<0?[]:(idx===cur.length-1?cur.slice(0,-1):cur.slice(0,idx+1));
+      renderStylusHub();
+      return;
+    }
+    const cb=e.target.closest("[data-sh-child]");
+    if(cb){
+      const cur=Array.isArray(stylusHubState.filterPath)?[...stylusHubState.filterPath]:[];
+      cur.push(cb.dataset.shChild);
+      stylusHubState.filterPath=cur;
+      renderStylusHub();
+    }
   });
   const shell=$("#stylushubShell"),btn=$("#shMaxBtn");
   btn.onclick=()=>{
