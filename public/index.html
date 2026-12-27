@@ -4733,10 +4733,23 @@ function renderVaultView(){
       const body=modal.querySelector("#aiCfgBody");
       if(body){const sc=body.scrollTop;body.innerHTML=renderCards();body.scrollTop=sc;bindAll()}
     };
+    const checkAllKeys=async()=>{
+      const btn=modal.querySelector("#aiCfgCheckAllBtn");
+      if(btn){btn.disabled=true;btn.textContent="Checking…"}
+      const jobs=[];
+      P.PROVIDERS.forEach(p=>{
+        (keyDrafts[p.id]||[]).forEach((k,i)=>{if(k.trim())jobs.push(checkOneKey(p.id,i))});
+      });
+      await Promise.allSettled(jobs);
+      if(btn){btn.disabled=false;btn.textContent="↻ Check All"}
+    };
     modal.innerHTML=`<div style="width:100%;max-width:740px;max-height:88vh;display:flex;flex-direction:column;background:#18140f;border:2px solid #d49b35;box-shadow:0 24px 60px rgba(0,0,0,.8);overflow:hidden">
       <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 14px;border-bottom:1px solid rgba(212,155,53,.4);color:#f5c35e">
         <b style="font-size:12.5px">🤖 AI CONFIGURATION — ALL FREE PROVIDERS</b>
-        <button type="button" id="aiCfgCloseBtn" style="border:1.5px solid #d49b35;background:#221d18;color:#f6efe2;padding:4px 10px;font:700 10px 'Space Mono',monospace;cursor:pointer">✕ DONE</button>
+        <div style="display:flex;align-items:center;gap:6px;flex:none">
+          <button type="button" id="aiCfgCheckAllBtn" title="Check all saved API keys across all providers" style="border:1.5px solid #d49b35;background:#15120e;color:#f5c35e;padding:4px 10px;font:700 10px 'Space Mono',monospace;cursor:pointer">↻ Check All</button>
+          <button type="button" id="aiCfgCloseBtn" style="border:1.5px solid #d49b35;background:#221d18;color:#f6efe2;padding:4px 10px;font:700 10px 'Space Mono',monospace;cursor:pointer">✕ DONE</button>
+        </div>
       </div>
       <div style="padding:7px 14px;font-size:9.5px;color:#d6cbb8;background:#1d1813;border-bottom:1px solid rgba(212,155,53,.25);display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
         <span>Tap <b>+</b> to add up to 5 auto-rotating keys per provider. Tap any dot to check status.</span>
@@ -4750,9 +4763,11 @@ function renderVaultView(){
       <div id="aiCfgBody" style="flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:10px">${renderCards()}</div>
     </div>`;
     bindAll();
+    modal.querySelector("#aiCfgCheckAllBtn").onclick=checkAllKeys;
     const close=()=>modal.remove();
     modal.querySelector("#aiCfgCloseBtn").onclick=close;
     modal.addEventListener("click",e=>{if(e.target===modal)close();});
+    setTimeout(checkAllKeys,80);
     document.body.appendChild(modal);
   };
   $("#vaultAiConfigCard")?.addEventListener("click",openAiConfigModal);
