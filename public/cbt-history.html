@@ -174,13 +174,48 @@ function render(){
 }
 document.querySelector("#search").oninput=render;
 document.querySelector("#sort").onchange=render;
+function openPremiumDeleteModal({title,itemName,warning,onConfirm}){
+  document.getElementById("qhubDelConfirmModal")?.remove();
+  const ov=document.createElement("div");
+  ov.id="qhubDelConfirmModal";
+  ov.style.cssText="position:fixed;inset:0;z-index:4800;display:grid;place-items:center;padding:16px;background:rgba(10,8,6,.76);backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px);font-family:'Space Mono',ui-monospace,monospace";
+  ov.innerHTML=`<div role="dialog" aria-modal="true" aria-label="${esc(title)}" style="width:100%;max-width:400px;background:#18140f;border:2px solid #d49b35;box-shadow:0 24px 60px rgba(0,0,0,.85);color:#f6efe2;overflow:hidden">
+    <div style="display:flex;align-items:center;gap:10px;padding:12px 15px;border-bottom:1px solid rgba(212,155,53,.35);background:linear-gradient(180deg,rgba(179,38,30,.28),rgba(24,20,15,0))">
+      <span style="width:30px;height:30px;display:grid;place-items:center;border:1.5px solid #ef4444;background:rgba(239,68,68,.18);color:#fca5a5;font-size:15px;flex:none">🗑</span>
+      <div>
+        <div style="font-size:12.5px;font-weight:800;color:#fca5a5;letter-spacing:.03em">${esc(title)}</div>
+        <div style="font-size:9px;color:rgba(246,239,226,.58);margin-top:1px">Syncs deletion to Supabase &amp; Drive backup</div>
+      </div>
+    </div>
+    <div style="padding:14px 15px">
+      <div style="font-size:11.5px;line-height:1.45;color:#f6efe2;padding:9px 10px;background:#221d18;border:1px solid rgba(212,155,53,.3);word-break:break-word"><b>${esc(itemName)}</b></div>
+      <p style="margin:10px 0 0;font-size:10px;line-height:1.45;color:rgba(246,239,226,.72)">${esc(warning)}</p>
+    </div>
+    <div style="display:flex;justify-content:flex-end;gap:8px;padding:11px 15px;border-top:1px solid rgba(212,155,53,.28);background:#14100c">
+      <button type="button" data-qdel-cancel style="padding:7px 14px;border:1.5px solid rgba(246,239,226,.35);background:#221d18;color:#f6efe2;font:700 10.5px 'Space Mono',monospace;cursor:pointer;text-transform:uppercase">Cancel</button>
+      <button type="button" data-qdel-go style="padding:7px 16px;border:1.5px solid #f87171;background:#b3261e;color:#fff;font:800 10.5px 'Space Mono',monospace;cursor:pointer;text-transform:uppercase;box-shadow:2px 2px 0 #000">Delete</button>
+    </div>
+  </div>`;
+  const close=()=>{document.removeEventListener("keydown",onEsc);ov.remove()};
+  const onEsc=e=>{if(e.key==="Escape")close()};
+  ov.addEventListener("click",e=>{if(e.target===ov)close()});
+  ov.querySelector("[data-qdel-cancel]").onclick=close;
+  ov.querySelector("[data-qdel-go]").onclick=()=>{close();onConfirm?.()};
+  document.addEventListener("keydown",onEsc);
+  document.body.appendChild(ov);
+}
 document.querySelector("#list").onclick=event=>{
   const del=event.target.closest("[data-history-delete]");
   if(del){
     event.stopPropagation();
     const card=del.closest(".card");
     const name=card?.querySelector(".card-title")?.textContent||"this CBT attempt";
-    if(confirm(`Delete "${name}" and its saved analysis?`))send("CBT_HISTORY_DELETE",del.dataset.historyDelete);
+    openPremiumDeleteModal({
+      title:"DELETE CBT ATTEMPT",
+      itemName:name,
+      warning:"This attempt and its performance analysis will be permanently removed from this device, Supabase Cloud Sync, and your next Drive/ZIP backup.",
+      onConfirm:()=>send("CBT_HISTORY_DELETE",del.dataset.historyDelete)
+    });
     return;
   }
   const action=event.target.closest("[data-history-cbt],[data-history-test]");
@@ -198,7 +233,12 @@ document.querySelector("#incompleteList").onclick=event=>{
   if(del){
     const card=del.closest(".inc-card");
     const name=card?.querySelector(".card-title")?.textContent||"this incomplete CBT";
-    if(confirm(`Delete "${name}" and its saved progress?`))send("CBT_INCOMPLETE_DELETE",del.dataset.incompleteDelete);
+    openPremiumDeleteModal({
+      title:"DELETE INCOMPLETE CBT",
+      itemName:name,
+      warning:"This saved in-progress CBT and its draft answers will be permanently removed.",
+      onConfirm:()=>send("CBT_INCOMPLETE_DELETE",del.dataset.incompleteDelete)
+    });
     return;
   }
   const open=event.target.closest("[data-incomplete-open]");
