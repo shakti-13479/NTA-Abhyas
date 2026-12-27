@@ -52,6 +52,11 @@ button,input,select{font:inherit}
 .card-loc-btn:active{transform:translate(1px,1px);box-shadow:none}
 .card-tags{display:inline-flex;align-items:center;gap:3px;flex-wrap:wrap}
 .card-tag-pill{padding:1px 5px;border:1px solid #8a6418;background:#fcf1cf;color:#6b4b08;font-size:8.5px;font-weight:700;white-space:nowrap}
+.toolbar-split{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:stretch}
+.toolbar-split #search{min-width:0;width:100%;height:36px}
+.tag-filter-row{display:flex;align-items:stretch;gap:5px;overflow-x:auto;height:36px;min-width:0;scrollbar-width:thin}
+.tag-fchip{flex:0 0 auto;display:inline-flex;align-items:center;padding:0 9px;height:100%;border:2px solid var(--ink);background:#f4eddc;color:var(--ink);font:700 10px "Space Mono",ui-monospace,monospace;cursor:pointer;white-space:nowrap;box-shadow:2px 2px 0 var(--shade)}
+.tag-fchip.on{background:var(--gold);color:#161310;box-shadow:1px 1px 0 #000}
 .card-score small{color:#f5ebd7;font-size:8px;letter-spacing:.07em}
 .card-score b{font-size:13px}
 .card-score i{color:#c8b99f;font-size:10px;font-style:normal;font-weight:400}
@@ -96,8 +101,17 @@ button,input,select{font:inherit}
     <div class="hub-title"><h1>CBT HUB</h1><small>ATTEMPT HISTORY</small></div>
     <div class="hub-count"><b id="total">0</b> ATTEMPTS</div>
   </header>
-  <div class="toolbar">
-    <input id="search" type="search" placeholder="Search test name, subject, or tags…" aria-label="Search CBT attempts">
+  <div class="toolbar toolbar-split">
+    <input id="search" type="search" placeholder="Search title or tags…" aria-label="Search CBT attempts">
+    <div class="tag-filter-row" id="cbtTagFilterRow">
+      <button type="button" class="tag-fchip" data-cbt-tf="revision">#Revision</button>
+      <button type="button" class="tag-fchip" data-cbt-tf="weak">#Weak</button>
+      <button type="button" class="tag-fchip" data-cbt-tf="doubt">#Doubt</button>
+      <button type="button" class="tag-fchip" data-cbt-tf="unsolved">#Unsolved</button>
+      <button type="button" class="tag-fchip" data-cbt-tf="imp">#Imp</button>
+    </div>
+  </div>
+  <div style="display:flex;justify-content:flex-end;margin:-6px 0 8px">
     <select id="sort" aria-label="Sort CBT attempts"><option value="new">NEWEST</option><option value="score">SCORE</option><option value="questions">QUESTIONS</option></select>
   </div>
   <section id="incompleteWrap" aria-label="Incomplete CBT attempts" hidden>
@@ -112,7 +126,7 @@ const META="qhubCbtHistoryMetaV1";
 const INC_META="qhubCbtIncompleteMetaV1";
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmtDate=value=>{try{return new Intl.DateTimeFormat(undefined,{dateStyle:"medium",timeStyle:"short"}).format(new Date(value))}catch{return "Unknown date"}};
-let records=[],incomplete=[];
+let records=[],incomplete=[],activeTagFilter="";
 function send(type,id,extra){parent.postMessage({type,id,...(extra||{})},location.origin)}
 function readList(key){try{const value=JSON.parse(localStorage.getItem(key)||"[]");return Array.isArray(value)?value.filter(item=>item&&typeof item==="object"&&item.id):[]}catch{return[]}}
 function load(){records=readList(META);incomplete=readList(INC_META);renderIncomplete();render()}
@@ -146,7 +160,13 @@ function renderIncomplete(){
 }
 function render(){
   const query=document.querySelector("#search").value.trim().toLowerCase(),sort=document.querySelector("#sort").value;
-  let rows=records.filter(r=>!query||[r.testName,...(r.subjects||[]).map(s=>s.name),...(Array.isArray(r.tags)?r.tags:[])].join(" ").toLowerCase().includes(query));
+  const matchesTag=r=>{
+    if(!activeTagFilter)return true;
+    const list=(Array.isArray(r.tags)?r.tags:[]).map(x=>String(x||"").toLowerCase());
+    if(activeTagFilter==="imp")return list.includes("imp")||list.includes("important");
+    return list.includes(activeTagFilter);
+  };
+  let rows=records.filter(r=>matchesTag(r)&&(!query||[r.testName,...(r.subjects||[]).map(s=>s.name),...(Array.isArray(r.tags)?r.tags:[])].join(" ").toLowerCase().includes(query)));
   rows.sort((a,b)=>sort==="score"?(Number(b.score)/(Number(b.maxMarks)||1)-Number(a.score)/(Number(a.maxMarks)||1)):sort==="questions"?Number(b.questionCount)-Number(a.questionCount):new Date(b.submittedAt)-new Date(a.submittedAt));
   document.querySelector("#total").textContent=records.length;
   const list=document.querySelector("#list"),head=document.querySelector("#historyHead");
@@ -188,6 +208,14 @@ function render(){
 }
 document.querySelector("#search").oninput=render;
 document.querySelector("#sort").onchange=render;
+document.querySelector("#cbtTagFilterRow").onclick=event=>{
+  const b=event.target.closest("[data-cbt-tf]");
+  if(!b)return;
+  const v=b.dataset.cbtTf;
+  activeTagFilter=activeTagFilter===v?"":v;
+  document.querySelectorAll("[data-cbt-tf]").forEach(el=>el.classList.toggle("on",el.dataset.cbtTf===activeTagFilter));
+  render();
+};
 function openPremiumDeleteModal({title,itemName,warning,onConfirm}){
   document.getElementById("qhubDelConfirmModal")?.remove();
   const ov=document.createElement("div");
@@ -221,7 +249,7 @@ function openPremiumDeleteModal({title,itemName,warning,onConfirm}){
 function openPremiumTagModal({itemName,tags,onSave}){
   document.getElementById("qhubTagModal")?.remove();
   let list=[...new Set((Array.isArray(tags)?tags:[]).map(t=>String(t||"").trim()).filter(Boolean))];
-  const QUICK=["Revision","Important","Doubt","Physics","Chemistry","Biology","Mock","Weak"];
+  const QUICK=["Revision","Weak","Doubt","Unsolved","Imp","Important","Physics","Chemistry","Biology","Mock"];
   const ov=document.createElement("div");
   ov.id="qhubTagModal";
   ov.style.cssText="position:fixed;inset:0;z-index:4800;display:grid;place-items:center;padding:16px;background:rgba(10,8,6,.76);backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px);font-family:'Space Mono',ui-monospace,monospace";

@@ -254,10 +254,14 @@ body{font-family:"Space Mono","Courier New",monospace;background-color:var(--bg)
 .sh-card .card-loc-btn:active{transform:translate(1px,1px);box-shadow:none}
 .sh-card .card-tags{display:inline-flex;align-items:center;gap:3px;flex-wrap:wrap}
 .sh-card .card-tag-pill{padding:1px 5px;border:1px solid #8a6418;background:#fcf1cf;color:#6b4b08;font-size:8.5px;font-weight:700;white-space:nowrap}
-.sh-search-wrap{display:flex;align-items:center;gap:6px;margin:0 0 10px;padding:6px 10px;border:2px solid #1e1a17;background:#fffaf0;box-shadow:3px 3px 0 #dcc58f}
-.sh-search-wrap input{flex:1;min-width:0;border:0;background:transparent;color:#1e1a17;font:700 11.5px "Space Mono",ui-monospace,monospace;outline:none}
+.sh-search-row{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:stretch;margin:0 0 10px}
+.sh-search-wrap{display:flex;align-items:center;gap:6px;margin:0;padding:0 9px;height:36px;border:2px solid #1e1a17;background:#fffaf0;box-shadow:3px 3px 0 #dcc58f;min-width:0}
+.sh-search-wrap input{flex:1;min-width:0;border:0;background:transparent;color:#1e1a17;font:700 11px "Space Mono",ui-monospace,monospace;outline:none}
 .sh-search-wrap input::placeholder{color:#8a7f6d;font-weight:400}
-.sh-search-clr{border:1px solid #8a6418;background:#f4eddc;color:#1e1a17;width:20px;height:20px;padding:0;font-size:11px;cursor:pointer;display:grid;place-items:center}
+.sh-search-clr{border:1px solid #8a6418;background:#f4eddc;color:#1e1a17;width:20px;height:20px;padding:0;font-size:11px;cursor:pointer;display:grid;place-items:center;flex:none}
+.sh-tag-filter-row{display:flex;align-items:stretch;gap:5px;overflow-x:auto;height:36px;min-width:0;scrollbar-width:thin}
+.sh-tag-fchip{flex:0 0 auto;display:inline-flex;align-items:center;padding:0 9px;height:100%;border:2px solid #1e1a17;background:#f4eddc;color:#1e1a17;font:700 10px "Space Mono",ui-monospace,monospace;cursor:pointer;white-space:nowrap;box-shadow:2px 2px 0 #dcc58f}
+.sh-tag-fchip.on{background:#e0b24a;color:#161310;border-color:#1e1a17;box-shadow:1px 1px 0 #000}
 .sh-card .card-score small{color:#f5ebd7;font-size:8px;letter-spacing:.07em}
 .sh-card .card-score i{color:#c8b99f;font-size:10px;font-style:normal;font-weight:400}
 .sh-card .card-meta{grid-area:meta;display:flex;align-items:center;gap:5px 8px;flex-wrap:wrap;min-width:0;font-size:10px;line-height:1.35}
@@ -6158,8 +6162,17 @@ function renderStylusHub(){
   const sources=[...new Set(cards.map(sourceOf))].sort();
   if(stylusHubState.filter!=="ALL"&&!sources.includes(stylusHubState.filter))stylusHubState.filter="ALL";
   const q=String(stylusHubState.search||"").trim().toLowerCase();
+  const activeTagF=String(stylusHubState.tagFilter||"").trim().toLowerCase();
+  const SH_QUICK_TAGS=[["Revision","#Revision"],["Weak","#Weak"],["Doubt","#Doubt"],["Unsolved","#Unsolved"],["Imp","#Imp"]];
+  const cardMatchesTag=(r,tf)=>{
+    if(!tf)return true;
+    const list=(Array.isArray(r.tags)?r.tags:[]).map(x=>String(x||"").toLowerCase());
+    if(tf==="imp")return list.includes("imp")||list.includes("important");
+    return list.includes(tf);
+  };
   const shown=cards.filter(r=>{
     if(stylusHubState.filter!=="ALL"&&sourceOf(r)!==stylusHubState.filter)return false;
+    if(!cardMatchesTag(r,activeTagF))return false;
     if(!q)return true;
     const hay=[r.testName,...(r.subjects||[]).map(s=>s.name),...(Array.isArray(r.tags)?r.tags:[])].join(" ").toLowerCase();
     return hay.includes(q);
@@ -6168,7 +6181,10 @@ function renderStylusHub(){
     <header class="sh-bar"><b>🖊 STYLUSHUB</b><button class="sh-max" type="button" id="shMaxBtn" title="Maximize" aria-label="Maximize"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H3v5M16 3h5v5M3 16v5h5M21 16v5h-5"/></svg></button></header>
     ${cards.length?`<div class="sh-chips" id="shChips">${[["ALL",cards.length],...sources.map(src=>[src,cards.filter(r=>sourceOf(r)===src).length])].map(([label,count])=>`<button type="button" class="sh-chip${stylusHubState.filter===label?" on":""}" data-sh-filter="${esc(label)}">${esc(label)} (${count})</button>`).join("")}</div>`:""}
     <div class="sh-hub">
-      ${cards.length?`<div class="sh-search-wrap"><span aria-hidden="true">🔍</span><input id="shSearchInput" type="search" placeholder="Search title, subject, or tags…" value="${esc(stylusHubState.search||"")}" aria-label="Search StylusHub cards">${q?`<button type="button" class="sh-search-clr" id="shSearchClr" title="Clear search">×</button>`:""}</div>`:""}
+      ${cards.length?`<div class="sh-search-row">
+        <div class="sh-search-wrap"><span aria-hidden="true">🔍</span><input id="shSearchInput" type="search" placeholder="Search title or tags…" value="${esc(stylusHubState.search||"")}" aria-label="Search StylusHub cards">${q?`<button type="button" class="sh-search-clr" id="shSearchClr" title="Clear search">×</button>`:""}</div>
+        <div class="sh-tag-filter-row" id="shTagFilterRow">${SH_QUICK_TAGS.map(([val,lbl])=>`<button type="button" class="sh-tag-fchip${activeTagF===val.toLowerCase()?" on":""}" data-sh-tf="${esc(val.toLowerCase())}">${esc(lbl)}</button>`).join("")}</div>
+      </div>`:""}
       <div id="shList">${shown.length?shown.map(r=>{
       const subjects=(r.subjects||[]).map(s=>`${esc(s.name)} ${s.count}`).join(" · ")||`General ${r.questionCount||0}`;
       const displayName=formatCleanCardName(r.testName||"Practice Test");
@@ -6205,6 +6221,13 @@ function renderStylusHub(){
   }
   const shClr=$("#shSearchClr");
   if(shClr)shClr.onclick=()=>{stylusHubState.search="";renderStylusHub();$("#shSearchInput")?.focus()};
+  $("#shTagFilterRow")?.addEventListener("click",e=>{
+    const b=e.target.closest("[data-sh-tf]");
+    if(!b)return;
+    const v=b.dataset.shTf;
+    stylusHubState.tagFilter=stylusHubState.tagFilter===v?"":v;
+    renderStylusHub();
+  });
   $("#shChips")?.addEventListener("click",e=>{
     const chip=e.target.closest("[data-sh-filter]");
     if(!chip)return;
@@ -6484,7 +6507,7 @@ function setStylusHubCardTags(id,tags){
 function openPremiumTagModal({itemName,tags,onSave}){
   document.getElementById("qhubTagModal")?.remove();
   let list=[...new Set((Array.isArray(tags)?tags:[]).map(t=>String(t||"").trim()).filter(Boolean))];
-  const QUICK=["Revision","Important","Doubt","Physics","Chemistry","Biology","Mock","Weak"];
+  const QUICK=["Revision","Weak","Doubt","Unsolved","Imp","Important","Physics","Chemistry","Biology","Mock"];
   const ov=document.createElement("div");
   ov.id="qhubTagModal";
   ov.style.cssText="position:fixed;inset:0;z-index:4800;display:grid;place-items:center;padding:16px;background:rgba(10,8,6,.76);backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px);font-family:'Space Mono',ui-monospace,monospace";

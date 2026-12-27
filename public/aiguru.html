@@ -12,6 +12,7 @@
 <script src="/ai-providers.js"></script>
 <script src="/chem-render.js"></script>
 <script src="/ai-rich.js"></script>
+<script src="/ai-tts.js"></script>
 <style>
 :root{
   --ink:#1e1a17;--ink2:#27201c;--gold:#e0b24a;--cream:#f5ebd7;--card:#fffaf0;--tan:#f4eddc;--shade:#dcc58f;
@@ -431,7 +432,7 @@ button.violet{background:var(--violet);color:#fff}
             ${!isUser ? `<button type="button" class="copy-msg-btn" data-copy-idx="${idx}" title="Copy response">📋</button>` : ''}
             <div class="msg-body">${isUser ? `<p>${esc(m.text)}</p>` : formatBotHtml(m.text)}${m.img ? `<img src="${esc(m.img)}" alt="">` : ''}${vids}</div>
             ${followHtml}
-            <div class="msg-meta"><span>${esc(m.time || '')}</span>${fbHtml}</div>
+            <div class="msg-meta"><span>${esc(m.time || '')}</span>${!isUser && (m.text || '').length > 12 ? `<button type="button" class="qhub-tts-btn" data-tts-idx="${idx}" title="Read aloud (natural TTS)">🔊</button>` : ''}${fbHtml}</div>
           </div>
         </div>`;
       }).join('') + (state.sending
@@ -1348,6 +1349,13 @@ button.violet{background:var(--violet);color:#fff}
   };
 
   $('chatThread').addEventListener('click', async e => {
+    const ttsBtn = e.target.closest('[data-tts-idx]');
+    if (ttsBtn) {
+      const idx = Number(ttsBtn.dataset.ttsIdx);
+      const m = state.messages[idx];
+      if (m?.text && window.QHubTts?.toggle) window.QHubTts.toggle(`msg_${idx}`, m.text, ttsBtn);
+      return;
+    }
     const fuBtn = e.target.closest('[data-fu]');
     if (fuBtn) {
       if (state.sending) return;
