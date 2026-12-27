@@ -19,8 +19,8 @@
       placeholder: "AIza...",
       url: "https://aistudio.google.com/apikey",
       vision: true,
-      defaultModel: "gemini-2.5-flash",
-      models: ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash"],
+      defaultModel: "gemini-flash-lite-latest",
+      models: ["gemini-flash-lite-latest", "gemini-flash-latest", "gemini-3.5-flash-lite", "gemini-3.5-flash", "gemini-3.1-flash-lite", "gemini-2.5-flash", "gemma-4-31b-it"],
       steps: [
         "Open Google AI Studio and sign in with your Google account.",
         "Tap 'Create API key' (free tier, no card needed).",
@@ -37,8 +37,8 @@
       placeholder: "gsk_...",
       url: "https://console.groq.com/keys",
       vision: true,
-      defaultModel: "llama-3.3-70b-versatile",
-      models: ["llama-3.3-70b-versatile", "llama-3.1-8b-instant", "qwen/qwen3-32b"],
+      defaultModel: "openai/gpt-oss-120b",
+      models: ["openai/gpt-oss-120b", "qwen/qwen3.8-27b", "openai/gpt-oss-20b"],
       steps: [
         "Open Groq Console and sign in with Google or GitHub.",
         "Go to API Keys → 'Create API Key' and give it any name.",
@@ -54,10 +54,10 @@
       envKey: "GITHUB_MODELS_TOKEN",
       placeholder: "github_pat_... or ghp_...",
       url: "https://github.com/settings/personal-access-tokens/new",
-      endpoint: "https://models.inference.ai.azure.com/chat/completions",
+      endpoint: "https://models.github.ai/inference/chat/completions",
       vision: true,
-      defaultModel: "gpt-4o",
-      models: ["gpt-4o", "gpt-4o-mini", "DeepSeek-R1", "Meta-Llama-3.3-70B-Instruct", "Phi-4", "Mistral-Large-2411"],
+      defaultModel: "openai/gpt-4o-mini",
+      models: ["openai/gpt-4o-mini", "openai/gpt-4o", "openai/gpt-4.1-mini", "meta/Llama-3.3-70B-Instruct", "microsoft/Phi-4", "deepseek/DeepSeek-R1"],
       steps: [
         "Sign in to GitHub → Settings → Developer settings → Personal access tokens → Fine-grained tokens.",
         "Click 'Generate new token', name it 'Q-Hub', set Expiration (e.g. 90 days or No expiration).",
@@ -76,14 +76,14 @@
       url: "https://openrouter.ai/keys",
       endpoint: "https://openrouter.ai/api/v1/chat/completions",
       vision: false,
-      defaultModel: "deepseek/deepseek-r1:free",
+      defaultModel: "nvidia/nemotron-3.5-lightning:free",
       models: [
-        "deepseek/deepseek-r1:free",
-        "deepseek/deepseek-chat-v3-0324:free",
-        "meta-llama/llama-3.3-70b-instruct:free",
-        "google/gemma-3-27b-it:free",
-        "qwen/qwen3-235b-a22b:free",
-        "mistralai/mistral-small-3.1-24b-instruct:free"
+        "nvidia/nemotron-3.5-lightning:free",
+        "google/gemma-4-31b-it:free",
+        "google/gemma-4-26b-a4b-it:free",
+        "nvidia/nemotron-3-ultra-550b-a55b:free",
+        "z-ai/glm-5.3:free",
+        "nvidia/nemotron-3.5-super-vl:free"
       ],
       steps: [
         "Open OpenRouter and sign in with Google or GitHub.",
@@ -159,8 +159,8 @@
       url: "https://build.nvidia.com/",
       endpoint: "https://integrate.api.nvidia.com/v1/chat/completions",
       vision: false,
-      defaultModel: "meta/llama-3.3-70b-instruct",
-      models: ["meta/llama-3.3-70b-instruct", "deepseek-ai/deepseek-r1", "nvidia/llama-3.1-nemotron-70b-instruct"],
+      defaultModel: "nvidia/nemotron-3.5-lightning-30b-a3b",
+      models: ["nvidia/nemotron-3.5-lightning-30b-a3b", "google/gemma-3-12b-it", "qwen/qwen4-35b-a3b", "nvidia/nemotron-3-ultra-550b-a55b"],
       steps: [
         "Open build.nvidia.com and create a free NVIDIA developer account.",
         "Open any free model → click 'Get API Key' → 'Generate Key'.",

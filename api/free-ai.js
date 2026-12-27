@@ -25,37 +25,40 @@ async function resolveImageData(imageInput) {
   return null;
 }
 
-// Ordered priority model chains per provider (best quality/stability first)
+// Ordered priority model chains per provider (verified live active models first)
 const GEMINI_MODELS = [
+  "gemini-flash-lite-latest",
+  "gemini-flash-latest",
+  "gemini-3.5-flash-lite",
+  "gemini-3.5-flash",
+  "gemini-3.1-flash-lite",
   "gemini-2.5-flash",
-  "gemini-2.5-flash-lite",
-  "gemini-2.0-flash",
-  "gemini-1.5-flash"
+  "gemma-4-31b-it"
 ];
 
 const OPENAI_COMPAT = {
   groq: {
     name: "Groq",
     url: "https://api.groq.com/openai/v1/chat/completions",
-    models: ["llama-3.3-70b-versatile", "qwen/qwen3-32b", "llama-3.1-8b-instant"],
-    visionModels: ["meta-llama/llama-4-scout-17b-16e-instruct", "qwen/qwen3.8-27b", "llama-3.2-11b-vision-preview"]
+    models: ["openai/gpt-oss-120b", "qwen/qwen3.8-27b", "openai/gpt-oss-20b"],
+    visionModels: ["qwen/qwen3.8-27b"]
   },
   github: {
     name: "GitHub Models",
-    url: "https://models.inference.ai.azure.com/chat/completions",
-    models: ["gpt-4o", "gpt-4o-mini", "Meta-Llama-3.3-70B-Instruct", "Phi-4", "Mistral-Large-2411", "DeepSeek-R1"],
-    visionModels: ["gpt-4o", "gpt-4o-mini"]
+    url: "https://models.github.ai/inference/chat/completions",
+    models: ["openai/gpt-4o-mini", "openai/gpt-4o", "openai/gpt-4.1-mini", "meta/Llama-3.3-70B-Instruct", "microsoft/Phi-4", "deepseek/DeepSeek-R1"],
+    visionModels: ["openai/gpt-4o-mini", "openai/gpt-4o"]
   },
   openrouter: {
     name: "OpenRouter",
     url: "https://openrouter.ai/api/v1/chat/completions",
     models: [
-      "deepseek/deepseek-chat-v3-0324:free",
-      "meta-llama/llama-3.3-70b-instruct:free",
-      "deepseek/deepseek-r1:free",
-      "google/gemma-3-27b-it:free",
-      "qwen/qwen3-235b-a22b:free",
-      "mistralai/mistral-small-3.1-24b-instruct:free"
+      "nvidia/nemotron-3.5-lightning:free",
+      "google/gemma-4-31b-it:free",
+      "google/gemma-4-26b-a4b-it:free",
+      "nvidia/nemotron-3-ultra-550b-a55b:free",
+      "z-ai/glm-5.3:free",
+      "nvidia/nemotron-3.5-super-vl:free"
     ],
     extraHeaders: { "HTTP-Referer": "https://localhost:3006", "X-Title": "Q-Hub AI Guru" }
   },
@@ -78,16 +81,21 @@ const OPENAI_COMPAT = {
   nvidia: {
     name: "NVIDIA NIM",
     url: "https://integrate.api.nvidia.com/v1/chat/completions",
-    models: ["meta/llama-3.3-70b-instruct", "nvidia/llama-3.1-nemotron-70b-instruct", "deepseek-ai/deepseek-r1"]
+    models: [
+      "nvidia/nemotron-3.5-lightning-30b-a3b",
+      "google/gemma-3-12b-it",
+      "qwen/qwen4-35b-a3b",
+      "nvidia/nemotron-3-ultra-550b-a55b"
+    ]
   }
 };
 
 function isRetryableModelError(status, msg) {
-  if ([404, 408, 429, 500, 502, 503, 504].includes(Number(status))) return true;
-  return /no longer available|not found|does not exist|deprecated|rate limit|overloaded|capacity|temporarily|quota|model|multiturn|not enabled|not supported|unsupported|invalid model|permission/i.test(String(msg || ""));
+  if ([404, 408, 410, 429, 500, 502, 503, 504].includes(Number(status))) return true;
+  return /no longer available|not found|does not exist|deprecated|rate limit|overloaded|capacity|temporarily|quota|model|multiturn|not enabled|not supported|unsupported|invalid model|permission|unavailable for free/i.test(String(msg || ""));
 }
 
-const NON_CHAT_MODEL_RE = /tts|audio|speech|image|imagen|veo|embed|whisper|guard|moderation|aqa|robotics|computer-use|transcrib|rerank/i;
+const NON_CHAT_MODEL_RE = /tts|audio|speech|image|imagen|veo|embed|whisper|guard|moderation|aqa|robotics|computer-use|transcrib|rerank|orpheus|safeguard|allam|lyria|banana/i;
 
 function uniqueList(arr) {
   return [...new Set(arr.filter(Boolean).map(x => String(x).trim()).filter(Boolean))];
@@ -155,7 +163,7 @@ export default async function handler(req, res) {
         return { ok: r.ok, status: r.status, data, err: data?.error?.message || `Gemini HTTP ${r.status}` };
       };
 
-      const candidates = uniqueList([requestedModel, ...GEMINI_MODELS]);
+      const candidates = uniqueList([...(requestedModel && GEMINI_MODELS.includes(requestedModel) ? [requestedModel] : []), ...GEMINI_MODELS]);
       let lastRes = null;
       for (let i = 0; i < candidates.length; i++) {
         const model = candidates[i];
@@ -230,9 +238,10 @@ export default async function handler(req, res) {
       messages.push({ role: "user", content: text || "Please explain." });
     }
 
+    // Put user's requested model first only if it's not a known retired slug; then cascade through verified live models
     const candidates = (imgData && hasVision)
       ? uniqueList([...(requestedModel && cfg.visionModels.includes(requestedModel) ? [requestedModel] : []), ...cfg.visionModels])
-      : uniqueList([requestedModel, ...cfg.models]);
+      : uniqueList([...(requestedModel && cfg.models.includes(requestedModel) ? [requestedModel] : []), ...cfg.models]);
 
     const callOpenAi = async model => {
       const r = await fetch(cfg.url, {
@@ -245,9 +254,14 @@ export default async function handler(req, res) {
         body: JSON.stringify({ model, messages, max_tokens: 2048, temperature: 0.3 }),
         signal: AbortSignal.timeout(25000)
       });
-      const data = await r.json().catch(() => null);
+      const rawText = await r.text();
+      let data = null;
+      try { data = JSON.parse(rawText); } catch {}
+      if (!data && provider === "github" && rawText.trim() === "OK") {
+        return { ok: false, status: 410, data: null, err: "GitHub Models API (models.github.ai) was retired by GitHub on July 30, 2026. Use Groq, Gemini, OpenRouter, NVIDIA NIM, or Cloudflare AI instead." };
+      }
       const errMsg = data?.error?.message || data?.errors?.[0]?.message || data?.message || `${cfg.name} HTTP ${r.status}`;
-      return { ok: r.ok, status: r.status, data, err: errMsg };
+      return { ok: r.ok && Boolean(data), status: r.status, data, err: errMsg };
     };
 
     let lastRes = null;
