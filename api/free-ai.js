@@ -60,8 +60,9 @@ const OPENAI_COMPAT = {
     name: "NVIDIA NIM",
     url: "https://integrate.api.nvidia.com/v1/chat/completions",
     models: [
-      "nvidia/nemotron-3.5-lightning-30b-a3b",
       "google/gemma-3-12b-it",
+      "google/gemma-3-4b-it",
+      "nvidia/nemotron-3.5-lightning-30b-a3b",
       "qwen/qwen4-35b-a3b",
       "nvidia/nemotron-3-ultra-550b-a55b"
     ]
@@ -133,7 +134,7 @@ export default async function handler(req, res) {
           body: JSON.stringify({
             system_instruction: { parts: [{ text: sysPrompt }] },
             contents,
-            generationConfig: { temperature: 0.3, maxOutputTokens: 2048 }
+            generationConfig: { temperature: 0.3, maxOutputTokens: 4096 }
           }),
           signal: AbortSignal.timeout(25000)
         });
@@ -229,7 +230,7 @@ export default async function handler(req, res) {
           Authorization: `Bearer ${apiKey}`,
           ...(cfg.extraHeaders || {})
         },
-        body: JSON.stringify({ model, messages, max_tokens: 2048, temperature: 0.3 }),
+        body: JSON.stringify({ model, messages, max_tokens: 4096, temperature: 0.3 }),
         signal: AbortSignal.timeout(25000)
       });
       const rawText = await r.text();

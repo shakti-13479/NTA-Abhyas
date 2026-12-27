@@ -344,14 +344,25 @@
     saveLibrary(list);
   }
 
+  function sanitizeMermaidCode(raw) {
+    return String(raw || "")
+      .replace(/-->\|([^|\n]+)\|>/g, "-->|$1|")
+      .replace(/-\.->\|([^|\n]+)\|>/g, "-.->|$1|")
+      .replace(/==>\|([^|\n]+)\|>/g, "==>|$1|")
+      .replace(/^\s*note\s+"[^"]*"\s*$/gim, "")
+      .trim();
+  }
+
   async function renderMermaidCard(card, mermaid) {
-    const code = card.getAttribute("data-rich-mermaid") || "";
+    const rawCode = card.getAttribute("data-rich-mermaid") || "";
+    const code = sanitizeMermaidCode(rawCode);
     const dark = isDarkMode();
-    if (!card.hasAttribute("data-rich-nolib")) addToLibrary("mermaid", code, inferMermaidTitle(code));
+    const renderId = `qhub_mmd_${Date.now()}_${++uidCounter}`;
     try {
       mermaid.initialize({
         startOnLoad: false,
         securityLevel: "strict",
+        suppressErrorRendering: true,
         theme: dark ? "dark" : "base",
         themeVariables: dark ? {
           primaryColor: "#2a231b",
@@ -371,8 +382,9 @@
           fontFamily: "Space Mono, Inter, sans-serif"
         }
       });
-      const renderId = `qhub_mmd_${Date.now()}_${++uidCounter}`;
       const { svg } = await mermaid.render(renderId, code);
+      // Only save VALID diagrams to Library so broken syntax never pollutes Library
+      if (!card.hasAttribute("data-rich-nolib")) addToLibrary("mermaid", code, inferMermaidTitle(code));
       card.innerHTML = `
         <div class="qhub-rich-hd">
           <span class="qhub-rich-title">◈ Pathway / Flowchart</span>
@@ -390,8 +402,13 @@
       });
       card.setAttribute("data-rich-rendered", "1");
     } catch (err) {
-      card.innerHTML = `<div class="qhub-rich-hd"><span class="qhub-rich-title">◈ Diagram (syntax error)</span></div><div class="qhub-rich-err">${escHtml(code)}</div>`;
+      card.innerHTML = `<div class="qhub-rich-hd"><span class="qhub-rich-title">◈ Diagram (syntax error)</span></div><div class="qhub-rich-err">${escHtml(rawCode)}</div>`;
       card.setAttribute("data-rich-rendered", "1");
+    } finally {
+      // Mermaid 10 can leave stray error bomb SVGs attached to document.body — always remove them!
+      document.getElementById(`d${renderId}`)?.remove();
+      document.getElementById(renderId)?.remove();
+      document.querySelectorAll('[id^="dqhub_mmd_"]').forEach(el => el.remove());
     }
   }
 
