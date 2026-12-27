@@ -124,7 +124,6 @@ button,input,select{font:inherit}
     <div class="section-label">INCOMPLETE <small>Continue or delete saved CBTs</small></div>
     <div id="incompleteList"></div>
   </section>
-  <div id="historyHead" class="section-label" hidden>HISTORY <small>Submitted attempts</small></div>
   <section id="list" aria-label="CBT attempts"></section>
 </main>
 <script>
@@ -210,8 +209,7 @@ function render(){
   let rows=pathRows.filter(r=>matchesTag(r)&&(!query||[r.testName,...locSegmentsOfCbt(r),...(r.subjects||[]).map(s=>s.name),...(Array.isArray(r.tags)?r.tags:[])].join(" ").toLowerCase().includes(query)));
   rows.sort((a,b)=>new Date(b.submittedAt)-new Date(a.submittedAt));
   document.querySelector("#total").textContent=records.length;
-  const list=document.querySelector("#list"),head=document.querySelector("#historyHead");
-  head.hidden=!records.length;
+  const list=document.querySelector("#list");
   if(!rows.length){list.innerHTML=`<div class="empty"><b>${records.length?"NO MATCHING ATTEMPTS":incomplete.length?"NO SUBMITTED ATTEMPTS YET":"NO CBT ATTEMPTS YET"}</b>${records.length?"Try another search or sort option.":"Complete and submit a CBT test and its full analysis will appear here."}</div>`;return}
   list.innerHTML=rows.map(r=>{
     const subjects=(r.subjects||[]).map(s=>`${esc(s.name)} ${s.count}`).join(" · ")||`General ${r.questionCount||0}`;
