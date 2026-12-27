@@ -309,6 +309,7 @@
           <button type="button" class="btn" id="prevBtn">← Previous</button>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
             <button type="button" class="btn dark" id="openCbtBtn">▣ Open in CBT</button>
+            <button type="button" class="btn dark" id="openStylusBtn">🖊 StylusHub</button>
             <button type="button" class="btn pri" id="startBtn">📄 Open as Test Page</button>
           </div>
         </div>`;
@@ -318,6 +319,7 @@
       $('prevBtn').onclick = () => setStep(2);
       $('startBtn').onclick = () => startPractice('test');
       $('openCbtBtn').onclick = () => startPractice('cbt');
+      $('openStylusBtn').onclick = () => startPractice('stylushub');
       return;
     }
 
@@ -335,7 +337,7 @@
           </label>
           <button type="button" class="btn pri" id="pdfBtn">🖨 Print / PDF</button>
           <button type="button" class="btn dark" id="cbtLaunchBtn">▣ CBT</button>
-          <button type="button" class="btn dark" type="button" data-stylushub-btn title="Open StylusHub" aria-label="StylusHub">🖊 StylusHub</button>
+          <button type="button" class="btn dark" id="tvStylusBtn" data-stylushub-btn title="Save &amp; open in StylusHub" aria-label="StylusHub">🖊 StylusHub</button>
         </div>
         <div class="tv-sub">${n} Qs · ${n * 4} marks · ${esc(state.subject?.name || '')} · ${esc(state.language)}</div>
         <div class="qlist">${state.questions.map((q, idx) => {
@@ -391,6 +393,7 @@
       $('ansAtLastChk').onchange = e => { state.ansAtLast = e.target.checked; render(); };
       $('pdfBtn').onclick = openPdfDialog;
       $('cbtLaunchBtn').onclick = sendToCbt;
+      $('tvStylusBtn').onclick = sendToStylusHub;
       st.querySelectorAll('[data-q]').forEach(b => {
         b.onclick = () => {
           const qid = b.dataset.q;
@@ -523,6 +526,7 @@
       }
       if (!state.questions.length) throw new Error('No questions returned for this selection.');
       if (target === 'cbt') sendToCbt();
+      else if (target === 'stylushub') sendToStylusHub();
       else setStep(4);
     } catch (e) {
       $('errBox').textContent = e.message;
@@ -534,6 +538,14 @@
     const test = { title: `Infinite Practice: ${state.subject?.name || 'NEET'} (${merged.length} Qs)`, xpath: `/infinite/${state.testId || Date.now()}` };
     if (window.parent && window.parent !== window) {
       window.parent.postMessage({ type: 'EXTERNAL_LAUNCH_CBT', test, merged, returnModule: 'infinite', xpath: test.xpath }, location.origin);
+    }
+  }
+
+  function sendToStylusHub() {
+    const merged = toAbhyasMerged();
+    const test = { title: `Infinite Practice: ${state.subject?.name || 'NEET'} (${merged.length} Qs)`, xpath: `/infinite/${state.testId || Date.now()}` };
+    if (window.parent && window.parent !== window) {
+      window.parent.postMessage({ type: 'OPEN_STYLUSHUB_QUESTIONS', test: { ...test, testName: test.title }, merged, xpath: `stylushub:${test.xpath}`, sourceLabel: 'PW Infinite' }, location.origin);
     }
   }
 

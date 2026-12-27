@@ -306,6 +306,7 @@
             <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
               <button type="button" class="btn pri" id="openTestViewBtn" ${mappingId ? '' : 'disabled'}>📄 Open Test Page</button>
               <button type="button" class="btn dark" id="openCbtBtn" ${mappingId ? '' : 'disabled'}>▣ Open in CBT</button>
+              <button type="button" class="btn dark" id="openStylusBtn" ${mappingId ? '' : 'disabled'}>🖊 StylusHub</button>
               <button type="button" class="btn" id="openPdfBtn" ${mappingId ? '' : 'disabled'}>🖨 Print / PDF</button>
             </div>
             <div style="margin-top:12px;padding-top:10px;border-top:1.5px dashed #b9a98b;display:flex;gap:10px;align-items:center;flex-wrap:wrap">
@@ -341,6 +342,7 @@
       if (mappingId) {
         $('openTestViewBtn').onclick = () => loadPracticeQuestions(mappingId, 'test');
         $('openCbtBtn').onclick = () => loadPracticeQuestions(mappingId, 'cbt');
+        $('openStylusBtn').onclick = () => loadPracticeQuestions(mappingId, 'stylushub');
         $('openPdfBtn').onclick = () => loadPracticeQuestions(mappingId, 'pdf');
         $('unlockSolBtn').onclick = () => unlockMoreSolutions(mappingId);
       }
@@ -359,7 +361,7 @@
           <button type="button" class="btn" id="tvUnlockBtn" style="background:${(() => { const m = computeUnlockMeta(state.questions, state.activeMappingId); return m.remaining > 0 ? '#2e8b4a' : '#27201c'; })()};color:#fff">${(() => { const m = computeUnlockMeta(state.questions, state.activeMappingId); return m.remaining > 0 ? `🔓 Unlock (${m.remaining} left)` : `✅ All ${m.total}/${m.total} Unlocked`; })()}</button>
           <button type="button" class="btn pri" id="tvPdfBtn">🖨 Print / PDF</button>
           <button type="button" class="btn dark" id="tvCbtBtn">▣ CBT</button>
-          <button type="button" class="btn dark" type="button" data-stylushub-btn title="Open StylusHub" aria-label="StylusHub">🖊 StylusHub</button>
+          <button type="button" class="btn dark" id="tvStylusBtn" data-stylushub-btn title="Save &amp; open in StylusHub" aria-label="StylusHub">🖊 StylusHub</button>
         </div>
         <div class="qlist">${state.questions.map((q, idx) => {
           const qid = q.qbgQuestionId || q.questionId || q._id || String(idx);
@@ -400,6 +402,7 @@
       $('kitAnsAtLast').onchange = e => { state.ansAtLast = e.target.checked; render(); };
       $('tvPdfBtn').onclick = () => launchExternal('pdf');
       $('tvCbtBtn').onclick = () => launchExternal('cbt');
+      $('tvStylusBtn').onclick = () => launchExternal('stylushub');
       st.querySelectorAll('[data-q]').forEach(b => {
         b.onclick = async () => {
           const qid = b.dataset.q;
@@ -572,6 +575,7 @@
     const test = { title: `Kit: ${state.activeChapter?.name || 'NEET'} (${merged.length} Qs)`, xpath: `/kit/${state.activeChapter?.chapterId || Date.now()}` };
     if (window.parent && window.parent !== window) {
       if (mode === 'cbt') window.parent.postMessage({ type: 'EXTERNAL_LAUNCH_CBT', test, merged, returnModule: 'kit', xpath: test.xpath }, location.origin);
+      else if (mode === 'stylushub') window.parent.postMessage({ type: 'OPEN_STYLUSHUB_QUESTIONS', test: { ...test, testName: test.title }, merged, xpath: `stylushub:${test.xpath}`, sourceLabel: 'PW Kit' }, location.origin);
       else window.parent.postMessage({ type: 'EXTERNAL_OPEN_PDF', test, merged, opts: {} }, location.origin);
     }
   }
@@ -606,7 +610,7 @@
 
   async function loadPracticeQuestions(mappingId, target) {
     if (state.activeMappingId === mappingId && state.questions.length && state.unlockMeta?.mappingId === mappingId && state.unlockMeta.remaining === 0) {
-      if (target === 'cbt' || target === 'pdf') launchExternal(target);
+      if (target === 'cbt' || target === 'pdf' || target === 'stylushub') launchExternal(target);
       else { state.view = 'test'; render(); }
       return;
     }
@@ -620,7 +624,7 @@
       state.answers = {};
       if (!state.questions.length) throw new Error('No practice questions returned.');
       state.unlockMeta = res?._kitMeta ? { mappingId, ...res._kitMeta } : computeUnlockMeta(state.questions, mappingId);
-      if (target === 'cbt' || target === 'pdf') launchExternal(target);
+      if (target === 'cbt' || target === 'pdf' || target === 'stylushub') launchExternal(target);
       else { state.view = 'test'; render(); }
     } catch (e) {
       $('errBox').textContent = e.message;
