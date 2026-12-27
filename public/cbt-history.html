@@ -47,6 +47,9 @@ button,input,select{font:inherit}
 .card-tag-btn.has-tags{background:#e0b24a;color:#1e1a17;border-color:#1e1a17}
 .card-tag-btn:hover{background:#e0b24a;color:#1e1a17}
 .card-tag-btn:active{transform:translate(1px,1px);box-shadow:none}
+.card-loc-btn{appearance:none;border:1.5px solid #2563eb;background:#eff6ff;color:#1d4ed8;width:24px;height:24px;padding:0;display:inline-grid;place-items:center;font-size:11px;line-height:1;cursor:pointer;flex:none;box-shadow:1.5px 1.5px 0 #bfdbfe}
+.card-loc-btn:hover{background:#2563eb;color:#fff}
+.card-loc-btn:active{transform:translate(1px,1px);box-shadow:none}
 .card-tags{display:inline-flex;align-items:center;gap:3px;flex-wrap:wrap}
 .card-tag-pill{padding:1px 5px;border:1px solid #8a6418;background:#fcf1cf;color:#6b4b08;font-size:8.5px;font-weight:700;white-space:nowrap}
 .card-score small{color:#f5ebd7;font-size:8px;letter-spacing:.07em}
@@ -152,7 +155,8 @@ function render(){
   list.innerHTML=rows.map(r=>{
     const subjects=(r.subjects||[]).map(s=>`${esc(s.name)} ${s.count}`).join(" · ")||`General ${r.questionCount||0}`;
     const available=r.hasSnapshot!==false;
-    const name=esc(r.testName||"CBT Practice Test");
+    const displayName=formatCleanCardName(r.testName||"CBT Practice Test");
+    const name=esc(displayName);
     const tags=Array.isArray(r.tags)?r.tags.filter(Boolean):[];
     const tagsHtml=tags.length?`<span class="card-tags">${tags.map(t=>`<span class="card-tag-pill">#${esc(t)}</span>`).join("")}</span>`:"";
     const unavailable=available?"":"Saved attempt data is unavailable";
@@ -160,6 +164,7 @@ function render(){
       <div role="button" tabindex="0" class="card-main" aria-label="Open performance analysis for ${name}"${available?"":" title=\"Saved attempt data is unavailable\""}>
         <span class="card-title">${name}</span>
         <span class="card-score-row">
+          <button type="button" class="card-loc-btn" data-history-loc="${esc(r.id)}" title="Show source location" aria-label="Show source location for ${name}">📍</button>
           <button type="button" class="card-tag-btn${tags.length?" has-tags":""}" data-history-tag="${esc(r.id)}" title="${tags.length?"Edit tags: "+esc(tags.join(", ")):"Add tags"}" aria-label="Edit tags for ${name}">🏷</button>
           <button type="button" class="card-del-btn" data-history-delete="${esc(r.id)}" title="Delete CBT attempt" aria-label="Delete ${name}">🗑</button>
           <span class="card-score"><small>SCORE</small><b>${esc(r.score??0)}</b><i>/ ${esc(r.maxMarks??0)}</i></span>
@@ -283,7 +288,120 @@ function openPremiumTagModal({itemName,tags,onSave}){
   document.body.appendChild(ov);
   ov.querySelector("#qtagInput")?.focus();
 }
+function formatCleanCardName(raw){
+  return String(raw||"CBT Practice Test")
+    .replace(/^(stylushub|custom-cbt):/i,"")
+    .replace(/\s*\(\d+\s*Qs?\)\s*$/i,"")
+    .replace(/\s{2,}/g," ")
+    .replace(/^\s*[:·>-]+\s*/,"")
+    .trim()||"CBT Practice Test";
+}
+function buildCardLocationTrail(rec){
+  const rawName=String(rec?.testName||"CBT Practice Test");
+  const cleanName=formatCleanCardName(rawName);
+  const xp=String(rec?.xpath||rec?.storageKey||"").toLowerCase();
+  const src=String(rec?.sourceModule||rec?.sourceLabel||"").toLowerCase();
+  const trail=[{label:"Home",module:"abhyas"}];
+  const pushParts=str=>String(str||"").split(/\s*[·>\/|]\s*/).map(x=>x.trim()).filter(Boolean).forEach(part=>{
+    if(!trail.some(t=>t.label.toLowerCase()===part.toLowerCase()))trail.push({label:part,module:""});
+  });
+  if(xp.includes("/pwx")||src.includes("pwx")||src.includes("book")){
+    trail.push({label:"PW",module:"pw"},{label:"PWX Books",module:"pwx"});
+    pushParts(cleanName.replace(/^pwx\s*[:·-]?\s*/i,""));
+  }else if(xp.includes("/pitara")||src.includes("pitara")){
+    trail.push({label:"PW",module:"pw"},{label:"Pitara",module:"pw"});
+    pushParts(cleanName.replace(/^pitara\s*[:·-]?\s*/i,""));
+  }else if(xp.includes("/kit")||src.includes("kit")){
+    trail.push({label:"PW",module:"pw"},{label:"Kit",module:"kit"});
+    pushParts(cleanName.replace(/^kit\s*[:·-]?\s*/i,""));
+  }else if(xp.includes("/infinite")||src.includes("infinite")){
+    trail.push({label:"PW",module:"pw"},{label:"Infinite Practice",module:"infinite"});
+    pushParts(cleanName.replace(/^infinite\s*(practice)?\s*[:·-]?\s*/i,""));
+  }else if(xp.includes("batch")||src.includes("batch")||/dpp/i.test(rawName)){
+    trail.push({label:"PW",module:"pw"},{label:"All Batches",module:"all-batches"});
+    pushParts(cleanName);
+  }else if(xp.includes("all-test")||src.includes("all test")){
+    trail.push({label:"PW",module:"pw"},{label:"All Tests",module:"all-tests"});
+    pushParts(cleanName);
+  }else if(xp.includes("neetprep")||src.includes("neetprep")){
+    trail.push({label:"NeetPrep",module:"neetprep"});
+    pushParts(cleanName.replace(/^neetprep\s*[:·-]?\s*/i,""));
+  }else if(xp.includes("/pyq")||src.includes("pyq")){
+    trail.push({label:"PYQ Studio",module:"pyq"});
+    pushParts(cleanName.replace(/^pyq\s*[:·-]?\s*/i,""));
+  }else if(xp.includes("aakash")||src.includes("aakash")){
+    trail.push({label:"Aakash",module:"aakash"});
+    pushParts(cleanName.replace(/^aakash\s*[:·-]?\s*/i,""));
+  }else if(xp.includes("qbank")||src.includes("question bank")){
+    trail.push({label:"Question Bank",module:"qbank"});
+    pushParts(cleanName);
+  }else if(xp.includes("custom-cbt")||src.includes("cbt builder")){
+    trail.push({label:"CBT Builder",module:"cbt"});
+    pushParts(cleanName);
+  }else if(xp.includes("mistake")||src.includes("mistake")){
+    trail.push({label:"Mistake Book",module:"mistakes"});
+    pushParts(cleanName);
+  }else if(xp.includes("favorite")||src.includes("favorite")){
+    trail.push({label:"Favorites",module:"favorites"});
+    pushParts(cleanName);
+  }else{
+    trail.push({label:"NTA Abhyas",module:"abhyas"});
+    pushParts(cleanName);
+  }
+  return trail;
+}
+function openPremiumLocationModal(rec){
+  document.getElementById("qhubLocModal")?.remove();
+  const trail=buildCardLocationTrail(rec);
+  const fullPath=trail.map(t=>t.label).join(" > ");
+  const ov=document.createElement("div");
+  ov.id="qhubLocModal";
+  ov.style.cssText="position:fixed;inset:0;z-index:4800;display:grid;place-items:center;padding:16px;background:rgba(10,8,6,.76);backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px);font-family:'Space Mono',ui-monospace,monospace";
+  const crumbsHtml=trail.map((t,i)=>{
+    const sep=i?`<span style="color:#d49b35;font-weight:800">›</span>`:"";
+    const isNav=Boolean(t.module);
+    return `${sep}<button type="button" ${isNav?`data-loc-nav="${esc(t.module)}"`:"disabled"} style="padding:5px 9px;border:1.5px solid ${isNav?"#d49b35":"rgba(246,239,226,.28)"};background:${isNav?"rgba(212,155,53,.18)":"#221d18"};color:${isNav?"#fde68a":"#f6efe2"};font:700 10.5px 'Space Mono',monospace;cursor:${isNav?"pointer":"default"};text-align:left">${esc(t.label)}</button>`;
+  }).join("");
+  ov.innerHTML=`<div role="dialog" aria-modal="true" aria-label="Source Location" style="width:100%;max-width:460px;background:#18140f;border:2px solid #d49b35;box-shadow:0 24px 60px rgba(0,0,0,.85);color:#f6efe2;overflow:hidden">
+    <div style="display:flex;align-items:center;gap:10px;padding:12px 15px;border-bottom:1px solid rgba(212,155,53,.35);background:linear-gradient(180deg,rgba(37,99,235,.26),rgba(24,20,15,0))">
+      <span style="width:30px;height:30px;display:grid;place-items:center;border:1.5px solid #60a5fa;background:rgba(59,130,246,.2);font-size:15px;flex:none">📍</span>
+      <div>
+        <div style="font-size:12px;font-weight:800;color:#93c5fd">SOURCE LOCATION</div>
+        <div style="font-size:9px;color:rgba(246,239,226,.6)">Tap any highlighted term to jump straight there</div>
+      </div>
+    </div>
+    <div style="padding:14px 15px;display:flex;flex-direction:column;gap:10px">
+      <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px">${crumbsHtml}</div>
+      <div style="padding:8px 10px;background:#221d18;border:1px dashed rgba(212,155,53,.35);font-size:10px;line-height:1.45;color:#d6cbb8;word-break:break-word">${esc(fullPath)}</div>
+    </div>
+    <div style="display:flex;justify-content:flex-end;gap:8px;padding:11px 15px;border-top:1px solid rgba(212,155,53,.28);background:#14100c">
+      <button type="button" data-loc-copy style="padding:7px 14px;border:1.5px solid #60a5fa;background:#1d4ed8;color:#fff;font:700 10.5px 'Space Mono',monospace;cursor:pointer;text-transform:uppercase">📋 Copy Path</button>
+      <button type="button" data-loc-close style="padding:7px 14px;border:1.5px solid rgba(246,239,226,.35);background:#221d18;color:#f6efe2;font:700 10.5px 'Space Mono',monospace;cursor:pointer;text-transform:uppercase">Close</button>
+    </div>
+  </div>`;
+  const close=()=>{document.removeEventListener("keydown",onEsc);ov.remove()};
+  const onEsc=e=>{if(e.key==="Escape")close()};
+  ov.addEventListener("click",e=>{if(e.target===ov)close()});
+  ov.querySelector("[data-loc-close]").onclick=close;
+  ov.querySelector("[data-loc-copy]").onclick=e=>{
+    try{navigator.clipboard.writeText(fullPath);e.target.textContent="✓ Copied!";setTimeout(()=>e.target.textContent="📋 Copy Path",1400)}catch{}
+  };
+  ov.querySelectorAll("[data-loc-nav]").forEach(b=>b.onclick=()=>{
+    const mod=b.dataset.locNav;
+    close();
+    parent.postMessage({type:"CBT_HISTORY_NAV",module:mod},location.origin);
+  });
+  document.addEventListener("keydown",onEsc);
+  document.body.appendChild(ov);
+}
 document.querySelector("#list").onclick=event=>{
+  const locBtn=event.target.closest("[data-history-loc]");
+  if(locBtn){
+    event.stopPropagation();
+    const rec=records.find(r=>String(r.id)===String(locBtn.dataset.historyLoc));
+    if(rec)openPremiumLocationModal(rec);
+    return;
+  }
   const tagBtn=event.target.closest("[data-history-tag]");
   if(tagBtn){
     event.stopPropagation();
