@@ -80,8 +80,26 @@ function uniqueList(arr) {
   return [...new Set(arr.filter(Boolean).map(x => String(x).trim()).filter(Boolean))];
 }
 
+function keyFp(rawKey) {
+  const k = String(rawKey || "").trim();
+  if (!k) return "";
+  return `${k.slice(0, 6)}..${k.slice(-4)}:${k.length}`;
+}
+
+function classifyKeyStatus(status, msg) {
+  const code = Number(status || 0);
+  const m = String(msg || "");
+  if (code === 401 || code === 403 || /api key not valid|invalid api key|invalid key|expired|unauthorized|revoked|authentication/i.test(m)) {
+    return "expired";
+  }
+  if (code === 429 || code === 408 || code === 500 || code === 502 || code === 503 || code === 504 || /rate limit|quota|resource_exhausted|overloaded|capacity|timeout|temporarily|busy/i.test(m)) {
+    return "busy";
+  }
+  return "expired";
+}
+
 function parseApiKeys(raw) {
-  return uniqueList(String(raw || "").split(/[,;\r\n]+/));
+  return uniqueList(String(raw || "").split(/[,;\r\n]+/)).slice(0, 5);
 }
 
 function isRetryableKeyError(status, msg) {
@@ -114,6 +132,41 @@ export default async function handler(req, res) {
   if (provider === "cloudflare" && !accountId) {
     return res.status(401).json({ error: "Missing Cloudflare Account ID. Add it in Vault → AI Configuration." });
   }
+
+  // Fast key health check mode (no chat message required)
+  if (body.action === "check") {
+    const key = apiKeys[0];
+    const fp = keyFp(key);
+    try {
+      let r;
+      if (provider === "gemini") {
+        r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(key)}`, { signal: AbortSignal.timeout(10000) });
+      } else if (provider === "cloudflare") {
+        r = await fetch(`https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(accountId)}/ai/v1/chat/completions`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
+          body: JSON.stringify({ model: "@cf/meta/llama-3.1-8b-instruct", messages: [{ role: "user", content: "hi" }], max_tokens: 1 }),
+          signal: AbortSignal.timeout(12000)
+        });
+      } else {
+        const modelsUrl = provider === "groq"
+          ? "https://api.groq.com/openai/v1/models"
+          : provider === "openrouter"
+            ? "https://openrouter.ai/api/v1/models"
+            : "https://integrate.api.nvidia.com/v1/models";
+        r = await fetch(modelsUrl, { headers: { Authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(10000) });
+      }
+      if (r.ok) return res.status(200).json({ ok: true, fp, status: "ok", note: "Running (OK)" });
+      const txt = await r.text().catch(() => "");
+      let msg = `HTTP ${r.status}`;
+      try { const j = JSON.parse(txt); msg = j?.error?.message || j?.errors?.[0]?.message || j?.message || msg; } catch {}
+      const st = classifyKeyStatus(r.status, msg);
+      return res.status(200).json({ ok: false, fp, status: st, note: msg.slice(0, 100) });
+    } catch (err) {
+      return res.status(200).json({ ok: false, fp, status: "busy", note: err?.message || "Timeout" });
+    }
+  }
+
   if (!text && !body.image) {
     return res.status(400).json({ error: "Message or image is required." });
   }
@@ -161,8 +214,10 @@ export default async function handler(req, res) {
 
       const candidates = uniqueList([...(requestedModel && GEMINI_MODELS.includes(requestedModel) ? [requestedModel] : []), ...GEMINI_MODELS]);
       let lastRes = null;
+      const keyStatuses = [];
       for (let ki = 0; ki < apiKeys.length; ki++) {
         const apiKey = apiKeys[ki];
+        const fp = keyFp(apiKey);
         for (let i = 0; i < candidates.length; i++) {
           const model = candidates[i];
           try {
@@ -170,7 +225,8 @@ export default async function handler(req, res) {
             if (lastRes.ok) {
               const reply = (lastRes.data?.candidates?.[0]?.content?.parts || []).map(p => p.text || "").join("").trim();
               if (reply) {
-                return res.status(200).json({ text: reply, provider: "gemini", model, fallbackUsed: i > 0, keyRotated: ki > 0, keyCount: apiKeys.length });
+                keyStatuses.push({ fp, status: "ok", note: `Running (${model})` });
+                return res.status(200).json({ text: reply, provider: "gemini", model, fallbackUsed: i > 0, keyRotated: ki > 0, keyCount: apiKeys.length, keyStatuses });
               }
             }
             if (!isRetryableModelError(lastRes.status, lastRes.err)) break;
@@ -194,16 +250,20 @@ export default async function handler(req, res) {
             const liveRes = await callGemini(bestLive, apiKey);
             if (liveRes.ok) {
               const reply = (liveRes.data?.candidates?.[0]?.content?.parts || []).map(p => p.text || "").join("").trim();
-              if (reply) return res.status(200).json({ text: reply, provider: "gemini", model: bestLive, fallbackUsed: true, keyRotated: ki > 0, keyCount: apiKeys.length });
+              if (reply) {
+                keyStatuses.push({ fp, status: "ok", note: `Running (${bestLive})` });
+                return res.status(200).json({ text: reply, provider: "gemini", model: bestLive, fallbackUsed: true, keyRotated: ki > 0, keyCount: apiKeys.length, keyStatuses });
+              }
             }
             lastRes = liveRes;
             if (!isRetryableModelError(liveRes.status, liveRes.err)) break;
           }
         } catch {}
+        keyStatuses.push({ fp, status: classifyKeyStatus(lastRes?.status, lastRes?.err), note: lastRes?.err || "Failed" });
         if (!isRetryableKeyError(lastRes?.status, lastRes?.err)) break;
       }
 
-      return res.status(lastRes?.status || 502).json({ error: lastRes?.err || "All Gemini models failed." });
+      return res.status(lastRes?.status || 502).json({ error: lastRes?.err || "All Gemini models failed.", keyStatuses });
     }
 
     // ===== 2. OpenAI-Compatible Providers (auto model cascade + temperature consistency) =====
@@ -261,8 +321,10 @@ export default async function handler(req, res) {
     };
 
     let lastRes = null;
+    const keyStatuses = [];
     for (let ki = 0; ki < apiKeys.length; ki++) {
       const apiKey = apiKeys[ki];
+      const fp = keyFp(apiKey);
       for (let i = 0; i < candidates.length; i++) {
         const model = candidates[i];
         try {
@@ -271,7 +333,8 @@ export default async function handler(req, res) {
             const rawContent = lastRes.data?.choices?.[0]?.message?.content || lastRes.data?.result?.response || "";
             const reply = String(rawContent).trim();
             if (reply) {
-              return res.status(200).json({ text: reply, provider, model, fallbackUsed: i > 0, keyRotated: ki > 0, keyCount: apiKeys.length });
+              keyStatuses.push({ fp, status: "ok", note: `Running (${model})` });
+              return res.status(200).json({ text: reply, provider, model, fallbackUsed: i > 0, keyRotated: ki > 0, keyCount: apiKeys.length, keyStatuses });
             }
           }
           if (!isRetryableModelError(lastRes.status, lastRes.err)) break;
@@ -297,17 +360,21 @@ export default async function handler(req, res) {
             const liveRes = await callOpenAi(pick, apiKey);
             if (liveRes.ok) {
               const reply = String(liveRes.data?.choices?.[0]?.message?.content || "").trim();
-              if (reply) return res.status(200).json({ text: reply, provider, model: pick, fallbackUsed: true, keyRotated: ki > 0, keyCount: apiKeys.length });
+              if (reply) {
+                keyStatuses.push({ fp, status: "ok", note: `Running (${pick})` });
+                return res.status(200).json({ text: reply, provider, model: pick, fallbackUsed: true, keyRotated: ki > 0, keyCount: apiKeys.length, keyStatuses });
+              }
             }
             lastRes = liveRes;
             if (!isRetryableModelError(liveRes.status, liveRes.err)) break;
           }
         } catch {}
       }
+      keyStatuses.push({ fp, status: classifyKeyStatus(lastRes?.status, lastRes?.err), note: lastRes?.err || "Failed" });
       if (!isRetryableKeyError(lastRes?.status, lastRes?.err)) break;
     }
 
-    return res.status(lastRes?.status || 502).json({ error: lastRes?.err || `All ${cfg.name} models failed.` });
+    return res.status(lastRes?.status || 502).json({ error: lastRes?.err || `All ${cfg.name} models failed.`, keyStatuses });
   } catch (err) {
     return res.status(502).json({ error: err?.message || "AI request failed" });
   }

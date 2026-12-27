@@ -7,10 +7,60 @@
   "use strict";
 
   const MODELS_PREF_KEY = "qhubAiProviderModelsV1";
+  const KEY_STATUS_KEY = "qhubAiKeyStatusV1";
+  const MAX_KEYS_PER_PROVIDER = 5;
   const AUTO_PRIORITY = ["groq", "gemini", "cloudflare", "openrouter", "nvidia"];
 
   function parseKeys(raw) {
-    return [...new Set(String(raw || "").split(/[,;\r\n]+/).map(x => x.trim()).filter(Boolean))];
+    return [...new Set(String(raw || "").split(/[,;\r\n]+/).map(x => x.trim()).filter(Boolean))].slice(0, MAX_KEYS_PER_PROVIDER);
+  }
+
+  function keyFp(rawKey) {
+    const k = String(rawKey || "").trim();
+    if (!k) return "";
+    return `${k.slice(0, 6)}..${k.slice(-4)}:${k.length}`;
+  }
+
+  function loadKeyStatusMap() {
+    try { return JSON.parse(localStorage.getItem(KEY_STATUS_KEY) || "{}") || {}; } catch { return {}; }
+  }
+
+  function getKeyStatus(id, rawKey) {
+    const fp = keyFp(rawKey);
+    if (!fp) return { status: "idle", note: "Empty", ts: 0 };
+    const map = loadKeyStatusMap();
+    return map[`${String(id || "").toLowerCase()}|${fp}`] || { status: "idle", note: "Untested — tap dot to check", ts: 0 };
+  }
+
+  function setKeyStatus(id, rawKey, status, note) {
+    const fp = keyFp(rawKey);
+    if (!fp) return;
+    try {
+      const map = loadKeyStatusMap();
+      map[`${String(id || "").toLowerCase()}|${fp}`] = {
+        status: ["ok", "busy", "expired", "idle"].includes(status) ? status : "idle",
+        note: String(note || "").slice(0, 120),
+        ts: Date.now()
+      };
+      localStorage.setItem(KEY_STATUS_KEY, JSON.stringify(map));
+    } catch {}
+  }
+
+  function applyKeyStatuses(id, statuses) {
+    if (!Array.isArray(statuses) || !statuses.length) return;
+    try {
+      const map = loadKeyStatusMap();
+      const pid = String(id || "").toLowerCase();
+      for (const s of statuses) {
+        if (!s?.fp) continue;
+        map[`${pid}|${s.fp}`] = {
+          status: ["ok", "busy", "expired", "idle"].includes(s.status) ? s.status : "idle",
+          note: String(s.note || "").slice(0, 120),
+          ts: Date.now()
+        };
+      }
+      localStorage.setItem(KEY_STATUS_KEY, JSON.stringify(map));
+    } catch {}
   }
 
   const PROVIDERS = [
@@ -198,12 +248,18 @@
   global.QHubAiProviders = {
     PROVIDERS,
     AUTO_PRIORITY,
+    MAX_KEYS_PER_PROVIDER,
     MODELS_PREF_KEY,
+    KEY_STATUS_KEY,
     byId,
     parseKeys,
+    keyFp,
     getKey,
     getKeys,
     getKeyCount,
+    getKeyStatus,
+    setKeyStatus,
+    applyKeyStatuses,
     setKey,
     getExtra,
     setExtra,

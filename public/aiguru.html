@@ -531,6 +531,7 @@ button.violet{background:var(--violet);color:#fff}
           body: JSON.stringify({ provider: info.id, apiKey: keyStr, accountId: acctId, model, text: msgText, image: img, history: hist })
         });
         const data = await r.json().catch(() => null);
+        if (data?.keyStatuses) P?.applyKeyStatuses?.(info.id, data.keyStatuses);
         if (!r.ok || !data?.text) {
           const err = new Error(`${info.name || info.id}: ${data?.error || `HTTP ${r.status}`}`);
           err.status = r.status;
