@@ -57,6 +57,18 @@ button,input,select{font:inherit}
 .tag-filter-row{display:flex;align-items:stretch;gap:5px;overflow-x:auto;height:36px;min-width:0;scrollbar-width:thin}
 .tag-fchip{flex:0 0 auto;display:inline-flex;align-items:center;padding:0 9px;height:100%;border:2px solid var(--ink);background:#f4eddc;color:var(--ink);font:700 10px "Space Mono",ui-monospace,monospace;cursor:pointer;white-space:nowrap;box-shadow:2px 2px 0 var(--shade)}
 .tag-fchip.on{background:var(--gold);color:#161310;box-shadow:1px 1px 0 #000}
+.cbt-chips{display:flex;gap:6px;overflow-x:auto;white-space:nowrap;padding:6px 0;margin:0 0 8px;scrollbar-width:thin;-webkit-overflow-scrolling:touch}
+.cbt-chips::-webkit-scrollbar{height:5px}.cbt-chips::-webkit-scrollbar-thumb{background:#c8b89a;border-radius:3px}
+.cbt-chip{flex:none;padding:4px 10px;border:2px solid var(--ink);background:#fffaf0;color:var(--ink);font:800 10px "Space Mono",monospace;cursor:pointer;box-shadow:2px 2px 0 var(--shade)}
+.cbt-chip.on{background:var(--gold);box-shadow:2px 2px 0 var(--ink)}
+.cbt-chip:active{transform:translate(1px,1px);box-shadow:none}
+.cbt-chip-sep{flex:none;align-self:center;color:#8a6418;font:800 12px "Space Mono",monospace;padding:0 1px;user-select:none}
+.cbt-chip-div{flex:none;align-self:stretch;width:2px;background:#c8b89a;margin:2px 3px}
+.cbt-meta-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:-2px 0 10px;flex-wrap:wrap;font:700 10px "Space Mono",ui-monospace,monospace;color:var(--muted)}
+.cbt-meta-left{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.cbt-clr-btn{padding:3px 8px;border:1.5px solid var(--red);background:#fff5f3;color:#b3261e;font:700 9.5px "Space Mono",monospace;cursor:pointer;box-shadow:1px 1px 0 #e3b7ae}
+.cbt-clr-btn:hover{background:var(--red);color:#fff}
+.cbt-meta-bar select{padding:4px 8px;border:2px solid var(--ink);background:#fffaf0;color:var(--ink);font:700 10px "Space Mono",monospace;box-shadow:2px 2px 0 var(--shade);cursor:pointer}
 .card-score small{color:#f5ebd7;font-size:8px;letter-spacing:.07em}
 .card-score b{font-size:13px}
 .card-score i{color:#c8b99f;font-size:10px;font-style:normal;font-weight:400}
@@ -101,8 +113,9 @@ button,input,select{font:inherit}
     <div class="hub-title"><h1>CBT HUB</h1><small>ATTEMPT HISTORY</small></div>
     <div class="hub-count"><b id="total">0</b> ATTEMPTS</div>
   </header>
+  <div class="cbt-chips" id="cbtChips" hidden></div>
   <div class="toolbar toolbar-split">
-    <input id="search" type="search" placeholder="Search title or tags…" aria-label="Search CBT attempts">
+    <input id="search" type="search" placeholder="Search title, source or tags…" aria-label="Search CBT attempts">
     <div class="tag-filter-row" id="cbtTagFilterRow">
       <button type="button" class="tag-fchip on" data-cbt-tf="">#All</button>
       <button type="button" class="tag-fchip" data-cbt-tf="revision">#Revision</button>
@@ -112,7 +125,8 @@ button,input,select{font:inherit}
       <button type="button" class="tag-fchip" data-cbt-tf="imp">#Imp</button>
     </div>
   </div>
-  <div style="display:flex;justify-content:flex-end;margin:-6px 0 8px">
+  <div class="cbt-meta-bar">
+    <div class="cbt-meta-left"><span id="cbtShownCount"></span><button type="button" class="cbt-clr-btn" id="cbtClearFilters" hidden>✕ Clear filters</button></div>
     <select id="sort" aria-label="Sort CBT attempts"><option value="new">NEWEST</option><option value="score">SCORE</option><option value="questions">QUESTIONS</option></select>
   </div>
   <section id="incompleteWrap" aria-label="Incomplete CBT attempts" hidden>
@@ -127,7 +141,7 @@ const META="qhubCbtHistoryMetaV1";
 const INC_META="qhubCbtIncompleteMetaV1";
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmtDate=value=>{try{return new Intl.DateTimeFormat(undefined,{dateStyle:"medium",timeStyle:"short"}).format(new Date(value))}catch{return "Unknown date"}};
-let records=[],incomplete=[],activeTagFilter="";
+let records=[],incomplete=[],activeTagFilter="",cbtFilterPath=[];
 function send(type,id,extra){parent.postMessage({type,id,...(extra||{})},location.origin)}
 function readList(key){try{const value=JSON.parse(localStorage.getItem(key)||"[]");return Array.isArray(value)?value.filter(item=>item&&typeof item==="object"&&item.id):[]}catch{return[]}}
 function load(){records=readList(META);incomplete=readList(INC_META);renderIncomplete();render()}
@@ -140,9 +154,10 @@ function renderIncomplete(){
     const subjects=(r.subjects||[]).map(s=>`${esc(s.name)} ${s.count}`).join(" · ")||`General ${r.questionCount||0}`;
     const available=r.hasSnapshot!==false;
     const current=Math.min(Number(r.questionCount)||1,Math.max(1,Number(r.currentQuestion)||1));
+    const cleanInc=formatCleanCardName(r.testName||"CBT Practice Test");
     return `<article class="inc-card" data-incomplete="${esc(r.id)}">
-      <button type="button" class="inc-main" data-incomplete-open="${esc(r.id)}" ${available?"":"disabled"} aria-label="Continue incomplete CBT ${esc(r.testName||"CBT Practice Test")}"${available?"":" title=\"Saved attempt data is unavailable\""}>
-        <span class="inc-top"><span class="inc-badge">INCOMPLETE</span><span class="card-title">${esc(r.testName||"CBT Practice Test")}</span></span>
+      <button type="button" class="inc-main" data-incomplete-open="${esc(r.id)}" ${available?"":"disabled"} aria-label="Continue incomplete CBT ${esc(cleanInc)}"${available?"":" title=\"Saved attempt data is unavailable\""}>
+        <span class="inc-top"><span class="inc-badge">INCOMPLETE</span><span class="card-title">${esc(cleanInc)}</span></span>
         <span class="card-meta">
           <span class="card-date">STARTED ${esc(fmtDate(r.startedAt||r.updatedAt))}</span>
           <span class="card-subjects">${subjects}</span>
@@ -159,17 +174,55 @@ function renderIncomplete(){
     </article>`;
   }).join("");
 }
+function locSegmentsOfCbt(r){
+  const trail=buildCardLocationTrail(r);
+  const cleanTitle=formatCleanCardName(r?.testName||"").toLowerCase();
+  let segs=trail.map(t=>String(t?.label||"").trim()).filter(l=>l&&l.toLowerCase()!=="home");
+  if(segs.length>1&&segs[segs.length-1].toLowerCase()===cleanTitle)segs.pop();
+  else if(segs.length>3)segs=segs.slice(0,-1);
+  segs=segs.filter((s,i)=>i===0||s.toLowerCase()!==segs[i-1].toLowerCase());
+  return segs.slice(0,4);
+}
+function cardMatchesCbtPath(r,fp){
+  if(!fp.length)return true;
+  const segs=locSegmentsOfCbt(r);
+  return fp.every((lbl,i)=>(segs[i]||"").toLowerCase()===lbl.toLowerCase());
+}
 function render(){
   const query=document.querySelector("#search").value.trim().toLowerCase(),sort=document.querySelector("#sort").value;
+  while(cbtFilterPath.length&&!records.some(r=>cardMatchesCbtPath(r,cbtFilterPath)))cbtFilterPath.pop();
+  const pathRows=records.filter(r=>cardMatchesCbtPath(r,cbtFilterPath));
+  const chipsEl=document.querySelector("#cbtChips");
+  if(chipsEl){
+    chipsEl.hidden=!records.length;
+    if(records.length){
+      const childMap=new Map();
+      for(const r of pathRows){
+        const seg=locSegmentsOfCbt(r)[cbtFilterPath.length];
+        if(!seg)continue;
+        const k=seg.toLowerCase(),cur=childMap.get(k);
+        if(cur)cur.count++;else childMap.set(k,{label:seg,count:1});
+      }
+      const childChips=[...childMap.values()].sort((a,b)=>b.count-a.count||a.label.localeCompare(b.label));
+      const pathCountAt=idx=>records.filter(r=>cardMatchesCbtPath(r,cbtFilterPath.slice(0,idx+1))).length;
+      chipsEl.innerHTML=`<button type="button" class="cbt-chip${cbtFilterPath.length?"":" on"}" data-cbt-path-idx="-1">ALL (${records.length})</button>`
+        +cbtFilterPath.map((lbl,i)=>`<span class="cbt-chip-sep" aria-hidden="true">›</span><button type="button" class="cbt-chip${i===cbtFilterPath.length-1?" on":""}" data-cbt-path-idx="${i}">${esc(lbl)} (${pathCountAt(i)})</button>`).join("")
+        +(childChips.length?(cbtFilterPath.length?`<span class="cbt-chip-div" aria-hidden="true"></span>`:"")+childChips.map(c=>`<button type="button" class="cbt-chip" data-cbt-child="${esc(c.label)}">${esc(c.label)} (${c.count})</button>`).join(""):"");
+    }
+  }
   const matchesTag=r=>{
     if(!activeTagFilter)return true;
     const list=(Array.isArray(r.tags)?r.tags:[]).map(x=>String(x||"").toLowerCase());
     if(activeTagFilter==="imp")return list.includes("imp")||list.includes("important");
     return list.includes(activeTagFilter);
   };
-  let rows=records.filter(r=>matchesTag(r)&&(!query||[r.testName,...(r.subjects||[]).map(s=>s.name),...(Array.isArray(r.tags)?r.tags:[])].join(" ").toLowerCase().includes(query)));
+  let rows=pathRows.filter(r=>matchesTag(r)&&(!query||[r.testName,...locSegmentsOfCbt(r),...(r.subjects||[]).map(s=>s.name),...(Array.isArray(r.tags)?r.tags:[])].join(" ").toLowerCase().includes(query)));
   rows.sort((a,b)=>sort==="score"?(Number(b.score)/(Number(b.maxMarks)||1)-Number(a.score)/(Number(a.maxMarks)||1)):sort==="questions"?Number(b.questionCount)-Number(a.questionCount):new Date(b.submittedAt)-new Date(a.submittedAt));
   document.querySelector("#total").textContent=records.length;
+  const hasActive=Boolean(query||activeTagFilter||cbtFilterPath.length);
+  const shownEl=document.querySelector("#cbtShownCount"),clrEl=document.querySelector("#cbtClearFilters");
+  if(shownEl)shownEl.textContent=records.length?(hasActive?`SHOWING ${rows.length} OF ${records.length}`:`${records.length} SUBMITTED`):"";
+  if(clrEl)clrEl.hidden=!hasActive;
   const list=document.querySelector("#list"),head=document.querySelector("#historyHead");
   head.hidden=!records.length;
   if(!rows.length){list.innerHTML=`<div class="empty"><b>${records.length?"NO MATCHING ATTEMPTS":incomplete.length?"NO SUBMITTED ATTEMPTS YET":"NO CBT ATTEMPTS YET"}</b>${records.length?"Try another search or sort option.":"Complete and submit a CBT test and its full analysis will appear here."}</div>`;return}
@@ -209,6 +262,27 @@ function render(){
 }
 document.querySelector("#search").oninput=render;
 document.querySelector("#sort").onchange=render;
+document.querySelector("#cbtChips")?.addEventListener("click",event=>{
+  const pb=event.target.closest("[data-cbt-path-idx]");
+  if(pb){
+    const idx=Number(pb.dataset.cbtPathIdx);
+    cbtFilterPath=idx<0?[]:(idx===cbtFilterPath.length-1?cbtFilterPath.slice(0,-1):cbtFilterPath.slice(0,idx+1));
+    render();
+    return;
+  }
+  const cb=event.target.closest("[data-cbt-child]");
+  if(cb){
+    cbtFilterPath=[...cbtFilterPath,cb.dataset.cbtChild];
+    render();
+  }
+});
+document.querySelector("#cbtClearFilters")?.addEventListener("click",()=>{
+  document.querySelector("#search").value="";
+  activeTagFilter="";
+  cbtFilterPath=[];
+  document.querySelectorAll("[data-cbt-tf]").forEach(el=>el.classList.toggle("on",el.dataset.cbtTf===""));
+  render();
+});
 document.querySelector("#cbtTagFilterRow").onclick=event=>{
   const b=event.target.closest("[data-cbt-tf]");
   if(!b)return;
