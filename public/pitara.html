@@ -334,7 +334,16 @@
     if(!list.length){notify('No question nuggets available for StylusHub.');return;}
     const merged=list.map((it,i)=>pitaraNuggetToMerged(it,i));
     const chap=state.selectedChapter?titleOf(state.selectedChapter,'Pitara'):'Pitara';
+    const subj=state.selectedSubject?titleOf(state.selectedSubject,'Pitara'):'';
     const exp=state.selectedExperience?titleOf(state.selectedExperience,'Nuggets'):'';
+    const locPath=[
+      {label:'Home',module:'abhyas'},
+      {label:'PW',module:'pw'},
+      {label:'Pitara',module:'pw'},
+      subj?{label:subj,module:''}:null,
+      chap?{label:chap,module:''}:null,
+      exp?{label:exp,module:''}:null
+    ].filter(Boolean);
     const testTitle=label||`Pitara: ${chap}${exp?' · '+exp:''} (${merged.length} Qs)`;
     const xpath=`stylushub:/pitara/${encodeURIComponent(idOf(state.selectedExperience)||chap)}:${merged.length}`;
     const testObj={
@@ -343,7 +352,8 @@
       xpath,
       maxMarks:merged.length*4,
       durationMinutes:Math.max(10,Math.round(merged.length*1.5)),
-      sourceLabel:'PW Pitara'
+      sourceLabel:'PW Pitara',
+      locationPath:locPath
     };
     if(window.parent&&window.parent!==window){
       window.parent.postMessage({type:'OPEN_STYLUSHUB_QUESTIONS',test:testObj,merged,xpath,sourceLabel:'PW Pitara'},location.origin);

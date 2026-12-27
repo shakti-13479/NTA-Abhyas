@@ -586,7 +586,17 @@
 
   function launchExternal(mode) {
     const merged = toAbhyasMerged();
-    const test = { title: `Kit: ${state.activeChapter?.name || 'NEET'} (${merged.length} Qs)`, xpath: `/kit/${state.activeChapter?.chapterId || Date.now()}` };
+    const subjName = SUBJECTS.find(s => s.id === state.activeChapter?.subjectId)?.name || 'NEET';
+    const chapName = state.activeChapter?.name || 'Chapter';
+    const locPath = [
+      { label: 'Home', module: 'abhyas' },
+      { label: 'PW', module: 'pw' },
+      { label: 'Kit', module: 'kit' },
+      { label: subjName, module: '' },
+      { label: chapName, module: '' },
+      { label: 'Practice', module: '' }
+    ];
+    const test = { title: `Kit: ${chapName} (${merged.length} Qs)`, xpath: `/kit/${state.activeChapter?.chapterId || Date.now()}`, locationPath: locPath };
     if (window.parent && window.parent !== window) {
       if (mode === 'cbt') window.parent.postMessage({ type: 'EXTERNAL_LAUNCH_CBT', test, merged, returnModule: 'kit', xpath: test.xpath }, location.origin);
       else if (mode === 'stylushub') window.parent.postMessage({ type: 'OPEN_STYLUSHUB_QUESTIONS', test: { ...test, testName: test.title }, merged, xpath: `stylushub:${test.xpath}`, sourceLabel: 'PW Kit' }, location.origin);

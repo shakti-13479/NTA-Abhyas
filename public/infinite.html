@@ -542,9 +542,20 @@
     }
   }
 
+  function buildInfiniteLocPath() {
+    const subj = state.subject?.name || 'NEET';
+    return [
+      { label: 'Home', module: 'abhyas' },
+      { label: 'PW', module: 'pw' },
+      { label: 'Infinite Practice', module: 'infinite' },
+      { label: subj, module: '' },
+      state.difficulty ? { label: String(state.difficulty), module: '' } : null
+    ].filter(Boolean);
+  }
+
   function sendToCbt() {
     const merged = toAbhyasMerged();
-    const test = { title: `Infinite Practice: ${state.subject?.name || 'NEET'} (${merged.length} Qs)`, xpath: `/infinite/${state.testId || Date.now()}` };
+    const test = { title: `Infinite Practice: ${state.subject?.name || 'NEET'} (${merged.length} Qs)`, xpath: `/infinite/${state.testId || Date.now()}`, locationPath: buildInfiniteLocPath() };
     if (window.parent && window.parent !== window) {
       window.parent.postMessage({ type: 'EXTERNAL_LAUNCH_CBT', test, merged, returnModule: 'infinite', xpath: test.xpath }, location.origin);
     }
@@ -552,7 +563,7 @@
 
   function sendToStylusHub() {
     const merged = toAbhyasMerged();
-    const test = { title: `Infinite Practice: ${state.subject?.name || 'NEET'} (${merged.length} Qs)`, xpath: `/infinite/${state.testId || Date.now()}` };
+    const test = { title: `Infinite Practice: ${state.subject?.name || 'NEET'} (${merged.length} Qs)`, xpath: `/infinite/${state.testId || Date.now()}`, locationPath: buildInfiniteLocPath() };
     if (window.parent && window.parent !== window) {
       window.parent.postMessage({ type: 'OPEN_STYLUSHUB_QUESTIONS', test: { ...test, testName: test.title }, merged, xpath: `stylushub:${test.xpath}`, sourceLabel: 'PW Infinite' }, location.origin);
     }

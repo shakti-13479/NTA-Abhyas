@@ -1433,7 +1433,7 @@ function buildCbtHistoryMeta(record){
     chapters.set(`${section.toLocaleLowerCase()}::${chapter.toLocaleLowerCase()}`,{section,name:chapter});
     positive.add(Number(question.pmarks)||0);negative.add(Number(question.nmarks)||0);
   });
-  return{id:record.id,submittedAt:record.submittedAt,sourceModule:record.sourceModule,sourceLabel:record.sourceLabel,testName:String(record.test?.testName||"CBT Practice Test"),testId:String(record.xpath||""),questionCount:record.merged.length,durationMinutes:record.duration?Math.ceil(record.duration/60):0,maxMarks:record.result.maximum,score:record.result.score,correct:record.result.correct,wrong:record.result.wrong,blank:record.result.blank,accuracy:record.result.accuracy,expired:Boolean(record.expired),subjects:[...subjects.entries()].map(([name,count])=>({name,count})),chapters:[...chapters.values()],chapterCount:chapters.size,marking:`+${[...positive][0]??0} / −${[...negative][0]??0}`,hasSnapshot:false};
+  return{id:record.id,submittedAt:record.submittedAt,sourceModule:record.sourceModule,sourceLabel:record.sourceLabel,testName:String(record.test?.testName||"CBT Practice Test"),testId:String(record.xpath||""),xpath:String(record.xpath||""),locationPath:Array.isArray(record.test?.locationPath)&&record.test.locationPath.length?record.test.locationPath:null,questionCount:record.merged.length,durationMinutes:record.duration?Math.ceil(record.duration/60):0,maxMarks:record.result.maximum,score:record.result.score,correct:record.result.correct,wrong:record.result.wrong,blank:record.result.blank,accuracy:record.result.accuracy,expired:Boolean(record.expired),subjects:[...subjects.entries()].map(([name,count])=>({name,count})),chapters:[...chapters.values()],chapterCount:chapters.size,marking:`+${[...positive][0]??0} / −${[...negative][0]??0}`,hasSnapshot:false};
 }
 async function saveCbtHistoryAttempt(cbt,result){
   const sourceModule=String(cbt.sourceModule||cbt.returnModule||"external");
@@ -6064,6 +6064,7 @@ function upsertStylusHubCard(test,merged,xpath){
     sourceLabel:String(test?.sourceLabel||""),
     subjects,chapters,chapterCount:chapters.size,
     tags:Array.isArray(prev?.tags)?prev.tags:[],
+    locationPath:Array.isArray(test?.locationPath)&&test.locationPath.length?test.locationPath:(Array.isArray(prev?.locationPath)?prev.locationPath:null),
     createdAt:prev?.createdAt||Date.now(),
     updatedAt:Date.now(),
     ...counts
@@ -6559,6 +6560,10 @@ function formatCleanCardName(raw){
     .trim()||"Practice Test";
 }
 function buildCardLocationTrail(rec){
+  // Prefer the exact real location captured when the card was created!
+  if(Array.isArray(rec?.locationPath)&&rec.locationPath.length){
+    return rec.locationPath.filter(x=>x&&x.label).map(x=>({label:String(x.label),module:String(x.module||"")}));
+  }
   const rawName=String(rec?.testName||"Practice Test");
   const cleanName=formatCleanCardName(rawName);
   const xp=String(rec?.xpath||"").toLowerCase();

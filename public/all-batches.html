@@ -2258,12 +2258,23 @@
       });
       const merged = Array.isArray(data.merged) ? data.merged : [];
       if (!merged.length) throw new Error('No questions returned.');
+      const locPath = [
+        { label: 'Home', module: 'abhyas' },
+        { label: 'PW', module: 'pw' },
+        { label: 'All Batches', module: 'all-batches' },
+        state.activeBatch?.name ? { label: state.activeBatch.name, module: '' } : null,
+        state.activeSubject?.name ? { label: state.activeSubject.name, module: '' } : null,
+        state.activeChapter?.name ? { label: state.activeChapter.name, module: '' } : null,
+        { label: 'DPPs (Quiz)', module: '' },
+        ex.title ? { label: ex.title, module: '' } : null
+      ].filter(Boolean);
       const testObj = {
         id: ex.exerciseId,
         testName: ex.title,
         title: ex.title,
         durationMinutes: ex.maxDuration || 60,
-        maxMarks: ex.totalMarks || merged.length * 4
+        maxMarks: ex.totalMarks || merged.length * 4,
+        locationPath: locPath
       };
       if (window.parent && window.parent !== window) {
         const type = mode === 'open' ? 'EXTERNAL_OPEN_TEST' : mode === 'cbt' ? 'EXTERNAL_LAUNCH_CBT' : 'EXTERNAL_OPEN_PDF';

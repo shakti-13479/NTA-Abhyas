@@ -297,6 +297,10 @@ function formatCleanCardName(raw){
     .trim()||"CBT Practice Test";
 }
 function buildCardLocationTrail(rec){
+  // Prefer the exact real location captured when the attempt was launched!
+  if(Array.isArray(rec?.locationPath)&&rec.locationPath.length){
+    return rec.locationPath.filter(x=>x&&x.label).map(x=>({label:String(x.label),module:String(x.module||"")}));
+  }
   const rawName=String(rec?.testName||"CBT Practice Test");
   const cleanName=formatCleanCardName(rawName);
   const xp=String(rec?.xpath||rec?.storageKey||"").toLowerCase();
