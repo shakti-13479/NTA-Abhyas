@@ -386,6 +386,38 @@ export default async function handler(req, res) {
       return res.status(200).json({ ok: true, subject: subj, edition, page: pageKey, chapterName, questions, keyLines: keyLines.slice(0, 24) });
     }
 
+    if (action === "counts") {
+      const reqSubjects = Array.isArray(body.subjects) && body.subjects.length
+        ? body.subjects.map(s => String(s).toLowerCase()).filter(s => SUBJECTS.includes(s))
+        : ["biology"];
+      const diffFilter = Array.isArray(body.difficulty) && body.difficulty.length ? new Set(body.difficulty.map(String)) : null;
+      const typeFilter = Array.isArray(body.types) && body.types.length ? new Set(body.types.map(x => normType(x))) : null;
+      const hasImageOnly = Boolean(body.hasImage);
+      const hasVideoOnly = Boolean(body.hasVideo);
+      const searchKw = String(body.search || "").trim().toLowerCase();
+      const excludeSet = new Set((Array.isArray(body.excludeIds) ? body.excludeIds : []).map(String));
+      const byChapter = {};
+      const byTopic = {};
+      for (const subj of reqSubjects) {
+        const e = loadSubject(subj, DatabaseSync);
+        const rows = e.db.prepare(`SELECT unique_id, difficulty_level, quiz_type, q_image, q_video, e_video${searchKw ? ", question, explanation, topic_name" : ""} FROM questions`).all();
+        for (const row of rows) {
+          const uid = String(row.unique_id);
+          const fullId = `${subj}:${uid}`;
+          if (excludeSet.has(fullId) || excludeSet.has(uid)) continue;
+          if (diffFilter && !diffFilter.has(String(row.difficulty_level || "").trim())) continue;
+          if (typeFilter && !typeFilter.has(normType(row.quiz_type))) continue;
+          if (hasImageOnly && !String(row.q_image || "").trim()) continue;
+          if (hasVideoOnly && !String(row.q_video || row.e_video || "").trim()) continue;
+          if (searchKw && !`${row.question || ""} ${row.explanation || ""} ${row.topic_name || ""}`.toLowerCase().includes(searchKw)) continue;
+          const m = e.uidToMeta.get(uid);
+          if (m?.chapterUid) byChapter[m.chapterUid] = (byChapter[m.chapterUid] || 0) + 1;
+          if (m?.topicUid) byTopic[m.topicUid] = (byTopic[m.topicUid] || 0) + 1;
+        }
+      }
+      return res.status(200).json({ ok: true, byChapter, byTopic });
+    }
+
     if (action === "questions") {
       const reqSubjects = Array.isArray(body.subjects) && body.subjects.length
         ? body.subjects.map(s => String(s).toLowerCase()).filter(s => SUBJECTS.includes(s))

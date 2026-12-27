@@ -84,6 +84,10 @@ button,input,select{font:inherit}
 .mn-check-list{flex:1;min-height:220px;max-height:calc(100dvh - 300px);overflow-y:auto;display:flex;flex-direction:column;gap:4px;padding-right:2px}
 .mn-check-item{display:flex;align-items:center;gap:6px;padding:5px 7px;border:1px solid #e2d6be;background:#fcf7ea;cursor:pointer;font-size:10.5px}
 .mn-check-item input{margin:0}
+.mn-tp-ch-hdr{position:sticky;top:0;z-index:2;padding:5px 9px;margin:6px 0 2px;background:linear-gradient(90deg,#27201c 0%,#3a2d15 100%);color:#f5c35e;border:1.5px solid #e0b24a;box-shadow:0 0 10px rgba(224,178,74,.42),inset 0 0 6px rgba(224,178,74,.18);font:800 10.5px "Inter",sans-serif;letter-spacing:.03em;display:flex;align-items:center;justify-content:space-between;gap:6px}
+.mn-tp-ch-hdr:first-child{margin-top:0}
+.mn-fdot{display:inline-flex;align-items:center;gap:4px;margin-left:5px;padding:0 5px;background:#fee2e2;color:#b91c1c;border:1px solid #ef4444;border-radius:999px;font:800 9px/1.5 "Space Mono",monospace;white-space:nowrap}
+.mn-fdot i{width:6px;height:6px;border-radius:50%;background:#dc2626;box-shadow:0 0 5px rgba(220,38,38,.8);display:inline-block}
 .mn-sticky-bar{position:fixed;left:0;right:0;bottom:0;z-index:40;background:#18140f;border-top:2px solid #e0b24a;padding:8px 14px;display:flex;align-items:center;justify-content:center;gap:10px;box-shadow:0 -8px 24px rgba(0,0,0,.4)}
 .mn-sticky-bar .mn-btn{padding:8px 16px;font-size:11px}
 /* Stats */
@@ -114,7 +118,7 @@ button,input,select{font:inherit}
   <button type="button" class="mn-chip" data-mode="tracking">📊 Tracking</button>
 </nav>
 <main class="mn-wrap" id="mnRoot"><div class="mn-empty">Loading MemoNEET database…</div></main>
-<script src="/test-attempts.js"></script>
+<script src="/test-attempts-store.js"></script>
 <script>
 (() => {
   "use strict";
@@ -160,16 +164,19 @@ button,input,select{font:inherit}
     const mnSh = [];
     for (const r of (Array.isArray(cbtMeta) ? cbtMeta : [])) {
       const xp = String(r.xpath || r.testId || "");
-      if (xp.includes("/memoneet") || String(r.sourceModule || "").toLowerCase() === "memoneet") {
+      const hasLoc = Array.isArray(r.locationPath) && r.locationPath.some(x => String(x?.label || "").toLowerCase() === "memoneet");
+      if (xp.includes("/memoneet") || String(r.sourceModule || "").toLowerCase() === "memoneet" || hasLoc) {
         mnCbt.push(r);
         add(xp, r.correct, r.wrong, (Number(r.correct) || 0) + (Number(r.wrong) || 0));
       }
     }
     for (const r of (Array.isArray(shCards) ? shCards : [])) {
       const xp = String(r.xpath || "");
-      if (xp.includes("/memoneet")) {
+      const hasLoc = Array.isArray(r.locationPath) && r.locationPath.some(x => String(x?.label || "").toLowerCase() === "memoneet");
+      if (xp.includes("/memoneet") || hasLoc) {
         mnSh.push(r);
-        if ((Number(r.solved) || 0) > 0) add(xp, r.correct, r.wrong, r.solved);
+        const solvedCnt = (Number(r.solved) || 0) || ((Number(r.correct) || 0) + (Number(r.wrong) || 0));
+        if (solvedCnt > 0) add(xp, r.correct, r.wrong, solvedCnt);
       }
     }
     return { byXpath, mnCbt, mnSh };
@@ -312,6 +319,32 @@ button,input,select{font:inherit}
         }
       }
       return { ok: true, subject: subj, edition: ed, page: pageKey, chapterName: pgMeta?.chapterName || subj, questions: matched, keyLines: keyLines.slice(0, 24) };
+    }
+    if (action === "counts") {
+      const subjs = Array.isArray(p.subjects) && p.subjects.length ? p.subjects : ["biology"];
+      const diffSet = Array.isArray(p.difficulty) && p.difficulty.length ? new Set(p.difficulty.map(String)) : null;
+      const typeSet = Array.isArray(p.types) && p.types.length ? new Set(p.types.map(x => String(x).toLowerCase())) : null;
+      const exSet = new Set((Array.isArray(p.excludeIds) ? p.excludeIds : []).map(String));
+      const kw = String(p.search || "").trim().toLowerCase();
+      const byChapter = {}, byTopic = {};
+      for (const subjRaw of subjs) {
+        const subj = String(subjRaw).toLowerCase();
+        const tree = await fetchGzJson(`/data/memoneet/tree-${subj}.json.gz`);
+        for (const ch of (tree.chapters || [])) {
+          const arr = await fetchGzJson(`/data/memoneet/${subj}/${String(ch.uid).replace(/[^a-zA-Z0-9_-]/g, "_")}.json.gz`);
+          for (const q of arr) {
+            if (exSet.has(q.i) || exSet.has(q.u)) continue;
+            if (diffSet && !diffSet.has(String(q.d || ""))) continue;
+            if (typeSet && !typeSet.has(String(q.y || "mcq").toLowerCase())) continue;
+            if (p.hasImage && !q.qi) continue;
+            if (p.hasVideo && !q.v) continue;
+            if (kw && !`${q.b || ""} ${q.e || ""} ${q.tn || ""}`.toLowerCase().includes(kw)) continue;
+            if (q.c) byChapter[q.c] = (byChapter[q.c] || 0) + 1;
+            if (q.t) byTopic[q.t] = (byTopic[q.t] || 0) + 1;
+          }
+        }
+      }
+      return { ok: true, byChapter, byTopic };
     }
     if (action === "questions") {
       const subjs = Array.isArray(p.subjects) && p.subjects.length ? p.subjects : [p.subject || "biology"];
@@ -735,12 +768,34 @@ button,input,select{font:inherit}
       const t = state.trees[s];
       for (const ch of (t?.chapters || [])) allChapters.push({ ...ch, subject: s, subjLabel: t.label });
     }
-    const selTopicsList = [];
-    for (const ch of allChapters) {
-      if (!state.bChapters.size || state.bChapters.has(ch.uid)) {
-        for (const tp of (ch.topics || [])) selTopicsList.push({ ...tp, chName: ch.name, subjLabel: ch.subjLabel });
-      }
+    const selChapters = allChapters.filter(ch => !state.bChapters.size || state.bChapters.has(ch.uid));
+    const hasFilter = Boolean(state.bDiffs.size || state.bTypes.size || state.bHasImage || state.bHasVideo || state.bSearch.trim());
+    let filtCounts = null;
+    if (hasFilter) {
+      try {
+        const track = loadTrack();
+        filtCounts = await api(null, {
+          action: "counts",
+          subjects: activeSubjs,
+          difficulty: [...state.bDiffs],
+          types: [...state.bTypes],
+          hasImage: state.bHasImage,
+          hasVideo: state.bHasVideo,
+          search: state.bSearch,
+          excludeIds: state.bNoRepeat ? Object.keys(track.seen) : []
+        });
+      } catch { filtCounts = null; }
     }
+    const fDot = n => hasFilter && filtCounts ? `<span class="mn-fdot" title="Available after filters"><i></i>${Number(n) || 0}</span>` : "";
+    const totalTopicsShown = selChapters.reduce((sum, ch) => sum + (ch.topics || []).length, 0);
+    const groupedTopicsHtml = selChapters.map(ch => {
+      const chF = filtCounts?.byChapter?.[ch.uid] ?? 0;
+      const tps = (ch.topics || []).map(tp => {
+        const tpF = filtCounts?.byTopic?.[tp.uid] ?? 0;
+        return `<label class="mn-check-item"><input type="checkbox" data-b-tp="${esc(tp.uid)}" ${state.bTopics.has(tp.uid) ? "checked" : ""}><span>${esc(tp.name)} <small style="color:#6b6254">(${tp.count})</small>${fDot(tpF)}</span></label>`;
+      }).join("");
+      return `<div class="mn-tp-ch-hdr"><span>✦ ${esc(ch.name)}</span><span style="font-size:9px;opacity:.9">${ch.subjLabel}${hasFilter && filtCounts ? ` · ● ${chF}` : ""}</span></div>${tps}`;
+    }).join("");
 
     root.innerHTML = `
       <div class="mn-panel" style="min-height:auto;flex:none;margin-bottom:9px">
@@ -760,11 +815,14 @@ button,input,select{font:inherit}
       <div class="mn-builder-grid">
         <div class="mn-panel">
           <h3>2. Chapters (${state.bChapters.size ? state.bChapters.size + " selected" : "All " + allChapters.length}) <button type="button" class="mn-btn" id="bClrCh" style="float:right;padding:1px 6px">Clear</button></h3>
-          <div class="mn-check-list">${allChapters.map(ch => `<label class="mn-check-item"><input type="checkbox" data-b-ch="${esc(ch.uid)}" ${state.bChapters.has(ch.uid) ? "checked" : ""}><span><b>${esc(ch.name)}</b> <small style="color:#6b6254">(${ch.subjLabel} · ${ch.count})</small></span></label>`).join("")}</div>
+          <div class="mn-check-list">${allChapters.map(ch => {
+            const chF = filtCounts?.byChapter?.[ch.uid] ?? 0;
+            return `<label class="mn-check-item"><input type="checkbox" data-b-ch="${esc(ch.uid)}" ${state.bChapters.has(ch.uid) ? "checked" : ""}><span><b>${esc(ch.name)}</b> <small style="color:#6b6254">(${ch.subjLabel} · ${ch.count})</small>${fDot(chF)}</span></label>`;
+          }).join("")}</div>
         </div>
         <div class="mn-panel">
-          <h3>3. Topics Across Chapters (${state.bTopics.size ? state.bTopics.size + " selected" : "All " + selTopicsList.length}) <button type="button" class="mn-btn" id="bClrTp" style="float:right;padding:1px 6px">Clear</button></h3>
-          <div class="mn-check-list">${selTopicsList.slice(0, 350).map(tp => `<label class="mn-check-item"><input type="checkbox" data-b-tp="${esc(tp.uid)}" ${state.bTopics.has(tp.uid) ? "checked" : ""}><span>${esc(tp.name)} <small style="color:#6b6254">(${esc(tp.chName.slice(0, 22))} · ${tp.count})</small></span></label>`).join("")}</div>
+          <h3>3. Topics Across Chapters (${state.bTopics.size ? state.bTopics.size + " selected" : "All " + totalTopicsShown}) <button type="button" class="mn-btn" id="bClrTp" style="float:right;padding:1px 6px">Clear</button></h3>
+          <div class="mn-check-list">${groupedTopicsHtml || '<div class="mn-empty">No topics available.</div>'}</div>
         </div>
       </div>
       <div class="mn-sticky-bar">
@@ -795,13 +853,13 @@ button,input,select{font:inherit}
     root.querySelectorAll("[data-b-tp]").forEach(cb => cb.onchange = () => {
       if (cb.checked) state.bTopics.add(cb.dataset.bTp); else state.bTopics.delete(cb.dataset.bTp);
       const h = cb.closest(".mn-panel")?.querySelector("h3");
-      if (h) h.innerHTML = `3. Topics Across Chapters (${state.bTopics.size ? state.bTopics.size + " selected" : "All " + selTopicsList.length}) <button type="button" class="mn-btn" id="bClrTp" style="float:right;padding:1px 6px">Clear</button>`;
+      if (h) h.innerHTML = `3. Topics Across Chapters (${state.bTopics.size ? state.bTopics.size + " selected" : "All " + totalTopicsShown}) <button type="button" class="mn-btn" id="bClrTp" style="float:right;padding:1px 6px">Clear</button>`;
     });
     root.querySelector("#bClrCh")?.addEventListener("click", () => { state.bChapters.clear(); renderBuilder(); });
     root.querySelector("#bClrTp")?.addEventListener("click", () => { state.bTopics.clear(); renderBuilder(); });
-    root.querySelector("#bImg")?.addEventListener("change", e => state.bHasImage = e.target.checked);
-    root.querySelector("#bVid")?.addEventListener("change", e => state.bHasVideo = e.target.checked);
-    root.querySelector("#bNoRep")?.addEventListener("change", e => state.bNoRepeat = e.target.checked);
+    root.querySelector("#bImg")?.addEventListener("change", e => { state.bHasImage = e.target.checked; renderBuilder(); });
+    root.querySelector("#bVid")?.addEventListener("change", e => { state.bHasVideo = e.target.checked; renderBuilder(); });
+    root.querySelector("#bNoRep")?.addEventListener("change", e => { state.bNoRepeat = e.target.checked; renderBuilder(); });
     root.querySelector("#bShuf")?.addEventListener("change", e => state.bShuffle = e.target.checked);
     root.querySelector("#bLim")?.addEventListener("change", e => state.bLimit = Number(e.target.value) || 45);
     root.querySelector("#bKw")?.addEventListener("input", e => state.bSearch = e.target.value);

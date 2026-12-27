@@ -1903,7 +1903,7 @@ function renderTestScreen(test,merged,xpath,initialFilter="all",opts={}){
     <button class="btn green" onclick="openPdfPreview()">🖨 Print / PDF</button>
     ${opts.isStylusView?"":'<button class="btn stylushub-btn" type="button" data-stylushub-btn title="Open StylusHub" aria-label="StylusHub">🖊 StylusHub</button>'}
   </div>
-  <p style="color:var(--muted);font-size:.85em;margin-bottom:16px;">${merged.length} Qs · ${test.maxMarks} marks · ${fmtMin(test.durationMinutes)} · ${summary}</p>
+  ${(opts.isMistakeBook||opts.isFavoritesBook)?"":`<p style="color:var(--muted);font-size:.85em;margin-bottom:16px;">${merged.length} Qs · ${test.maxMarks} marks · ${fmtMin(test.durationMinutes)} · ${summary}</p>`}
   <div class="filters" id="filters">
     <button class="chip ${state.test.filter==='all'?'active':''}" data-f="all">All (${merged.length})</button>
     ${secs.map(s=>`<button class="chip ${state.test.filter===s?'active':''}" data-f="${esc(s)}">${esc(s)} (${secCounts[s]})</button>`).join("")}
