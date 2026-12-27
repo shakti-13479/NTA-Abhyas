@@ -121,7 +121,12 @@ button,input,select{font:inherit}
     } catch { return { seen: {}, sessions: [] }; }
   }
   function saveTrack(t) {
-    try { localStorage.setItem(TRACK_KEY, JSON.stringify(t)); } catch {}
+    try {
+      const raw = JSON.stringify(t);
+      localStorage.setItem(TRACK_KEY, raw);
+      try { parent.CloudSync?.schedulePush?.(TRACK_KEY); } catch {}
+      try { parent.BackupManager?.markDirty?.(); } catch {}
+    } catch {}
   }
   function recordLaunched(questions, title, mode) {
     const t = loadTrack();

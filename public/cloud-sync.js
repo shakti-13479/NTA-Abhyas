@@ -55,6 +55,7 @@
     "pwxBooksShelfV1",
     "pwxExerciseProgressV1",
     "qhubVideoProgressV1",
+    "qhubMemoNeetTrackV1",
     // Group 6 — UI Preferences
     "qhubPinnedTabsV1",
     "abhyas_free_ai_prov",
