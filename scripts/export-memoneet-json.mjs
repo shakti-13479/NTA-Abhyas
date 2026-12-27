@@ -48,7 +48,9 @@ function compactQuestion(q) {
     p3: q.ncert23 || "",
     d: q.difficulty || "",
     y: q.quizType || "mcq",
-    n: q.isNpcm ? 1 : 0
+    n: q.isNpcm ? 1 : 0,
+    ...(q.matchPairs ? { mp: q.matchPairs, mr: q.matchRight } : {}),
+    ...(q.flashAnswer ? { fa: q.flashAnswer } : {})
   };
 }
 

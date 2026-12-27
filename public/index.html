@@ -29,6 +29,7 @@
 <script src="/nta-direct-store.js"></script>
 <script src="/used-questions-store.js"></script>
 <script src="/test-attempts-store.js"></script>
+<script src="/memoneet-widgets.js"></script>
 <script src="/cloud-sync.js"></script>
 <script src="/backup-manager.js"></script>
 <script src="/theme-mode.js"></script>
@@ -2170,6 +2171,9 @@ function renderQuestions(){
     const favKey=q.favoriteKey||`${state.test.xpath}#${q.question_code||idx}`;
     const isFav=window.NtaDirectStore?.isFavorited(favKey,q.question_code);
     const shInkKey=state.test?.isStylusView?`${state.test.stylusCardId||"sh"}::${q.question_code||idx}`:"";
+    const isShFc = Boolean(state.test?.isStylusView && window.QHubMemoWidgets?.isMemoFlashcard?.(q));
+    const isShMp = Boolean(state.test?.isStylusView && window.QHubMemoWidgets?.isMemoMatch?.(q));
+    const shWidgetHtml = isShFc ? window.QHubMemoWidgets.renderFlashcardHtml(q) : isShMp ? window.QHubMemoWidgets.renderMatchHtml(q) : "";
     const qInner=`<header class="qhead">
         <span class="qnum">Q${String(idx).padStart(2,"0")}</span>
         ${q.section?`<span class="badge ${cls}">${esc(q.section)}</span>`:''}
@@ -2183,17 +2187,15 @@ function renderQuestions(){
         <button class="fav-q-btn${isFav?" active":""}" type="button" data-abhyas-fav="${idx-1}" title="${isFav?"Remove from favorites":"Add to favorites"}" aria-label="Toggle favorite"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 17 3 10a4 4 0 0 1 6-5l1 1 1-1a4 4 0 0 1 6 5z"/></svg></button>
         <button class="fav-q-btn" type="button" data-ask-ai title="Ask AI Guru">🤖</button>
       </header>
-      ${q.directive?`<div class="exam-directive">${inlineImgs(q.directive)}</div>`:""}
-      <div class="qbody">${inlineImgs(q.body)}</div>
-      <div class="opts">${opts}</div>`;
+      ${shWidgetHtml ? shWidgetHtml : `${q.directive?`<div class="exam-directive">${inlineImgs(q.directive)}</div>`:""}<div class="qbody">${inlineImgs(q.body)}</div><div class="opts">${opts}</div>`}`;
     return `<article class="q" data-sec="${esc(q.section)}"${state.test?.isStylusView?` data-qidx="${idx-1}"`:""}>
       ${state.test?.isStylusView?`<div class="sh-ink-zone" data-sh-qkey="${esc(shInkKey)}">${qInner}</div>`:qInner}
-      ${exp}
+      ${shWidgetHtml ? "" : exp}
       ${hints}
       <div class="question-meta">Section: ${esc(q.section||"—")} · Marks: +${esc(q.pmarks||0)} / −${esc(q.nmarks||0)}${q.chapter?` · ${esc(q.chapter)}`:""}</div>
     </article>`;
   }).join("");
-  if(state.test?.isStylusView)window.StylusInk?.syncZones(state.test.stylusCardId);
+  if(state.test?.isStylusView){window.QHubMemoWidgets?.bind(el);window.StylusInk?.syncZones(state.test.stylusCardId);}
   setTimeout(()=>{try{MathJax.typesetPromise([el])?.catch(()=>{});}catch(e){}},200);
 }
 
@@ -2667,8 +2669,11 @@ function renderCbtWorkspace(){
   const counts=cbtStatusCounts(visible);
   const sectionTabs=`<button type="button" class="${cbt.section==="all"?"active":""}" data-exam-section="all">All (${cbt.merged.length})</button>`+sections.map(section=>`<button type="button" class="${cbt.section===section?"active":""}" data-exam-section="${esc(section)}">${esc(section)} (${cbt.merged.filter(item=>(item.section||"General")===section).length})</button>`).join("");
   const grid=visible.map(index=>`<button type="button" data-exam-goto="${index}" class="cbt-nta-q status-${cbtQuestionStatus(index)} ${index===cbt.index?"current":""}" title="Question ${index+1} · ${cbtQuestionStatus(index).replace("-"," ")}" aria-label="Question ${index+1}, ${cbtQuestionStatus(index).replace("-"," ")}">${String(index+1).padStart(2,"0")}</button>`).join("");
+  const isCbtFc=Boolean(window.QHubMemoWidgets?.isMemoFlashcard?.(q));
+  const isCbtMp=Boolean(window.QHubMemoWidgets?.isMemoMatch?.(q));
+  const cbtWidgetHtml=isCbtFc?window.QHubMemoWidgets.renderFlashcardHtml(q):isCbtMp?window.QHubMemoWidgets.renderMatchHtml(q):"";
   const questionHtml=`<div class="exam-question-head"><span>QUESTION ${String(cbt.index+1).padStart(2,"0")} · ${esc(sectionName)} · +${esc(q.pmarks||0)} / −${esc(q.nmarks||0)}${cbt.marked.has(cbt.index)?' · ★ MARKED FOR REVIEW':""}</span><button class="fav-q-btn" type="button" data-ask-ai title="Ask AI Guru">🤖</button>${(()=>{const fk=q.id||`${cbt.xpath||cbt.test.testName}#${q.question_code||(cbt.index+1)}`;const fOn=window.NtaDirectStore?.isFavorited(fk,q.question_code);return `<button class="fav-q-btn${fOn?" active":""}" type="button" data-exam-action="toggle-fav" title="${fOn?"Remove from favorites":"Add to favorites"}" aria-label="Toggle favorite"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 17 3 10a4 4 0 0 1 6-5l1 1 1-1a4 4 0 0 1 6 5z"/></svg>${fOn?" Saved":" Favorite"}</button>`;})()}</div>
-    <div class="exam-question-body">${inlineImgs(q.body)}</div><div class="exam-option-list">${opts||'<p class="cbt-muted">This question has no answer choices.</p>'}</div>
+    ${cbtWidgetHtml?`<div class="exam-question-body">${cbtWidgetHtml}</div>`:`<div class="exam-question-body">${inlineImgs(q.body)}</div><div class="exam-option-list">${opts||'<p class="cbt-muted">This question has no answer choices.</p>'}</div>`}
     <p class="cbt-muted" style="padding:0 14px 10px" role="status">${esc(cbt.storageWarning||cbt.message)}</p>`;
   const content=`<section class="cbt-nta-exam">
     <div class="cbt-nta-tabs-row"><nav class="cbt-nta-section-tabs" aria-label="Question sections">${sectionTabs}</nav><div class="cbt-section-time"><small>TIME</small>${cbtTimerHtml(cbt)}</div></div>
@@ -2706,6 +2711,7 @@ function renderCbtWorkspace(){
   </section>${cbt.modal?renderCbtModal():""}`;
   $("#app").innerHTML=cbtNtaShell(content);
   const app=$("#app");app.onclick=handleCbtClick;app.onchange=null;
+  window.QHubMemoWidgets?.bind(app);
   setTimeout(()=>{try{MathJax.typesetPromise([app])?.catch(()=>{});}catch(e){}},0);
 }
 

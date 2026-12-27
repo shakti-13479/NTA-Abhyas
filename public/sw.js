@@ -1,4 +1,4 @@
-const CACHE_NAME = 'qhub-shell-v74';
+const CACHE_NAME = 'qhub-shell-v75';
 const SHELL_ASSETS = [
   '/favicon.svg',
   '/icon-192.png',
@@ -10,7 +10,8 @@ const SHELL_ASSETS = [
   '/ai-providers.js',
   '/chem-render.js',
   '/ai-rich.js',
-  '/ai-tts.js'
+  '/ai-tts.js',
+  '/memoneet-widgets.js'
 ];
 const MATHJAX_CDN_PREFIX = 'https://cdn.jsdelivr.net/npm/mathjax@3/';
 const SMILES_CDN_PREFIX = 'https://cdn.jsdelivr.net/npm/smiles-drawer@';

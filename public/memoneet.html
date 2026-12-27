@@ -275,6 +275,8 @@ button,input,select{font:inherit}
       qImage: q.qi || "", eImage: q.ei || "", videoUrl: q.v || "",
       ncert22: q.p2 || "", ncert23: q.p3 || "",
       difficulty: q.d || "", quizType: q.y || "mcq", isNpcm: Boolean(q.n),
+      ...(q.mp ? { matchPairs: q.mp, matchRight: q.mr } : {}),
+      ...(q.fa ? { flashAnswer: q.fa } : {}),
       answers: (q.o || []).map((body, idx) => ({
         code: labels[idx] || String(idx + 1), label: labels[idx] || String(idx + 1),
         body, body_html: body, correct: idx === q.a, is_correct: idx === q.a,

@@ -256,6 +256,9 @@ function rowToQHubQuestion(row, subj, entry, isNpcm = false) {
   let fullExpl = explHtml + eImgHtml;
   let answers = [];
   let typeBadge = "";
+  let matchPairs = null;
+  let matchRight = null;
+  let flashAnswer = "";
 
   // ===== 1. FILL-IN-THE-BLANK (strip scrambled letter chunks & dummy Option B/C/D) =====
   if (qType === "fillup") {
@@ -274,6 +277,8 @@ function rowToQHubQuestion(row, subj, entry, isNpcm = false) {
       const letters = ["A", "B", "C", "D", "E", "F"];
       const romans = ["i", "ii", "iii", "iv", "v", "vi"];
       const rightShuffled = deterministicShuffle(pairs.map((p, idx) => ({ text: p[1], origIdx: idx })), uid);
+      matchPairs = pairs.map(p => ({ left: p[0], right: p[1] }));
+      matchRight = rightShuffled;
       const rowsHtml = pairs.map((pair, idx) => {
         const rItem = rightShuffled[idx];
         return `<tr>
@@ -315,8 +320,9 @@ function rowToQHubQuestion(row, subj, entry, isNpcm = false) {
   // ===== 4. FLASHCARD (pure Q/A card when options are dummy; MCQ when options are real!) =====
   else if (qType === "flashcard" && optsReal.length < 2) {
     typeBadge = "FLASHCARD";
-    if (rawAns && !isDummyOption(rawAns)) {
-      fullExpl = `<div style="padding:7px 10px;margin-bottom:8px;background:#dbeafe;border:1.5px solid #2563eb;color:#1e3a8a;border-radius:4px;font-weight:700">Key Answer: ${formatTextHtml(rawAns)}</div>` + fullExpl;
+    flashAnswer = (rawAns && !isDummyOption(rawAns)) ? rawAns : "";
+    if (flashAnswer) {
+      fullExpl = `<div style="padding:7px 10px;margin-bottom:8px;background:#dbeafe;border:1.5px solid #2563eb;color:#1e3a8a;border-radius:4px;font-weight:700">Key Answer: ${formatTextHtml(flashAnswer)}</div>` + fullExpl;
     }
     answers = [];
   }
@@ -385,7 +391,9 @@ function rowToQHubQuestion(row, subj, entry, isNpcm = false) {
     quizType: qType,
     isNpcm,
     answers,
-    answerText: rawAns
+    answerText: rawAns,
+    ...(matchPairs ? { matchPairs, matchRight } : {}),
+    ...(flashAnswer ? { flashAnswer } : {})
   };
 }
 
