@@ -1,0 +1,473 @@
+import fs from "node:fs";
+import path from "node:path";
+import { DatabaseSync } from "node:sqlite";
+
+const SUBJECTS = ["biology", "chemistry", "physics"];
+const SUBJECT_LABELS = { biology: "Biology", chemistry: "Chemistry", physics: "Physics" };
+const ROOT = process.cwd();
+const DATA_DIRS = [
+  path.join(ROOT, "data", "memoneet"),
+  path.join(ROOT, "Database")
+];
+
+const cache = new Map(); // subject -> { db, ncertMap, tree, uidToMeta, pageIndex22, pageIndex23, npcmCount }
+
+function findSubjectPaths(subject) {
+  for (const dir of DATA_DIRS) {
+    const dbPath = path.join(dir, `memoneet_${subject}.db`);
+    if (fs.existsSync(dbPath)) {
+      const jsonPath = path.join(dir, "ncert_pages", `${subject}.json`);
+      return { dbPath, jsonPath: fs.existsSync(jsonPath) ? jsonPath : null };
+    }
+  }
+  return null;
+}
+
+function normPageTokens(raw) {
+  const s = String(raw || "").trim();
+  if (!s) return [];
+  // Formats seen: "11-004", "11-7,8", "12-139", "11-011"
+  const m = s.match(/^(11|12)\s*[-–]\s*(.+)$/);
+  if (m) {
+    const cls = m[1];
+    return m[2]
+      .split(/[,;&\s]+/)
+      .map(tok => tok.replace(/[^0-9]/g, ""))
+      .filter(Boolean)
+      .map(num => `${cls}-${String(Number(num)).padStart(3, "0")}`);
+  }
+  const nums = s.split(/[,;&\s]+/).map(t => t.replace(/[^0-9]/g, "")).filter(Boolean);
+  return nums.length ? nums.map(n => String(Number(n)).padStart(3, "0")) : [];
+}
+
+function normType(raw) {
+  const s = String(raw || "").trim().toLowerCase();
+  if (!s || s === "mcq" || s === "multiple choice") return "mcq";
+  if (s.includes("match")) return "match";
+  if (s.includes("fill")) return "fillup";
+  if (s.includes("flash")) return "flashcard";
+  if (s.includes("order")) return "order";
+  if (s.includes("video")) return "video";
+  if (s.includes("note") || s.includes("podcast")) return "notes";
+  return s;
+}
+
+function parseBody(req) {
+  if (!req.body) return {};
+  if (typeof req.body === "string") {
+    try { return JSON.parse(req.body); } catch { return {}; }
+  }
+  return req.body;
+}
+
+function loadSubject(subject) {
+  const subj = String(subject || "").toLowerCase();
+  if (!SUBJECTS.includes(subj)) throw new Error(`Invalid subject: ${subject}`);
+  if (cache.has(subj)) return cache.get(subj);
+
+  const found = findSubjectPaths(subj);
+  if (!found) throw new Error(`MemoNEET database not found for ${subj}`);
+
+  const db = new DatabaseSync(found.dbPath, { readOnly: true });
+  let ncertMap = {};
+  if (found.jsonPath) {
+    try { ncertMap = JSON.parse(fs.readFileSync(found.jsonPath, "utf8")) || {}; } catch {}
+  }
+
+  const chapters = db.prepare(`SELECT uid, name, "index" AS idx, section FROM chapters WHERE COALESCE(is_hidden,0)=0 ORDER BY section, "index", name`).all();
+  const topics = db.prepare(`SELECT uid, chapter_uid, name, "index" AS idx FROM topics ORDER BY "index", name`).all();
+  const subtopics = db.prepare(`SELECT uid, chapter_uid, topic_uid, name, "index" AS idx, uids FROM subtopics ORDER BY "index", name`).all();
+  const qMeta = db.prepare(`SELECT unique_id, ncert22_page, ncert23_page, quiz_type, difficulty_level, q_image, q_video FROM questions`).all();
+  const npcmCount = Number(db.prepare(`SELECT COUNT(*) AS c FROM npcm`).get()?.c || 0);
+
+  const chMap = new Map(chapters.map(c => [c.uid, { ...c, topics: [], totalQs: 0 }]));
+  const tpMap = new Map(topics.map(t => [t.uid, { ...t, subtopics: [], totalQs: 0 }]));
+  const uidToMeta = new Map(); // unique_id -> { chapterUid, chapterName, topicUid, topicName, subtopicUid, subtopicName, section }
+
+  const pageIndex22 = new Map(); // pageKey -> Set<unique_id>
+  const pageIndex23 = new Map(); // pageKey -> Set<unique_id>
+  const allUidSet = new Set();
+
+  for (const q of qMeta) {
+    const uid = String(q.unique_id);
+    allUidSet.add(uid);
+    const over = ncertMap[uid];
+    const p22Raw = String(q.ncert22_page || "").trim() || (Array.isArray(over) ? String(over[0] || "").trim() : "");
+    const p23Raw = String(q.ncert23_page || "").trim() || (Array.isArray(over) ? String(over[1] || "").trim() : "");
+    for (const tok of normPageTokens(p22Raw)) {
+      if (!pageIndex22.has(tok)) pageIndex22.set(tok, new Set());
+      pageIndex22.get(tok).add(uid);
+    }
+    for (const tok of normPageTokens(p23Raw)) {
+      if (!pageIndex23.has(tok)) pageIndex23.set(tok, new Set());
+      pageIndex23.get(tok).add(uid);
+    }
+  }
+
+  for (const st of subtopics) {
+    let uids = [];
+    try {
+      const parsed = JSON.parse(st.uids || "[]");
+      if (Array.isArray(parsed)) uids = parsed.map(x => String(x)).filter(u => allUidSet.has(u));
+    } catch {}
+    const ch = chMap.get(st.chapter_uid);
+    const tp = tpMap.get(st.topic_uid);
+    for (const u of uids) {
+      if (!uidToMeta.has(u)) {
+        uidToMeta.set(u, {
+          chapterUid: st.chapter_uid,
+          chapterName: ch?.name || "",
+          section: ch?.section || "",
+          topicUid: st.topic_uid,
+          topicName: tp?.name || "",
+          subtopicUid: st.uid,
+          subtopicName: st.name
+        });
+      }
+    }
+    if (tp) {
+      tp.subtopics.push({ uid: st.uid, name: st.name, count: uids.length, uids });
+      tp.totalQs += uids.length;
+    }
+  }
+
+  for (const tp of tpMap.values()) {
+    const ch = chMap.get(tp.chapter_uid);
+    if (ch) {
+      ch.topics.push({ uid: tp.uid, name: tp.name, count: tp.totalQs, subtopics: tp.subtopics.map(s => ({ uid: s.uid, name: s.name, count: s.count })) });
+      ch.totalQs += tp.totalQs;
+    }
+  }
+
+  const tree = {
+    subject: subj,
+    label: SUBJECT_LABELS[subj],
+    totalQuestions: qMeta.length,
+    npcmCount,
+    pages23Count: pageIndex23.size,
+    pages22Count: pageIndex22.size,
+    chapters: [...chMap.values()].map(c => ({
+      uid: c.uid,
+      name: c.name,
+      section: c.section || "Class XI",
+      count: c.totalQs,
+      topics: c.topics
+    }))
+  };
+
+  // Keep raw subtopic UID lists for fast set lookups
+  const subtopicUids = new Map(subtopics.map(s => {
+    let uids = [];
+    try { uids = JSON.parse(s.uids || "[]").map(String); } catch {}
+    return [s.uid, uids];
+  }));
+  const topicUids = new Map();
+  const chapterUids = new Map();
+  for (const st of subtopics) {
+    const list = subtopicUids.get(st.uid) || [];
+    if (!topicUids.has(st.topic_uid)) topicUids.set(st.topic_uid, []);
+    topicUids.get(st.topic_uid).push(...list);
+    if (!chapterUids.has(st.chapter_uid)) chapterUids.set(st.chapter_uid, []);
+    chapterUids.get(st.chapter_uid).push(...list);
+  }
+
+  const entry = { db, ncertMap, tree, uidToMeta, pageIndex22, pageIndex23, subtopicUids, topicUids, chapterUids, npcmCount, qMetaCount: qMeta.length };
+  cache.set(subj, entry);
+  return entry;
+}
+
+function escapeHtml(s) {
+  return String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+function formatTextHtml(raw) {
+  const s = String(raw || "").trim();
+  if (!s) return "";
+  if (/<[a-z][\s\S]*>/i.test(s)) return s;
+  return escapeHtml(s).replace(/\r?\n/g, "<br>");
+}
+
+function rowToQHubQuestion(row, subj, entry, isNpcm = false) {
+  const uid = String(row.unique_id);
+  const meta = entry.uidToMeta.get(uid) || {};
+  const over = entry.ncertMap[uid];
+  const ncert22 = String(row.ncert22_page || "").trim() || (Array.isArray(over) ? String(over[0] || "").trim() : "");
+  const ncert23 = String(row.ncert23_page || "").trim() || (Array.isArray(over) ? String(over[1] || "").trim() : "");
+  const rawAns = String(row.answer || "").trim();
+  const rawAnsLower = rawAns.toLowerCase();
+  const optsRaw = [
+    ["A", row.option_a],
+    ["B", row.option_b],
+    ["C", row.option_c],
+    ["D", row.option_d]
+  ].filter(([, v]) => v !== null && v !== undefined && String(v).trim() !== "");
+
+  let matchedIdx = optsRaw.findIndex(([, v]) => String(v).trim().toLowerCase() === rawAnsLower);
+  if (matchedIdx < 0 && /^[a-d]$/i.test(rawAns)) {
+    matchedIdx = rawAns.toUpperCase().charCodeAt(0) - 65;
+  }
+
+  const explHtml = formatTextHtml(row.explanation || "");
+  const eImg = String(row.e_image || "").trim();
+  const fullExpl = explHtml + (eImg ? `<div style="margin-top:8px"><img src="${escapeHtml(eImg)}" alt="Explanation diagram" loading="lazy" style="max-width:100%;border-radius:4px;border:1px solid #cbd5e1"></div>` : "");
+  const qImg = String(row.q_image || "").trim();
+  const mediaHtml = qImg ? `<img src="${escapeHtml(qImg)}" alt="Question diagram" loading="lazy" style="max-width:100%;border-radius:4px;border:1px solid #cbd5e1">` : "";
+
+  const answers = optsRaw.map(([label, val], idx) => ({
+    code: label,
+    label,
+    body: formatTextHtml(val),
+    body_html: formatTextHtml(val),
+    correct: idx === matchedIdx,
+    is_correct: idx === matchedIdx,
+    explanation: fullExpl,
+    explanation_html: fullExpl
+  }));
+
+  const diff = String(row.difficulty_level || "").trim();
+  const qType = isNpcm ? "npcm" : normType(row.quiz_type);
+  const ncertBadges = [
+    ncert23 ? `NCERT '23: ${ncert23}` : "",
+    ncert22 && ncert22 !== ncert23 ? `NCERT '22: ${ncert22}` : ""
+  ].filter(Boolean);
+
+  return {
+    id: `${subj}:${isNpcm ? "npcm:" : ""}${uid}`,
+    uid,
+    subject: SUBJECT_LABELS[subj],
+    subjectId: subj,
+    section: meta.chapterName || SUBJECT_LABELS[subj],
+    chapter: meta.chapterName || row.topic_name || "General",
+    chapterUid: meta.chapterUid || "",
+    topic: meta.topicName || row.topic_name || "",
+    topicUid: meta.topicUid || "",
+    subtopic: meta.subtopicName || "",
+    subtopicUid: meta.subtopicUid || "",
+    question_code: `MN-${subj.slice(0, 3).toUpperCase()}-${uid}`,
+    pmarks: 4,
+    nmarks: 1,
+    body: formatTextHtml(row.question || ""),
+    body_html: formatTextHtml(row.question || ""),
+    directive: ncertBadges.length ? `<span style="display:inline-block;padding:2px 7px;margin-bottom:4px;background:#fef3c7;color:#92400e;border:1px solid #d97706;border-radius:3px;font-size:10px;font-weight:700">${escapeHtml(ncertBadges.join(" · "))}</span>` : "",
+    explanation_html: fullExpl,
+    aakashSolution: fullExpl,
+    mediaHtml,
+    qImage: qImg,
+    eImage: eImg,
+    videoUrl: String(row.q_video || row.e_video || "").trim(),
+    ncert22,
+    ncert23,
+    difficulty: diff,
+    quizType: qType,
+    isNpcm,
+    answers,
+    answerText: rawAns
+  };
+}
+
+function shuffleInPlace(arr) {
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
+export default async function handler(req, res) {
+  res.setHeader("Access-Control-Allow-Origin", "*");
+  res.setHeader("Access-Control-Allow-Headers", "Content-Type");
+  if (req.method === "OPTIONS") return res.status(204).send("");
+
+  try {
+    const q = req.query || {};
+    const body = req.method === "POST" ? parseBody(req) : {};
+    const action = String(body.action || q.action || "summary").toLowerCase();
+
+    if (action === "summary") {
+      const subjects = [];
+      for (const s of SUBJECTS) {
+        try {
+          const e = loadSubject(s);
+          subjects.push({
+            id: s,
+            label: SUBJECT_LABELS[s],
+            totalQuestions: e.qMetaCount,
+            chapters: e.tree.chapters.length,
+            npcmCount: e.npcmCount,
+            pages23Count: e.tree.pages23Count,
+            pages22Count: e.tree.pages22Count
+          });
+        } catch (err) {
+          subjects.push({ id: s, label: SUBJECT_LABELS[s], error: err.message, totalQuestions: 0 });
+        }
+      }
+      return res.status(200).json({ ok: true, subjects });
+    }
+
+    if (action === "tree") {
+      const subj = String(q.subject || body.subject || "biology").toLowerCase();
+      const e = loadSubject(subj);
+      return res.status(200).json({ ok: true, ...e.tree });
+    }
+
+    if (action === "pages") {
+      const subj = String(q.subject || body.subject || "biology").toLowerCase();
+      const edition = String(q.edition || body.edition || "23") === "22" ? "22" : "23";
+      const clsFilter = String(q.class || body.class || "").trim();
+      const e = loadSubject(subj);
+      const idx = edition === "22" ? e.pageIndex22 : e.pageIndex23;
+      const pages = [];
+      for (const [pageKey, uidSet] of idx.entries()) {
+        if (clsFilter && !pageKey.startsWith(`${clsFilter}-`)) continue;
+        // Infer primary chapter name for this page
+        const chCounts = new Map();
+        for (const u of uidSet) {
+          const cn = e.uidToMeta.get(u)?.chapterName || "";
+          if (cn) chCounts.set(cn, (chCounts.get(cn) || 0) + 1);
+        }
+        let chapterName = "";
+        let best = 0;
+        for (const [cn, c] of chCounts.entries()) {
+          if (c > best) { best = c; chapterName = cn; }
+        }
+        pages.push({ page: pageKey, count: uidSet.size, chapterName });
+      }
+      pages.sort((a, b) => a.page.localeCompare(b.page));
+      return res.status(200).json({ ok: true, subject: subj, edition, pages });
+    }
+
+    if (action === "page") {
+      const subj = String(q.subject || body.subject || "biology").toLowerCase();
+      const edition = String(q.edition || body.edition || "23") === "22" ? "22" : "23";
+      const pageKey = String(q.page || body.page || "").trim();
+      const e = loadSubject(subj);
+      const idx = edition === "22" ? e.pageIndex22 : e.pageIndex23;
+      const uidSet = idx.get(pageKey);
+      if (!uidSet || !uidSet.size) return res.status(200).json({ ok: true, subject: subj, edition, page: pageKey, questions: [], keyLines: [] });
+      const uids = [...uidSet];
+      const placeholders = uids.map(() => "?").join(",");
+      const rows = e.db.prepare(`SELECT * FROM questions WHERE CAST(unique_id AS TEXT) IN (${placeholders})`).all(...uids);
+      const questions = rows.map(r => rowToQHubQuestion(r, subj, e, false));
+      // Extract clean highlighted NCERT lines / references for the textbook reader view
+      const keyLines = [];
+      const seenLines = new Set();
+      for (const qItem of questions) {
+        const plainExp = String(qItem.explanation_html || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+        const firstSent = plainExp.split(/(?<=[.!?])\s+/)[0] || "";
+        if (firstSent && firstSent.length >= 25 && firstSent.length <= 240) {
+          const lk = firstSent.toLowerCase();
+          if (!seenLines.has(lk)) {
+            seenLines.add(lk);
+            keyLines.push({
+              qid: qItem.id,
+              topic: qItem.topic || qItem.chapter,
+              text: firstSent,
+              difficulty: qItem.difficulty
+            });
+          }
+        }
+      }
+      const chapterName = questions.find(x => x.chapter)?.chapter || SUBJECT_LABELS[subj];
+      return res.status(200).json({ ok: true, subject: subj, edition, page: pageKey, chapterName, questions, keyLines: keyLines.slice(0, 24) });
+    }
+
+    if (action === "questions") {
+      const reqSubjects = Array.isArray(body.subjects) && body.subjects.length
+        ? body.subjects.map(s => String(s).toLowerCase()).filter(s => SUBJECTS.includes(s))
+        : (body.subject && SUBJECTS.includes(String(body.subject).toLowerCase()) ? [String(body.subject).toLowerCase()] : ["biology"]);
+      const chapterUids = Array.isArray(body.chapterUids) ? body.chapterUids.map(String).filter(Boolean) : [];
+      const topicUids = Array.isArray(body.topicUids) ? body.topicUids.map(String).filter(Boolean) : [];
+      const subtopicUids = Array.isArray(body.subtopicUids) ? body.subtopicUids.map(String).filter(Boolean) : [];
+      const diffFilter = Array.isArray(body.difficulty) && body.difficulty.length ? new Set(body.difficulty.map(String)) : null;
+      const typeFilter = Array.isArray(body.types) && body.types.length ? new Set(body.types.map(x => normType(x))) : null;
+      const hasImageOnly = Boolean(body.hasImage);
+      const hasVideoOnly = Boolean(body.hasVideo);
+      const includeNpcm = Boolean(body.includeNpcm || typeFilter?.has("npcm"));
+      const npcmOnly = Boolean(typeFilter && typeFilter.size === 1 && typeFilter.has("npcm"));
+      const searchKw = String(body.search || "").trim().toLowerCase();
+      const excludeSet = new Set((Array.isArray(body.excludeIds) ? body.excludeIds : []).map(String));
+      const doShuffle = Boolean(body.shuffle);
+      const limit = Number(body.limit) > 0 ? Math.min(500, Number(body.limit)) : 300;
+      const edition = String(body.edition || "23") === "22" ? "22" : "23";
+      const pagesFilter = Array.isArray(body.pages) ? body.pages.map(String).filter(Boolean) : [];
+
+      const results = [];
+      const dedupe = new Set();
+      let excludedCount = 0;
+
+      for (const subj of reqSubjects) {
+        const e = loadSubject(subj);
+
+        if (!npcmOnly) {
+          let targetUids = null;
+          if (subtopicUids.length || topicUids.length || chapterUids.length || pagesFilter.length) {
+            const set = new Set();
+            for (const st of subtopicUids) (e.subtopicUids.get(st) || []).forEach(u => set.add(u));
+            for (const tp of topicUids) (e.topicUids.get(tp) || []).forEach(u => set.add(u));
+            for (const ch of chapterUids) (e.chapterUids.get(ch) || []).forEach(u => set.add(u));
+            if (pagesFilter.length) {
+              const pIdx = edition === "22" ? e.pageIndex22 : e.pageIndex23;
+              for (const pk of pagesFilter) (pIdx.get(pk) || new Set()).forEach(u => set.add(u));
+            }
+            targetUids = [...set];
+          }
+
+          let rows = [];
+          if (targetUids !== null) {
+            if (targetUids.length) {
+              // Chunk IN queries to stay comfortably below SQLite bind limit
+              for (let i = 0; i < targetUids.length; i += 400) {
+                const slice = targetUids.slice(i, i + 400);
+                const ph = slice.map(() => "?").join(",");
+                rows.push(...e.db.prepare(`SELECT * FROM questions WHERE CAST(unique_id AS TEXT) IN (${ph})`).all(...slice));
+              }
+            }
+          } else {
+            rows = e.db.prepare(`SELECT * FROM questions`).all();
+          }
+
+          for (const row of rows) {
+            const uid = String(row.unique_id);
+            const fullId = `${subj}:${uid}`;
+            if (dedupe.has(fullId)) continue;
+            if (excludeSet.has(fullId) || excludeSet.has(uid)) { excludedCount++; continue; }
+            if (diffFilter && !diffFilter.has(String(row.difficulty_level || "").trim())) continue;
+            const qt = normType(row.quiz_type);
+            if (typeFilter && !typeFilter.has(qt)) continue;
+            if (hasImageOnly && !String(row.q_image || "").trim()) continue;
+            if (hasVideoOnly && !String(row.q_video || row.e_video || "").trim()) continue;
+            if (searchKw) {
+              const hay = `${row.question || ""} ${row.explanation || ""} ${row.topic_name || ""}`.toLowerCase();
+              if (!hay.includes(searchKw)) continue;
+            }
+            dedupe.add(fullId);
+            results.push(rowToQHubQuestion(row, subj, e, false));
+          }
+        }
+
+        if (includeNpcm) {
+          const nRows = e.db.prepare(`SELECT * FROM npcm`).all();
+          for (const row of nRows) {
+            const uid = String(row.unique_id);
+            const fullId = `${subj}:npcm:${uid}`;
+            if (dedupe.has(fullId)) continue;
+            if (excludeSet.has(fullId)) { excludedCount++; continue; }
+            if (!String(row.option_a || "").trim() && !String(row.question || "").trim()) continue;
+            if (searchKw && !`${row.question || ""} ${row.explanation || ""}`.toLowerCase().includes(searchKw)) continue;
+            dedupe.add(fullId);
+            results.push(rowToQHubQuestion(row, subj, e, true));
+          }
+        }
+      }
+
+      if (doShuffle) shuffleInPlace(results);
+      const totalMatched = results.length;
+      const questions = results.slice(0, limit);
+      return res.status(200).json({ ok: true, totalMatched, excludedCount, returned: questions.length, questions });
+    }
+
+    return res.status(400).json({ ok: false, error: `Unknown action: ${action}` });
+  } catch (err) {
+    return res.status(500).json({ ok: false, error: err?.message || "MemoNEET API error" });
+  }
+}

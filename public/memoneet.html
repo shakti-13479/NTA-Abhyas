@@ -1,0 +1,586 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MemoNEET Studio — Q-Hub</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;700;800&family=Lora:ital,wght@0,400;0,600;0,700;1,400&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f5ebd7;--card:#fffaf0;--tan:#f4eddc;--ink:#1e1a17;--muted:#6b6254;--gold:#e0b24a;--shade:#dcc58f;--green:#2e8b4a;--red:#b3261e;--blue:#2768a5}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;min-height:100vh;color:var(--ink);font:12px/1.45 "Space Mono","Courier New",monospace;background-color:var(--bg);background-image:linear-gradient(rgba(30,26,23,.045) 1px,transparent 1px),linear-gradient(90deg,rgba(30,26,23,.045) 1px,transparent 1px);background-size:16px 16px}
+button,input,select{font:inherit}
+.mn-bar{display:flex;align-items:center;gap:8px;min-height:34px;padding:4px 10px;background:#27201c;color:#e0b24a;border-bottom:2px solid #e0b24a;box-shadow:2px 2px 0 #1e1a17;position:sticky;top:0;z-index:20}
+.mn-bar>b{font:800 12px "Inter",sans-serif;letter-spacing:.04em;flex:1}
+.mn-badge{display:inline-flex;align-items:center;justify-content:center;min-width:26px;height:26px;padding:0 7px;border:1.5px solid #e0b24a;background:#27201c;color:#e0b24a;font:800 10.5px/1 "Space Mono",monospace;white-space:nowrap}
+.mn-max{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;padding:3px;border:1.5px solid #e0b24a;background:#27201c;color:#e0b24a;cursor:pointer;flex:none}
+.mn-max svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2.2}
+.mn-max:hover{background:#e0b24a;color:#1e1a17}
+.mn-tabs{display:flex;gap:6px;overflow-x:auto;white-space:nowrap;padding:6px 10px;background:#f4eddc;border-bottom:2px solid #1e1a17;scrollbar-width:thin}
+.mn-chip{flex:none;padding:4px 10px;border:2px solid #1e1a17;background:#fffaf0;color:#1e1a17;font:800 10px "Space Mono",monospace;cursor:pointer;box-shadow:2px 2px 0 #dcc58f}
+.mn-chip.on{background:#e0b24a;box-shadow:2px 2px 0 #1e1a17}
+.mn-chip:active{transform:translate(1px,1px);box-shadow:none}
+.mn-wrap{width:100%;max-width:1120px;margin:0 auto;padding:10px 12px 36px}
+.mn-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:9px}
+.mn-search{display:flex;align-items:center;gap:6px;flex:1;min-width:180px;height:36px;padding:0 9px;border:2px solid #1e1a17;background:#fffaf0;box-shadow:3px 3px 0 #dcc58f}
+.mn-search input{flex:1;min-width:0;border:0;background:transparent;color:#1e1a17;font:700 11px "Space Mono",monospace;outline:none}
+.mn-btn{appearance:none;border:2px solid #1e1a17;padding:5px 9px;font:800 9.5px "Space Mono",monospace;cursor:pointer;box-shadow:2px 2px 0 #dcc58f;background:#fffaf0;color:#1e1a17;white-space:nowrap}
+.mn-btn.gold{background:#e0b24a;color:#1e1a17}
+.mn-btn.dark{background:#27201c;color:#e0b24a}
+.mn-btn.blue{background:#eff6ff;color:#1d4ed8;border-color:#2563eb;box-shadow:2px 2px 0 #bfdbfe}
+.mn-btn.red{background:#fff5f3;color:#b3261e;border-color:#b3261e;box-shadow:2px 2px 0 #e3b7ae}
+.mn-btn:active{transform:translate(1px,1px);box-shadow:none}
+.mn-btn:disabled{opacity:.5;cursor:not-allowed}
+.mn-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:9px}
+.mn-card{border:2px solid #1e1a17;border-left:5px solid #e0b24a;background:#fffaf0;box-shadow:3px 3px 0 #dcc58f;padding:9px 10px;display:flex;flex-direction:column;gap:6px}
+.mn-card-head{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;cursor:pointer}
+.mn-card-title{font:800 13px/1.25 "Inter",sans-serif;color:#1e1a17}
+.mn-pill{display:inline-flex;align-items:center;padding:1px 6px;border:1px solid #8a6418;background:#fcf1cf;color:#6b4b08;font:700 9px "Space Mono",monospace;white-space:nowrap}
+.mn-pill.ok{background:#d9f0de;color:#175f31;border-color:#2e8b4a}
+.mn-pill.blue{background:#dbeafe;color:#1e40af;border-color:#2563eb}
+.mn-pill.red{background:#fee2e2;color:#991b1b;border-color:#dc2626}
+.mn-topics{margin-top:4px;padding-top:6px;border-top:1px dashed #c8b89a;display:flex;flex-direction:column;gap:5px}
+.mn-topic{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:5px 7px;background:#f4eddc;border:1px solid #c8b89a;font-size:10.5px}
+.mn-topic-name{flex:1;min-width:0;font-weight:700;overflow-wrap:anywhere}
+.mn-topic-acts{display:flex;gap:4px;flex:none}
+.mn-progress{height:5px;background:#e5dcc5;border:1px solid #1e1a17;overflow:hidden}
+.mn-progress>i{display:block;height:100%;background:#2e8b4a}
+.mn-empty{text-align:center;padding:34px 16px;border:2px dashed #1e1a17;background:#fffaf0;color:#6b6254;box-shadow:3px 3px 0 #dcc58f}
+/* Authentic NCERT Textbook Page Reader */
+.ncert-book{background:#fffdf6;border:2px solid #1e1a17;box-shadow:6px 6px 0 #dcc58f,inset 14px 0 24px -18px rgba(0,0,0,.35);padding:18px 22px 24px;max-width:860px;margin:0 auto;font-family:"Lora",Georgia,serif;color:#1f2937}
+.ncert-running{display:flex;justify-content:space-between;align-items:center;gap:10px;border-bottom:2px solid #1e40af;padding-bottom:6px;margin-bottom:12px;font:700 10.5px "Inter",sans-serif;letter-spacing:.08em;color:#1e40af;text-transform:uppercase}
+.ncert-pg-badge{background:#1e40af;color:#fff;padding:2px 8px;border-radius:999px;font:800 11px "Space Mono",monospace}
+.ncert-ch-title{font:800 19px/1.2 "Inter",sans-serif;color:#7f1d1d;margin:0 0 12px;padding-left:10px;border-left:5px solid #e0b24a}
+.ncert-cols{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+@media(max-width:740px){.ncert-cols{grid-template-columns:1fr}.ncert-book{padding:12px 14px 18px}}
+.ncert-sec-head{font:800 11.5px "Inter",sans-serif;color:#1e40af;text-transform:uppercase;letter-spacing:.05em;margin:10px 0 6px;border-bottom:1px solid #bfdbfe;padding-bottom:2px}
+.ncert-hl-line{margin:0 0 9px;padding:7px 9px;background:linear-gradient(120deg,#fef08a 0%,#fef9c3 100%);border-left:3.5px solid #ca8a04;border-radius:2px;font-size:13px;line-height:1.55;color:#1c1917}
+.ncert-hl-line small{display:block;font:700 9.5px "Space Mono",monospace;color:#854d0e;margin-bottom:2px}
+.ncert-fig{margin:10px 0;padding:8px;background:#f8fafc;border:1px solid #cbd5e1;text-align:center}
+.ncert-fig img{max-width:100%;max-height:260px;object-fit:contain}
+.ncert-fig figcaption{margin-top:4px;font:700 10px "Inter",sans-serif;color:#475569}
+.ncert-footer{display:flex;justify-content:space-between;align-items:center;border-top:1px solid #cbd5e1;margin-top:16px;padding-top:8px;font:700 10px "Space Mono",monospace;color:#475569}
+/* Custom Builder */
+.mn-builder-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media(max-width:760px){.mn-builder-grid{grid-template-columns:1fr}}
+.mn-panel{border:2px solid #1e1a17;background:#fffaf0;box-shadow:3px 3px 0 #dcc58f;padding:10px 12px}
+.mn-panel h3{margin:0 0 7px;font:800 11px "Space Mono",monospace;letter-spacing:.06em;color:#27201c;text-transform:uppercase}
+.mn-check-list{max-height:260px;overflow-y:auto;display:flex;flex-direction:column;gap:4px}
+.mn-check-item{display:flex;align-items:center;gap:6px;padding:4px 6px;border:1px solid #e2d6be;background:#fcf7ea;cursor:pointer;font-size:10.5px}
+.mn-check-item input{margin:0}
+.mn-stat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:9px;margin-bottom:12px}
+.mn-stat{border:2px solid #1e1a17;background:#27201c;color:#f5ebd7;padding:10px 12px;box-shadow:3px 3px 0 #dcc58f}
+.mn-stat small{display:block;font-size:9px;color:#e0b24a;letter-spacing:.08em}
+.mn-stat b{font:800 20px "Space Mono",monospace}
+.mn-toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:99;padding:7px 14px;background:#27201c;color:#e0b24a;border:2px solid #e0b24a;font:700 10.5px "Space Mono",monospace;box-shadow:0 8px 24px rgba(0,0,0,.45)}
+</style>
+</head>
+<body>
+<header class="mn-bar">
+  <b>🧠 MEMONEET STUDIO</b>
+  <span class="mn-badge" id="mnTotalBadge">48,600 Qs</span>
+  <button class="mn-max" type="button" id="mnMaxBtn" title="Maximize" aria-label="Maximize"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H3v5M16 3h5v5M3 16v5h5M21 16v5h-5"/></svg></button>
+</header>
+<nav class="mn-tabs" id="mnModeTabs">
+  <button type="button" class="mn-chip on" data-mode="chapters">📚 Chapters</button>
+  <button type="button" class="mn-chip" data-mode="ncert">📖 NCERT Pages</button>
+  <button type="button" class="mn-chip" data-mode="builder">⚡ Custom Builder</button>
+  <button type="button" class="mn-chip" data-mode="tracking">📊 Tracking</button>
+</nav>
+<main class="mn-wrap" id="mnRoot"><div class="mn-empty">Loading MemoNEET database…</div></main>
+<script>
+(() => {
+  "use strict";
+  const TRACK_KEY = "qhubMemoNeetTrackV1";
+  const SUBJECTS = [
+    { id: "biology", label: "Biology", icon: "🧬" },
+    { id: "chemistry", label: "Chemistry", icon: "⚗" },
+    { id: "physics", label: "Physics", icon: "⚛" }
+  ];
+  const DIFFS = [["1", "Easy"], ["2", "Medium"], ["3", "Hard"]];
+  const TYPES = [["mcq", "MCQ"], ["match", "Match"], ["fillup", "Fill-up"], ["flashcard", "Flashcard"], ["order", "Order"], ["npcm", "NPCM"]];
+
+  const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const toast = (msg) => {
+    document.querySelector(".mn-toast")?.remove();
+    const el = document.createElement("div");
+    el.className = "mn-toast";
+    el.textContent = msg;
+    document.body.appendChild(el);
+    setTimeout(() => el.remove(), 2400);
+  };
+
+  function loadTrack() {
+    try {
+      const d = JSON.parse(localStorage.getItem(TRACK_KEY) || "{}");
+      return {
+        seen: (d && typeof d.seen === "object" && d.seen) ? d.seen : {},
+        sessions: Array.isArray(d?.sessions) ? d.sessions : []
+      };
+    } catch { return { seen: {}, sessions: [] }; }
+  }
+  function saveTrack(t) {
+    try { localStorage.setItem(TRACK_KEY, JSON.stringify(t)); } catch {}
+  }
+  function recordLaunched(questions, title, mode) {
+    const t = loadTrack();
+    const now = Date.now();
+    for (const q of (questions || [])) {
+      if (q?.id) t.seen[q.id] = now;
+    }
+    t.sessions.unshift({ title: String(title || "MemoNEET Session"), count: (questions || []).length, mode, ts: now });
+    t.sessions = t.sessions.slice(0, 60);
+    saveTrack(t);
+  }
+
+  const state = {
+    mode: "chapters",
+    subject: "biology",
+    search: "",
+    trees: {},
+    summary: null,
+    openChapters: new Set(),
+    // NCERT Pages
+    ncertEdition: "23",
+    ncertClass: "11",
+    ncertPages: [],
+    ncertActivePage: "",
+    ncertPageData: null,
+    // Custom Builder
+    bSubjects: new Set(["biology"]),
+    bChapters: new Set(),
+    bTopics: new Set(),
+    bDiffs: new Set(),
+    bTypes: new Set(),
+    bHasImage: false,
+    bHasVideo: false,
+    bNoRepeat: true,
+    bShuffle: true,
+    bLimit: 45,
+    bSearch: ""
+  };
+
+  const api = async (params, postBody = null) => {
+    const url = "/api/memoneet" + (params ? "?" + new URLSearchParams(params).toString() : "");
+    const r = await fetch(url, postBody ? {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(postBody)
+    } : {});
+    const j = await r.json().catch(() => null);
+    if (!r.ok || !j?.ok) throw new Error(j?.error || `HTTP ${r.status}`);
+    return j;
+  };
+
+  async function ensureSummary() {
+    if (state.summary) return state.summary;
+    const d = await api({ action: "summary" });
+    state.summary = d.subjects || [];
+    const total = state.summary.reduce((s, x) => s + (Number(x.totalQuestions) || 0), 0);
+    document.getElementById("mnTotalBadge").textContent = `${total.toLocaleString()} Qs`;
+    return state.summary;
+  }
+
+  async function ensureTree(subj) {
+    if (state.trees[subj]) return state.trees[subj];
+    const d = await api({ action: "tree", subject: subj });
+    state.trees[subj] = d;
+    return d;
+  }
+
+  function buildLocationPath(parts) {
+    const trail = [{ label: "Home", module: "abhyas" }, { label: "MemoNEET", module: "memoneet" }];
+    for (const p of parts.filter(Boolean)) trail.push({ label: String(p), module: "" });
+    return trail;
+  }
+
+  function launchQuestions(kind, testName, questions, locParts) {
+    if (!questions?.length) { toast("No matching questions found."); return; }
+    recordLaunched(questions, testName, kind);
+    const totalMarks = questions.length * 4;
+    const testObj = {
+      testName,
+      category: "MemoNEET",
+      durationMinutes: Math.max(10, Math.ceil(questions.length * 1.1)),
+      maxMarks: totalMarks,
+      locationPath: buildLocationPath(locParts)
+    };
+    const xpath = `/memoneet/${testName.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 60)}`;
+    const type = kind === "cbt" ? "OPEN_EXTERNAL_CBT" : kind === "stylus" ? "OPEN_STYLUSHUB_QUESTIONS" : "OPEN_EXTERNAL_TEST";
+    parent.postMessage({
+      type,
+      test: testObj,
+      merged: questions,
+      xpath,
+      sourceModule: "memoneet",
+      sourceLabel: "MemoNEET",
+      returnModule: "memoneet",
+      returnRoute: "/memoneet"
+    }, location.origin);
+    toast(`Opened ${questions.length} Qs in ${kind === "cbt" ? "CBT" : kind === "stylus" ? "StylusHub" : "Test View"}`);
+  }
+
+  async function runAndLaunch(kind, payload, testName, locParts) {
+    toast("Loading questions…");
+    try {
+      const track = loadTrack();
+      const body = { action: "questions", ...payload };
+      if (body.noRepeat) body.excludeIds = Object.keys(track.seen);
+      delete body.noRepeat;
+      const d = await api(null, body);
+      if (!d.questions.length && d.excludedCount > 0) {
+        toast(`All ${d.excludedCount} matched Qs already attempted! Turn off No-Repeat or reset tracking.`);
+        return;
+      }
+      launchQuestions(kind, testName, d.questions, locParts);
+    } catch (err) {
+      toast(`Error: ${err.message}`);
+    }
+  }
+
+  async function renderChapters() {
+    const root = document.getElementById("mnRoot");
+    root.innerHTML = `<div class="mn-empty">Loading ${esc(state.subject)} chapters…</div>`;
+    const tree = await ensureTree(state.subject);
+    const track = loadTrack();
+    const seenKeys = Object.keys(track.seen);
+    const q = state.search.trim().toLowerCase();
+    const chapters = (tree.chapters || []).filter(ch => {
+      if (!q) return true;
+      return ch.name.toLowerCase().includes(q) || (ch.topics || []).some(t => t.name.toLowerCase().includes(q));
+    });
+    const subjSeenCount = seenKeys.filter(k => k.startsWith(state.subject + ":")).length;
+    const subjBar = SUBJECTS.map(s => `<button type="button" class="mn-chip${state.subject === s.id ? " on" : ""}" data-mn-subj="${s.id}">${s.icon} ${s.label}</button>`).join("");
+    const npcmCard = `<div class="mn-card" style="border-left-color:#2563eb;margin-bottom:10px">
+      <div class="mn-card-head">
+        <div>
+          <div class="mn-card-title">⭐ NPCM Special Bank (${tree.label})</div>
+          <div style="font-size:10px;color:#6b6254;margin-top:2px">${tree.npcmCount} curated high-yield questions · ${subjSeenCount.toLocaleString()} / ${tree.totalQuestions.toLocaleString()} ${tree.label} Qs attempted</div>
+        </div>
+        <div style="display:flex;gap:4px;flex:none">
+          <button type="button" class="mn-btn gold" data-npcm-go="test">Open</button>
+          <button type="button" class="mn-btn dark" data-npcm-go="cbt">CBT</button>
+          <button type="button" class="mn-btn blue" data-npcm-go="stylus">🖊</button>
+        </div>
+      </div>
+    </div>`;
+    const cardsHtml = chapters.map(ch => {
+      const open = state.openChapters.has(ch.uid);
+      return `<article class="mn-card">
+        <div class="mn-card-head" data-ch-toggle="${esc(ch.uid)}">
+          <div style="min-width:0">
+            <div class="mn-card-title">${open ? "▾" : "▸"} ${esc(ch.name)}</div>
+            <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:4px">
+              <span class="mn-pill blue">${esc(ch.section)}</span>
+              <span class="mn-pill">${ch.count} Qs</span>
+              <span class="mn-pill">${ch.topics.length} Topics</span>
+            </div>
+          </div>
+          <div style="display:flex;gap:4px;flex:none" onclick="event.stopPropagation()">
+            <button type="button" class="mn-btn gold" data-ch-go="${esc(ch.uid)}" data-kind="test" data-name="${esc(ch.name)}">Open</button>
+            <button type="button" class="mn-btn dark" data-ch-go="${esc(ch.uid)}" data-kind="cbt" data-name="${esc(ch.name)}">CBT</button>
+            <button type="button" class="mn-btn blue" data-ch-go="${esc(ch.uid)}" data-kind="stylus" data-name="${esc(ch.name)}">🖊</button>
+          </div>
+        </div>
+        ${open ? `<div class="mn-topics">${ch.topics.map(tp => `<div class="mn-topic">
+          <span class="mn-topic-name">${esc(tp.name)} <small style="color:#6b6254">(${tp.count})</small></span>
+          <span class="mn-topic-acts">
+            <button type="button" class="mn-btn gold" data-tp-go="${esc(tp.uid)}" data-ch-name="${esc(ch.name)}" data-tp-name="${esc(tp.name)}" data-kind="test">Open</button>
+            <button type="button" class="mn-btn dark" data-tp-go="${esc(tp.uid)}" data-ch-name="${esc(ch.name)}" data-tp-name="${esc(tp.name)}" data-kind="cbt">CBT</button>
+            <button type="button" class="mn-btn blue" data-tp-go="${esc(tp.uid)}" data-ch-name="${esc(ch.name)}" data-tp-name="${esc(tp.name)}" data-kind="stylus">🖊</button>
+          </span>
+        </div>`).join("")}</div>` : ""}
+      </article>`;
+    }).join("");
+    root.innerHTML = `
+      <div class="mn-row">${subjBar}<div class="mn-search"><span>🔍</span><input id="mnChSearch" type="search" placeholder="Search chapter or topic…" value="${esc(state.search)}"></div></div>
+      ${npcmCard}
+      <div class="mn-grid">${cardsHtml || '<div class="mn-empty">No chapters match your search.</div>'}</div>
+    `;
+    root.querySelectorAll("[data-mn-subj]").forEach(b => b.onclick = () => { state.subject = b.dataset.mnSubj; state.openChapters.clear(); render(); });
+    const si = root.querySelector("#mnChSearch");
+    if (si) si.oninput = () => { const p = si.selectionStart || 0; state.search = si.value; renderChapters().then(() => { const n = root.querySelector("#mnChSearch"); if (n) { n.focus(); try { n.setSelectionRange(p, p); } catch {} } }); };
+    root.querySelectorAll("[data-ch-toggle]").forEach(el => el.onclick = () => {
+      const uid = el.dataset.chToggle;
+      if (state.openChapters.has(uid)) state.openChapters.delete(uid); else state.openChapters.add(uid);
+      renderChapters();
+    });
+    root.querySelectorAll("[data-npcm-go]").forEach(b => b.onclick = () => {
+      runAndLaunch(b.dataset.npcmGo, { subject: state.subject, types: ["npcm"], includeNpcm: true, limit: 200 }, `${tree.label} NPCM`, [tree.label, "NPCM"]);
+    });
+    root.querySelectorAll("[data-ch-go]").forEach(b => b.onclick = () => {
+      runAndLaunch(b.dataset.kind, { subject: state.subject, chapterUids: [b.dataset.chGo], limit: 300 }, `${b.dataset.name}`, [tree.label, b.dataset.name]);
+    });
+    root.querySelectorAll("[data-tp-go]").forEach(b => b.onclick = () => {
+      runAndLaunch(b.dataset.kind, { subject: state.subject, topicUids: [b.dataset.tpGo], limit: 200 }, `${b.dataset.tpName}`, [tree.label, b.dataset.chName, b.dataset.tpName]);
+    });
+  }
+
+  async function renderNcert() {
+    const root = document.getElementById("mnRoot");
+    root.innerHTML = `<div class="mn-empty">Loading NCERT '${state.ncertEdition} pages…</div>`;
+    const pagesResp = await api({ action: "pages", subject: state.subject, edition: state.ncertEdition, class: state.ncertClass });
+    state.ncertPages = pagesResp.pages || [];
+    if (!state.ncertActivePage || !state.ncertPages.some(p => p.page === state.ncertActivePage)) {
+      state.ncertActivePage = state.ncertPages[0]?.page || "";
+    }
+    let pageData = null;
+    if (state.ncertActivePage) {
+      pageData = await api({ action: "page", subject: state.subject, edition: state.ncertEdition, page: state.ncertActivePage });
+    }
+    state.ncertPageData = pageData;
+    const curIdx = state.ncertPages.findIndex(p => p.page === state.ncertActivePage);
+    const subjBar = SUBJECTS.map(s => `<button type="button" class="mn-chip${state.subject === s.id ? " on" : ""}" data-nc-subj="${s.id}">${s.icon} ${s.label}</button>`).join("");
+    const pageOpts = state.ncertPages.map(p => `<option value="${esc(p.page)}"${p.page === state.ncertActivePage ? " selected" : ""}>p.${Number(p.page.split("-")[1] || p.page)} · ${esc((p.chapterName || "").slice(0, 32))} (${p.count} Qs)</option>`).join("");
+
+    let bookHtml = '<div class="mn-empty">No NCERT pages found for this selection.</div>';
+    if (pageData) {
+      const pgNum = Number(pageData.page.split("-")[1] || pageData.page);
+      const clsRoman = pageData.page.startsWith("12-") ? "CLASS XII" : "CLASS XI";
+      const lines = pageData.keyLines || [];
+      const half = Math.ceil(lines.length / 2);
+      const figs = (pageData.questions || []).filter(q => q.qImage).slice(0, 4);
+      const renderCol = arr => arr.map(ln => `<p class="ncert-hl-line"><small>${esc(ln.topic || "NCERT KEY LINE")}${ln.difficulty ? ` · L${ln.difficulty}` : ""}</small>${esc(ln.text)}</p>`).join("") || `<p style="color:#6b7280;font-style:italic;font-size:12px">Tap Practice Page below to solve all ${pageData.questions.length} mapped questions.</p>`;
+      bookHtml = `<article class="ncert-book">
+        <div class="ncert-running">
+          <span>${esc(state.subject.toUpperCase())} · ${clsRoman} · ${state.ncertEdition === "23" ? "NEW NCERT ('23)" : "OLD NCERT ('22)"}</span>
+          <span class="ncert-pg-badge">PAGE ${pgNum}</span>
+        </div>
+        <h2 class="ncert-ch-title">${esc(pageData.chapterName || state.subject)}</h2>
+        <div class="ncert-cols">
+          <div>
+            <div class="ncert-sec-head">Highlighted NCERT Lines</div>
+            ${renderCol(lines.slice(0, half))}
+          </div>
+          <div>
+            <div class="ncert-sec-head">Key Facts &amp; Concepts (${pageData.questions.length} Qs)</div>
+            ${renderCol(lines.slice(half))}
+            ${figs.map((f, i) => `<figure class="ncert-fig"><img src="${esc(f.qImage)}" alt="NCERT diagram ${i + 1}" loading="lazy"><figcaption>Fig ${pgNum}.${i + 1} — ${esc((f.topic || f.chapter || "").slice(0, 48))}</figcaption></figure>`).join("")}
+          </div>
+        </div>
+        <div class="ncert-footer">
+          <button type="button" class="mn-btn" id="ncPrevBtn" ${curIdx <= 0 ? "disabled" : ""}>◀ Prev Page</button>
+          <span>Page ${pgNum} · ${pageData.questions.length} Questions Mapped</span>
+          <button type="button" class="mn-btn" id="ncNextBtn" ${curIdx < 0 || curIdx >= state.ncertPages.length - 1 ? "disabled" : ""}>Next Page ▶</button>
+        </div>
+      </article>`;
+    }
+
+    root.innerHTML = `
+      <div class="mn-row">
+        ${subjBar}
+        <button type="button" class="mn-chip${state.ncertEdition === "23" ? " on" : ""}" data-nc-ed="23">New NCERT '23</button>
+        <button type="button" class="mn-chip${state.ncertEdition === "22" ? " on" : ""}" data-nc-ed="22">Old NCERT '22</button>
+        <button type="button" class="mn-chip${state.ncertClass === "11" ? " on" : ""}" data-nc-cls="11">Class 11</button>
+        <button type="button" class="mn-chip${state.ncertClass === "12" ? " on" : ""}" data-nc-cls="12">Class 12</button>
+      </div>
+      <div class="mn-row">
+        <select id="ncPageSel" style="flex:1;min-width:200px;height:34px;padding:0 8px;border:2px solid #1e1a17;background:#fffaf0;font:700 10.5px 'Space Mono',monospace;box-shadow:2px 2px 0 #dcc58f">${pageOpts}</select>
+        <button type="button" class="mn-btn gold" id="ncGoTest">Open Page</button>
+        <button type="button" class="mn-btn dark" id="ncGoCbt">CBT</button>
+        <button type="button" class="mn-btn blue" id="ncGoStylus">🖊 StylusHub</button>
+      </div>
+      ${bookHtml}
+    `;
+    root.querySelectorAll("[data-nc-subj]").forEach(b => b.onclick = () => { state.subject = b.dataset.ncSubj; state.ncertActivePage = ""; renderNcert(); });
+    root.querySelectorAll("[data-nc-ed]").forEach(b => b.onclick = () => { state.ncertEdition = b.dataset.ncEd; state.ncertActivePage = ""; renderNcert(); });
+    root.querySelectorAll("[data-nc-cls]").forEach(b => b.onclick = () => { state.ncertClass = b.dataset.ncCls; state.ncertActivePage = ""; renderNcert(); });
+    root.querySelector("#ncPageSel")?.addEventListener("change", e => { state.ncertActivePage = e.target.value; renderNcert(); });
+    root.querySelector("#ncPrevBtn")?.addEventListener("click", () => { if (curIdx > 0) { state.ncertActivePage = state.ncertPages[curIdx - 1].page; renderNcert(); } });
+    root.querySelector("#ncNextBtn")?.addEventListener("click", () => { if (curIdx < state.ncertPages.length - 1) { state.ncertActivePage = state.ncertPages[curIdx + 1].page; renderNcert(); } });
+    const launchPage = kind => {
+      if (!pageData?.questions?.length) return;
+      const pgNum = Number(pageData.page.split("-")[1] || pageData.page);
+      const label = `NCERT '${state.ncertEdition} ${state.subject} p.${pgNum}`;
+      launchQuestions(kind, label, pageData.questions, [state.subject.charAt(0).toUpperCase() + state.subject.slice(1), `NCERT '${state.ncertEdition}`, `Page ${pgNum}`]);
+    };
+    root.querySelector("#ncGoTest")?.addEventListener("click", () => launchPage("test"));
+    root.querySelector("#ncGoCbt")?.addEventListener("click", () => launchPage("cbt"));
+    root.querySelector("#ncGoStylus")?.addEventListener("click", () => launchPage("stylus"));
+  }
+
+  async function renderBuilder() {
+    const root = document.getElementById("mnRoot");
+    root.innerHTML = `<div class="mn-empty">Loading Custom Combination Builder…</div>`;
+    const activeSubjs = [...state.bSubjects];
+    for (const s of activeSubjs) await ensureTree(s);
+    const subjBar = SUBJECTS.map(s => `<button type="button" class="mn-chip${state.bSubjects.has(s.id) ? " on" : ""}" data-b-subj="${s.id}">${s.icon} ${s.label}</button>`).join("");
+    const diffBar = DIFFS.map(([v, l]) => `<button type="button" class="mn-chip${state.bDiffs.has(v) ? " on" : ""}" data-b-diff="${v}">${l}</button>`).join("");
+    const typeBar = TYPES.map(([v, l]) => `<button type="button" class="mn-chip${state.bTypes.has(v) ? " on" : ""}" data-b-type="${v}">${l}</button>`).join("");
+
+    const allChapters = [];
+    for (const s of activeSubjs) {
+      const t = state.trees[s];
+      for (const ch of (t?.chapters || [])) allChapters.push({ ...ch, subject: s, subjLabel: t.label });
+    }
+    const selTopicsList = [];
+    for (const ch of allChapters) {
+      if (!state.bChapters.size || state.bChapters.has(ch.uid)) {
+        for (const tp of (ch.topics || [])) selTopicsList.push({ ...tp, chName: ch.name, subjLabel: ch.subjLabel });
+      }
+    }
+
+    root.innerHTML = `
+      <div class="mn-panel" style="margin-bottom:10px">
+        <h3>1. Subjects &amp; Filters (Mix Any Combination)</h3>
+        <div class="mn-row">${subjBar}</div>
+        <div class="mn-row"><b style="font-size:10px">Difficulty:</b> ${diffBar} <span style="margin-left:8px"></span><b style="font-size:10px">Type:</b> ${typeBar}</div>
+        <div class="mn-row">
+          <label class="mn-check-item"><input type="checkbox" id="bImg" ${state.bHasImage ? "checked" : ""}> Has Diagram/Image</label>
+          <label class="mn-check-item"><input type="checkbox" id="bVid" ${state.bHasVideo ? "checked" : ""}> Has Video</label>
+          <label class="mn-check-item" style="background:#fef3c7;border-color:#d97706"><input type="checkbox" id="bNoRep" ${state.bNoRepeat ? "checked" : ""}> <b>No-Repeat</b> (skip attempted)</label>
+          <label class="mn-check-item"><input type="checkbox" id="bShuf" ${state.bShuffle ? "checked" : ""}> Shuffle</label>
+          <select id="bLim" style="height:28px;border:2px solid #1e1a17;background:#fffaf0;font:700 10px 'Space Mono',monospace">
+            ${[15, 30, 45, 90, 180, 300].map(n => `<option value="${n}"${state.bLimit === n ? " selected" : ""}>${n} Qs</option>`).join("")}
+          </select>
+        </div>
+        <div class="mn-row" style="margin-bottom:0">
+          <div class="mn-search"><span>🔍</span><input id="bKw" type="search" placeholder="Optional keyword filter (e.g., Krebs, dipole, SN1)…" value="${esc(state.bSearch)}"></div>
+          <button type="button" class="mn-btn gold" id="bGoTest">▶ Open Test</button>
+          <button type="button" class="mn-btn dark" id="bGoCbt">▣ Launch CBT</button>
+          <button type="button" class="mn-btn blue" id="bGoStylus">🖊 StylusHub</button>
+        </div>
+      </div>
+      <div class="mn-builder-grid">
+        <div class="mn-panel">
+          <h3>2. Chapters (${state.bChapters.size ? state.bChapters.size + " selected" : "All"}) <button type="button" class="mn-btn" id="bClrCh" style="float:right;padding:1px 6px">Clear</button></h3>
+          <div class="mn-check-list">${allChapters.map(ch => `<label class="mn-check-item"><input type="checkbox" data-b-ch="${esc(ch.uid)}" ${state.bChapters.has(ch.uid) ? "checked" : ""}><span><b>${esc(ch.name)}</b> <small style="color:#6b6254">(${ch.subjLabel} · ${ch.count})</small></span></label>`).join("")}</div>
+        </div>
+        <div class="mn-panel">
+          <h3>3. Topics Across Chapters (${state.bTopics.size ? state.bTopics.size + " selected" : "All"}) <button type="button" class="mn-btn" id="bClrTp" style="float:right;padding:1px 6px">Clear</button></h3>
+          <div class="mn-check-list">${selTopicsList.slice(0, 260).map(tp => `<label class="mn-check-item"><input type="checkbox" data-b-tp="${esc(tp.uid)}" ${state.bTopics.has(tp.uid) ? "checked" : ""}><span>${esc(tp.name)} <small style="color:#6b6254">(${esc(tp.chName.slice(0, 22))} · ${tp.count})</small></span></label>`).join("")}</div>
+        </div>
+      </div>
+    `;
+    root.querySelectorAll("[data-b-subj]").forEach(b => b.onclick = () => {
+      const id = b.dataset.bSubj;
+      if (state.bSubjects.has(id) && state.bSubjects.size > 1) state.bSubjects.delete(id);
+      else state.bSubjects.add(id);
+      renderBuilder();
+    });
+    root.querySelectorAll("[data-b-diff]").forEach(b => b.onclick = () => {
+      const v = b.dataset.bDiff;
+      if (state.bDiffs.has(v)) state.bDiffs.delete(v); else state.bDiffs.add(v);
+      renderBuilder();
+    });
+    root.querySelectorAll("[data-b-type]").forEach(b => b.onclick = () => {
+      const v = b.dataset.bType;
+      if (state.bTypes.has(v)) state.bTypes.delete(v); else state.bTypes.add(v);
+      renderBuilder();
+    });
+    root.querySelectorAll("[data-b-ch]").forEach(cb => cb.onchange = () => {
+      if (cb.checked) state.bChapters.add(cb.dataset.bCh); else state.bChapters.delete(cb.dataset.bCh);
+      renderBuilder();
+    });
+    root.querySelectorAll("[data-b-tp]").forEach(cb => cb.onchange = () => {
+      if (cb.checked) state.bTopics.add(cb.dataset.bTp); else state.bTopics.delete(cb.dataset.bTp);
+      const h = cb.closest(".mn-panel")?.querySelector("h3");
+      if (h) h.innerHTML = `3. Topics Across Chapters (${state.bTopics.size ? state.bTopics.size + " selected" : "All"}) <button type="button" class="mn-btn" id="bClrTp" style="float:right;padding:1px 6px">Clear</button>`;
+    });
+    root.querySelector("#bClrCh")?.addEventListener("click", () => { state.bChapters.clear(); renderBuilder(); });
+    root.querySelector("#bClrTp")?.addEventListener("click", () => { state.bTopics.clear(); renderBuilder(); });
+    root.querySelector("#bImg")?.addEventListener("change", e => state.bHasImage = e.target.checked);
+    root.querySelector("#bVid")?.addEventListener("change", e => state.bHasVideo = e.target.checked);
+    root.querySelector("#bNoRep")?.addEventListener("change", e => state.bNoRepeat = e.target.checked);
+    root.querySelector("#bShuf")?.addEventListener("change", e => state.bShuffle = e.target.checked);
+    root.querySelector("#bLim")?.addEventListener("change", e => state.bLimit = Number(e.target.value) || 45);
+    root.querySelector("#bKw")?.addEventListener("input", e => state.bSearch = e.target.value);
+
+    const launchCustom = kind => {
+      const payload = {
+        subjects: [...state.bSubjects],
+        chapterUids: [...state.bChapters],
+        topicUids: [...state.bTopics],
+        difficulty: [...state.bDiffs],
+        types: [...state.bTypes],
+        hasImage: state.bHasImage,
+        hasVideo: state.bHasVideo,
+        noRepeat: state.bNoRepeat,
+        shuffle: state.bShuffle,
+        limit: state.bLimit,
+        search: state.bSearch
+      };
+      const title = `MemoNEET Custom (${[...state.bSubjects].join("+").toUpperCase()} · ${state.bLimit} Qs)`;
+      runAndLaunch(kind, payload, title, ["Custom Builder", [...state.bSubjects].join(" + ")]);
+    };
+    root.querySelector("#bGoTest")?.addEventListener("click", () => launchCustom("test"));
+    root.querySelector("#bGoCbt")?.addEventListener("click", () => launchCustom("cbt"));
+    root.querySelector("#bGoStylus")?.addEventListener("click", () => launchCustom("stylus"));
+  }
+
+  async function renderTracking() {
+    const root = document.getElementById("mnRoot");
+    const summary = await ensureSummary();
+    const track = loadTrack();
+    const seenKeys = Object.keys(track.seen);
+    const totalDb = summary.reduce((s, x) => s + (Number(x.totalQuestions) || 0), 0);
+    const pct = totalDb ? ((seenKeys.length / totalDb) * 100).toFixed(1) : "0.0";
+    const subjRows = summary.map(s => {
+      const cnt = seenKeys.filter(k => k.startsWith(s.id + ":")).length;
+      const p = s.totalQuestions ? Math.min(100, (cnt / s.totalQuestions) * 100) : 0;
+      return `<div class="mn-card">
+        <div class="mn-card-title">${esc(s.label)}</div>
+        <div style="font-size:10.5px;color:#6b6254">${cnt.toLocaleString()} attempted / ${(s.totalQuestions || 0).toLocaleString()} total (${p.toFixed(1)}%)</div>
+        <div class="mn-progress"><i style="width:${p.toFixed(1)}%"></i></div>
+        <div style="font-size:9.5px;color:#6b6254">Remaining unseen: <b>${Math.max(0, (s.totalQuestions || 0) - cnt).toLocaleString()}</b> · NPCM: ${s.npcmCount || 0}</div>
+      </div>`;
+    }).join("");
+    const sessRows = (track.sessions || []).slice(0, 20).map(s => `<div class="mn-topic"><span class="mn-topic-name">${esc(s.title)}</span><span class="mn-pill">${s.count} Qs · ${esc(s.mode.toUpperCase())}</span></div>`).join("") || '<div class="mn-empty">No MemoNEET sessions launched yet.</div>';
+    root.innerHTML = `
+      <div class="mn-stat-grid">
+        <div class="mn-stat"><small>ATTEMPTED (NO-REPEAT POOL)</small><b>${seenKeys.length.toLocaleString()}</b></div>
+        <div class="mn-stat"><small>TOTAL QUESTIONS</small><b>${totalDb.toLocaleString()}</b></div>
+        <div class="mn-stat"><small>COVERAGE</small><b>${pct}%</b></div>
+        <div class="mn-stat"><small>SESSIONS LAUNCHED</small><b>${track.sessions.length}</b></div>
+      </div>
+      <div class="mn-grid" style="margin-bottom:12px">${subjRows}</div>
+      <div class="mn-panel">
+        <h3>Recent Sessions <button type="button" class="mn-btn red" id="mnResetTrack" style="float:right;padding:2px 8px">Reset Seen / Progress</button></h3>
+        <div style="display:flex;flex-direction:column;gap:5px">${sessRows}</div>
+      </div>
+    `;
+    root.querySelector("#mnResetTrack")?.addEventListener("click", () => {
+      if (!confirm("Reset all MemoNEET seen/attempted tracking? Previously attempted questions will become available again in No-Repeat mode.")) return;
+      saveTrack({ seen: {}, sessions: [] });
+      toast("MemoNEET tracking reset.");
+      renderTracking();
+    });
+  }
+
+  async function render() {
+    document.querySelectorAll("#mnModeTabs [data-mode]").forEach(b => b.classList.toggle("on", b.dataset.mode === state.mode));
+    try {
+      await ensureSummary();
+      if (state.mode === "chapters") await renderChapters();
+      else if (state.mode === "ncert") await renderNcert();
+      else if (state.mode === "builder") await renderBuilder();
+      else await renderTracking();
+    } catch (err) {
+      document.getElementById("mnRoot").innerHTML = `<div class="mn-empty"><b>MemoNEET Error</b>${esc(err.message)}</div>`;
+    }
+  }
+
+  document.getElementById("mnModeTabs").onclick = e => {
+    const b = e.target.closest("[data-mode]");
+    if (!b) return;
+    state.mode = b.dataset.mode;
+    render();
+  };
+
+  let maximized = false;
+  document.getElementById("mnMaxBtn").onclick = () => {
+    maximized = !maximized;
+    const btn = document.getElementById("mnMaxBtn");
+    btn.title = maximized ? "Restore" : "Maximize";
+    btn.innerHTML = maximized
+      ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 14h6v6M20 10h-6V4M14 10l7-7M10 14l-7 7"/></svg>'
+      : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H3v5M16 3h5v5M3 16v5h5M21 16v5h-5"/></svg>';
+    try { parent.postMessage({ type: "MEMONEET_SET_MAXIMIZED", maximized }, location.origin); } catch {}
+  };
+
+  render();
+})();
+</script>
+</body>
+</html>

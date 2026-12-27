@@ -6,6 +6,8 @@
 client-key.pem
 data/vault-overrides.json
 data/aakash-test-cache.json
+data/memoneet/*.db
+Database/*.db
 
 # Dependencies
 node_modules/
