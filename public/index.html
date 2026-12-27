@@ -240,7 +240,11 @@ body{font-family:"Space Mono","Courier New",monospace;background-color:var(--bg)
 .sh-card:active{transform:translate(2px,2px);box-shadow:1px 1px 0 #1e1a17}
 .sh-card .card-main{appearance:none;border:0;background:transparent;color:inherit;text-align:left;cursor:inherit;min-width:0;padding:9px 10px 9px 11px;display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"title score" "meta meta";align-items:center;gap:5px 10px;font:inherit;touch-action:manipulation}
 .sh-card .card-title{grid-area:title;min-width:0;font:800 14px/1.25 "Inter","Courier New",monospace;overflow-wrap:anywhere}
-.sh-card .card-score{grid-area:score;display:inline-flex;align-items:baseline;gap:4px;padding:3px 7px;border:2px solid #1e1a17;background:#27201c;color:#e0b24a;white-space:nowrap;font:700 12px "Space Mono",monospace;box-shadow:2px 2px 0 #000}
+.sh-card .card-score-row{grid-area:score;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.sh-card .card-score{display:inline-flex;align-items:baseline;gap:4px;padding:3px 7px;border:2px solid #1e1a17;background:#27201c;color:#e0b24a;white-space:nowrap;font:700 12px "Space Mono",monospace;box-shadow:2px 2px 0 #000}
+.sh-card .card-del-btn{appearance:none;border:1.5px solid #b3261e;background:#fff5f3;color:#b3261e;width:24px;height:24px;padding:0;display:inline-grid;place-items:center;font-size:12px;line-height:1;cursor:pointer;flex:none;box-shadow:1.5px 1.5px 0 #e3b7ae}
+.sh-card .card-del-btn:hover{background:#b3261e;color:#fff}
+.sh-card .card-del-btn:active{transform:translate(1px,1px);box-shadow:none}
 .sh-card .card-score small{color:#f5ebd7;font-size:8px;letter-spacing:.07em}
 .sh-card .card-score i{color:#c8b99f;font-size:10px;font-style:normal;font-weight:400}
 .sh-card .card-meta{grid-area:meta;display:flex;align-items:center;gap:5px 8px;flex-wrap:wrap;min-width:0;font-size:10px;line-height:1.35}
@@ -1281,6 +1285,27 @@ async function flushCbtIncomplete(cbt=state.cbt){
   if(!cbt.incompleteRegistered)ensureCbtIncomplete(cbt);
   try{await cbt.incompletePromise}catch{}
   if(!cbt.submitted&&cbt.incompleteRegistered&&!cbtIncompleteCancelled.has(String(cbt.attemptId)))upsertCbtIncompleteMeta(cbt,{notify:true});
+}
+async function deleteCbtHistoryAttempt(id){
+  const key=String(id||"");
+  if(!key)return;
+  const previous=readCbtHistoryMeta();
+  const next=previous.filter(item=>String(item.id)!==key);
+  if(next.length!==previous.length)writeCbtHistoryMeta(next);
+  try{localStorage.removeItem(CBT_HISTORY_FALLBACK_PREFIX+key)}catch{}
+  try{
+    const db=await openCbtHistoryDb();
+    await new Promise((resolve)=>{
+      const tx=db.transaction(CBT_HISTORY_DB_STORE,"readwrite");
+      tx.objectStore(CBT_HISTORY_DB_STORE).delete(key);
+      tx.oncomplete=()=>{db.close();resolve()};
+      tx.onerror=()=>{db.close();resolve()};
+      tx.onabort=()=>{db.close();resolve()};
+    });
+  }catch{}
+  try{window.CloudSync?.markSnapshotDirty?.("cbt_history",key,null,true)}catch{}
+  try{window.BackupManager?.markDirty?.()}catch{}
+  notifyCbtHub();
 }
 async function deleteCbtIncompleteAttempt(id){
   const key=String(id||"");
@@ -5285,6 +5310,8 @@ window.addEventListener("message",event=>{
     }
   }else if(event.origin===location.origin&&data.type==="CBT_HISTORY_OPEN"){
     openCbtHistoryAttempt(String(data.id||""),{reopen:Boolean(data.reopen)});
+  }else if(event.origin===location.origin&&data.type==="CBT_HISTORY_DELETE"){
+    deleteCbtHistoryAttempt(String(data.id||""));
   }else if(event.origin===location.origin&&data.type==="CBT_HISTORY_RETAKE"){
     openCbtHistoryRetake(String(data.id||""));
   }else if(event.origin===location.origin&&data.type==="CBT_HISTORY_TEST_VIEW"){
@@ -6106,11 +6133,14 @@ function renderStylusHub(){
       const ta=window.TestAttemptsStore?.getStatus(taKey)||{color:"blue"};
       const taChip=window.TestAttemptsStore?window.TestAttemptsStore.chipHtml(taKey,r.testName,"StylusHub"):"";
       return `<article class="sh-card ta-card-${ta.color}" data-sh-open="${esc(r.id)}">
-        <button type="button" class="card-main" aria-label="Open StylusHub Test View for ${name}">
+        <div role="button" tabindex="0" class="card-main" aria-label="Open StylusHub Test View for ${name}">
           <span class="card-title">${name}</span>
-          <span class="card-score"><small>SOLVED</small><b>${r.solved||0}</b><i>/ ${r.questionCount||0}</i></span>
+          <span class="card-score-row">
+            <button type="button" class="card-del-btn" data-sh-del="${esc(r.id)}" title="Delete StylusHub card" aria-label="Delete ${name}">🗑</button>
+            <span class="card-score"><small>SOLVED</small><b>${r.solved||0}</b><i>/ ${r.questionCount||0}</i></span>
+          </span>
           <span class="card-meta"><span class="card-date">${esc(fmtDate(r.updatedAt))}</span><span class="card-subjects">${subjects}</span><span class="card-counts"><span class="cnt right">RIGHT <b>${r.correct||0}</b></span><span class="cnt wrong">WRONG <b>${r.wrong||0}</b></span><span class="cnt blank">UNANSWERED <b>${r.blank||0}</b></span></span></span>
-        </button>
+        </div>
         <div class="card-actions">${taChip}<button type="button" class="card-btn cbt" data-sh-cbt="${esc(r.id)}" title="Open these questions in CBT mode">CBT</button></div>
       </article>`;
     }).join(""):'<div class="sh-empty">'+(cards.length?"NO CARDS FOR THIS FILTER":"NO STYLUSHUB CARDS YET<br>Tap 🖊 StylusHub on any Test View to save it here.")+'</div>'}</div></div>
@@ -6329,8 +6359,39 @@ function mountStylusHubPalette(){
     openStylusHubPaletteDialog();
   });
 }
+async function deleteStylusHubCard(id){
+  const sid=String(id||"");
+  if(!sid)return;
+  const next=getStylusHubCards().filter(c=>String(c.id)!==sid);
+  try{localStorage.setItem(SH_CARDS_KEY,JSON.stringify(next))}catch{}
+  try{shSnapMemCache.delete(sid)}catch{}
+  try{localStorage.removeItem(SH_SNAP_PREFIX+sid)}catch{}
+  try{
+    const db=await openShSnapDb();
+    await new Promise(resolve=>{
+      const tx=db.transaction(SH_SNAP_DB_STORE,"readwrite");
+      tx.objectStore(SH_SNAP_DB_STORE).delete(sid);
+      tx.oncomplete=()=>{db.close();resolve()};
+      tx.onerror=()=>{db.close();resolve()};
+      tx.onabort=()=>{db.close();resolve()};
+    });
+  }catch{}
+  try{window.CloudSync?.markSnapshotDirty?.("stylus_snap",sid,null,true)}catch{}
+  try{window.BackupManager?.markDirty?.()}catch{}
+  if(stylusHubState.activeCardId===sid)leaveStylusHubTestView();
+  else renderStylusHub();
+}
 document.addEventListener("click",e=>{
   if(e.target.closest("[data-stylus-reset]")){resetStylusHubAnswers();return}
+  const shDel=e.target.closest("[data-sh-del]");
+  if(shDel){
+    e.stopPropagation();
+    const id=shDel.dataset.shDel;
+    const card=shDel.closest(".sh-card");
+    const name=card?.querySelector(".card-title")?.textContent||"this StylusHub card";
+    if(confirm(`Delete "${name}" and its saved data?`))deleteStylusHubCard(id);
+    return;
+  }
   const btn=e.target.closest("[data-stylushub-btn]");
   if(btn){
     if(state.test?.isStylusView)return;

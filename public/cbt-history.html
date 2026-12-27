@@ -38,7 +38,11 @@ button,input,select{font:inherit}
 .card-btn:active{transform:translate(1px,1px);box-shadow:none}
 .card-btn:focus-visible{outline:2px solid var(--blue);outline-offset:1px}
 .card-title{grid-area:title;min-width:0;font:800 14px/1.25 "Inter","Courier New",monospace;overflow-wrap:anywhere;letter-spacing:.005em}
-.card-score{grid-area:score;display:inline-flex;align-items:baseline;gap:4px;padding:3px 7px;border:2px solid var(--ink);background:#27201c;color:var(--gold);white-space:nowrap;font:700 12px "Space Mono",monospace;box-shadow:2px 2px 0 #000}
+.card-score-row{grid-area:score;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.card-score{display:inline-flex;align-items:baseline;gap:4px;padding:3px 7px;border:2px solid var(--ink);background:#27201c;color:var(--gold);white-space:nowrap;font:700 12px "Space Mono",monospace;box-shadow:2px 2px 0 #000}
+.card-del-btn{appearance:none;border:1.5px solid var(--red);background:#fff5f3;color:var(--red);width:24px;height:24px;padding:0;display:inline-grid;place-items:center;font-size:12px;line-height:1;cursor:pointer;flex:none;box-shadow:1.5px 1.5px 0 #e3b7ae}
+.card-del-btn:hover{background:var(--red);color:#fff}
+.card-del-btn:active{transform:translate(1px,1px);box-shadow:none}
 .card-score small{color:#f5ebd7;font-size:8px;letter-spacing:.07em}
 .card-score b{font-size:13px}
 .card-score i{color:#c8b99f;font-size:10px;font-style:normal;font-weight:400}
@@ -145,9 +149,12 @@ function render(){
     const name=esc(r.testName||"CBT Practice Test");
     const unavailable=available?"":"Saved attempt data is unavailable";
     return `<article class="card${available?"":" is-disabled"}" data-open="${esc(r.id)}" data-disabled="${available?"false":"true"}">
-      <button type="button" class="card-main" ${available?"":"disabled"} aria-label="Open performance analysis for ${name}"${available?"":" title=\"Saved attempt data is unavailable\""}>
+      <div role="button" tabindex="0" class="card-main" aria-label="Open performance analysis for ${name}"${available?"":" title=\"Saved attempt data is unavailable\""}>
         <span class="card-title">${name}</span>
-        <span class="card-score"><small>SCORE</small><b>${esc(r.score??0)}</b><i>/ ${esc(r.maxMarks??0)}</i></span>
+        <span class="card-score-row">
+          <button type="button" class="card-del-btn" data-history-delete="${esc(r.id)}" title="Delete CBT attempt" aria-label="Delete ${name}">🗑</button>
+          <span class="card-score"><small>SCORE</small><b>${esc(r.score??0)}</b><i>/ ${esc(r.maxMarks??0)}</i></span>
+        </span>
         <span class="card-meta">
           <span class="card-date">${esc(fmtDate(r.submittedAt))}</span>
           <span class="card-subjects">${subjects}</span>
@@ -157,7 +164,7 @@ function render(){
             <span class="cnt blank">UNANSWERED <b>${r.blank||0}</b></span>
           </span>
         </span>
-      </button>
+      </div>
       <div class="card-actions">
         <button type="button" class="card-btn cbt" data-history-cbt="${esc(r.id)}" ${available?"":"disabled"} title="${available?"Retake this test in CBT mode":unavailable}">CBT</button>
         <button type="button" class="card-btn test" data-history-test="${esc(r.id)}" ${available?"":"disabled"} title="${available?"Open questions in Test view":unavailable}">TEST VIEW</button>
@@ -168,6 +175,14 @@ function render(){
 document.querySelector("#search").oninput=render;
 document.querySelector("#sort").onchange=render;
 document.querySelector("#list").onclick=event=>{
+  const del=event.target.closest("[data-history-delete]");
+  if(del){
+    event.stopPropagation();
+    const card=del.closest(".card");
+    const name=card?.querySelector(".card-title")?.textContent||"this CBT attempt";
+    if(confirm(`Delete "${name}" and its saved analysis?`))send("CBT_HISTORY_DELETE",del.dataset.historyDelete);
+    return;
+  }
   const action=event.target.closest("[data-history-cbt],[data-history-test]");
   if(action){
     if(action.disabled)return;
