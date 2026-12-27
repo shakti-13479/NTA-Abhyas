@@ -538,46 +538,20 @@ button.violet{background:var(--violet);color:#fff}
       state.messages.push({ id: String(Date.now()), role: 'user', text: text || '(Image attached)', img: imgToSend, time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) });
       renderMessages();
       try {
-        // Automatic cross-provider failover: try active provider first, then any other configured provider
-        const orderedProvs = [pInfo.id];
-        if (P?.PROVIDERS) {
-          const others = P.PROVIDERS.filter(p => p.id !== pInfo.id && P.isConfigured(p.id));
-          // Prefer vision-capable providers first when an image is attached
-          if (imgToSend) others.sort((a, b) => (b.vision ? 1 : 0) - (a.vision ? 1 : 0));
-          for (const o of others) orderedProvs.push(o.id);
+        // Stay strictly on the selected provider — server auto-tries all models inside this provider.
+        // If every model in this provider fails, show the clear error message (do NOT silently jump to another provider).
+        const r = await fetch('/api/free-ai', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ provider: pInfo.id, apiKey: freeKey, accountId, model: chosenModel, text, image: imgToSend, history: hist })
+        });
+        const data = await r.json().catch(() => null);
+        if (!r.ok || !data?.text) {
+          throw new Error(`${pInfo.name || pInfo.id}: ${data?.error || `HTTP ${r.status}`}`);
         }
-        let succeeded = null, errors = [];
-        for (let pi = 0; pi < orderedProvs.length; pi++) {
-          const pid = orderedProvs[pi];
-          const piObj = P?.byId?.(pid) || pInfo;
-          const pKey = (localStorage.getItem(piObj.lsKey) || (pid === pInfo.id ? freeKey : '')).trim();
-          const pAcc = piObj.extraKey ? (localStorage.getItem(piObj.extraKey) || '').trim() : '';
-          const pModel = P?.getModel?.(pid) || '';
-          if (!pKey || (piObj.extraKey && !pAcc)) continue;
-          try {
-            const r = await fetch('/api/free-ai', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ provider: pid, apiKey: pKey, accountId: pAcc, model: pi === 0 ? pModel : '', text, image: imgToSend, history: hist })
-            });
-            const data = await r.json().catch(() => null);
-            if (!r.ok || !data?.text) {
-              errors.push(`${piObj.name || pid}: ${data?.error || `HTTP ${r.status}`}`);
-              if (r.status === 400) break;
-              continue;
-            }
-            succeeded = { data, usedProv: pid, usedProvInfo: piObj, switchedProvider: pi > 0 };
-            break;
-          } catch (fetchErr) {
-            errors.push(`${piObj.name || pid}: ${fetchErr?.message || 'network error'}`);
-          }
-        }
-        if (!succeeded) throw new Error(errors.join(' | ') || 'All configured AI providers failed.');
-        let replyText = succeeded.data.text || 'No response.';
-        if (succeeded.switchedProvider) {
-          replyText = `> ↻ Auto-switched to **${succeeded.usedProvInfo.name || succeeded.usedProv}** (${succeeded.data.model || 'auto'}) because primary failed\n\n${replyText}`;
-        } else if (succeeded.data.fallbackUsed && succeeded.data.model) {
-          replyText = `> ↻ Auto-model: **${succeeded.data.model}**\n\n${replyText}`;
+        let replyText = data.text || 'No response.';
+        if (data.fallbackUsed && data.model) {
+          replyText = `> ↻ Auto-model: **${data.model}**\n\n${replyText}`;
         }
         state.messages.push({ id: String(Date.now()), role: 'bot', text: replyText, time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) });
         saveActiveFreeChat();
