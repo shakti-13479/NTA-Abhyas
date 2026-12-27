@@ -123,6 +123,12 @@ body {
 .backbar { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; flex-wrap: wrap; }
 .backbar h2 { font-size: 1.1em; font-weight: 800; color: #fff; flex: 1; word-break: break-word; }
 .filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; }
+.filters-collapse-wrap{position:relative;margin-bottom:10px}
+.filters-collapse-wrap .filters{margin-bottom:0}
+.filters-collapse-wrap .filters.is-collapsed{max-height:74px;overflow:hidden;padding-right:86px}
+.filters-exp-btn{display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border:2px solid #1e1a17;background:#27201c;color:#e0b24a;font:800 9.5px "Space Mono",monospace;cursor:pointer;box-shadow:2px 2px 0 #dcc58f;white-space:nowrap}
+.filters-exp-btn:hover{background:#e0b24a;color:#1e1a17}
+.filters-exp-btn.is-floating{position:absolute;right:0;bottom:2px;z-index:2}
 .chip { padding: 6px 14px; border-radius: 999px; border: 1px solid var(--border); background: transparent; color: var(--muted); font-weight: 600; cursor: pointer; font-size: .8em; }
 .chip.active { background: var(--blue); color: #fff; border-color: transparent; }
 .qlist { display: flex; flex-direction: column; gap: 16px; }
@@ -1904,13 +1910,37 @@ function renderTestScreen(test,merged,xpath,initialFilter="all",opts={}){
     ${opts.isStylusView?"":'<button class="btn stylushub-btn" type="button" data-stylushub-btn title="Open StylusHub" aria-label="StylusHub">🖊 StylusHub</button>'}
   </div>
   ${(opts.isMistakeBook||opts.isFavoritesBook)?"":`<p style="color:var(--muted);font-size:.85em;margin-bottom:16px;">${merged.length} Qs · ${test.maxMarks} marks · ${fmtMin(test.durationMinutes)} · ${summary}</p>`}
-  <div class="filters" id="filters">
-    <button class="chip ${state.test.filter==='all'?'active':''}" data-f="all">All (${merged.length})</button>
-    ${secs.map(s=>`<button class="chip ${state.test.filter===s?'active':''}" data-f="${esc(s)}">${esc(s)} (${secCounts[s]})</button>`).join("")}
+  <div class="filters-collapse-wrap" id="filtersWrap">
+    <div class="filters" id="filters">
+      <button class="chip ${state.test.filter==='all'?'active':''}" data-f="all">All (${merged.length})</button>
+      ${secs.map(s=>`<button class="chip ${state.test.filter===s?'active':''}" data-f="${esc(s)}">${esc(s)} (${secCounts[s]})</button>`).join("")}
+    </div>
+    <button type="button" class="filters-exp-btn is-floating" id="filtersExpBtn" hidden>▾ Expand</button>
   </div>
   <div id="paperAnalysisMount"></div>
   <div class="qlist" id="qlist"></div>`;
   $("#app").innerHTML=html;
+  if(opts.isMistakeBook||opts.isFavoritesBook){
+    const fEl=$("#filters"),eBtn=$("#filtersExpBtn");
+    if(fEl&&eBtn){
+      let exp=Boolean(state.test.filtersExpanded);
+      const syncF=()=>{
+        fEl.classList.toggle("is-collapsed",!exp);
+        if(!exp){
+          const overflow=fEl.scrollHeight>80;
+          eBtn.hidden=!overflow;
+          eBtn.textContent="▾ Expand";
+          eBtn.classList.add("is-floating");
+        }else{
+          eBtn.hidden=false;
+          eBtn.textContent="▴ Collapse";
+          eBtn.classList.remove("is-floating");
+        }
+      };
+      requestAnimationFrame(syncF);
+      eBtn.onclick=()=>{exp=!exp;state.test.filtersExpanded=exp;syncF()};
+    }
+  }
   const renderAnalysis=()=>{
     const mount=$("#paperAnalysisMount");
     if(!mount)return;
