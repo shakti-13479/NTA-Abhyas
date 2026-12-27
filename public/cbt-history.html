@@ -64,11 +64,6 @@ button,input,select{font:inherit}
 .cbt-chip:active{transform:translate(1px,1px);box-shadow:none}
 .cbt-chip-sep{flex:none;align-self:center;color:#8a6418;font:800 12px "Space Mono",monospace;padding:0 1px;user-select:none}
 .cbt-chip-div{flex:none;align-self:stretch;width:2px;background:#c8b89a;margin:2px 3px}
-.cbt-meta-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:-2px 0 10px;flex-wrap:wrap;font:700 10px "Space Mono",ui-monospace,monospace;color:var(--muted)}
-.cbt-meta-left{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.cbt-clr-btn{padding:3px 8px;border:1.5px solid var(--red);background:#fff5f3;color:#b3261e;font:700 9.5px "Space Mono",monospace;cursor:pointer;box-shadow:1px 1px 0 #e3b7ae}
-.cbt-clr-btn:hover{background:var(--red);color:#fff}
-.cbt-meta-bar select{padding:4px 8px;border:2px solid var(--ink);background:#fffaf0;color:var(--ink);font:700 10px "Space Mono",monospace;box-shadow:2px 2px 0 var(--shade);cursor:pointer}
 .card-score small{color:#f5ebd7;font-size:8px;letter-spacing:.07em}
 .card-score b{font-size:13px}
 .card-score i{color:#c8b99f;font-size:10px;font-style:normal;font-weight:400}
@@ -124,10 +119,6 @@ button,input,select{font:inherit}
       <button type="button" class="tag-fchip" data-cbt-tf="unsolved">#Unsolved</button>
       <button type="button" class="tag-fchip" data-cbt-tf="imp">#Imp</button>
     </div>
-  </div>
-  <div class="cbt-meta-bar">
-    <div class="cbt-meta-left"><span id="cbtShownCount"></span><button type="button" class="cbt-clr-btn" id="cbtClearFilters" hidden>✕ Clear filters</button></div>
-    <select id="sort" aria-label="Sort CBT attempts"><option value="new">NEWEST</option><option value="score">SCORE</option><option value="questions">QUESTIONS</option></select>
   </div>
   <section id="incompleteWrap" aria-label="Incomplete CBT attempts" hidden>
     <div class="section-label">INCOMPLETE <small>Continue or delete saved CBTs</small></div>
@@ -189,7 +180,7 @@ function cardMatchesCbtPath(r,fp){
   return fp.every((lbl,i)=>(segs[i]||"").toLowerCase()===lbl.toLowerCase());
 }
 function render(){
-  const query=document.querySelector("#search").value.trim().toLowerCase(),sort=document.querySelector("#sort").value;
+  const query=document.querySelector("#search").value.trim().toLowerCase();
   while(cbtFilterPath.length&&!records.some(r=>cardMatchesCbtPath(r,cbtFilterPath)))cbtFilterPath.pop();
   const pathRows=records.filter(r=>cardMatchesCbtPath(r,cbtFilterPath));
   const chipsEl=document.querySelector("#cbtChips");
@@ -217,12 +208,8 @@ function render(){
     return list.includes(activeTagFilter);
   };
   let rows=pathRows.filter(r=>matchesTag(r)&&(!query||[r.testName,...locSegmentsOfCbt(r),...(r.subjects||[]).map(s=>s.name),...(Array.isArray(r.tags)?r.tags:[])].join(" ").toLowerCase().includes(query)));
-  rows.sort((a,b)=>sort==="score"?(Number(b.score)/(Number(b.maxMarks)||1)-Number(a.score)/(Number(a.maxMarks)||1)):sort==="questions"?Number(b.questionCount)-Number(a.questionCount):new Date(b.submittedAt)-new Date(a.submittedAt));
+  rows.sort((a,b)=>new Date(b.submittedAt)-new Date(a.submittedAt));
   document.querySelector("#total").textContent=records.length;
-  const hasActive=Boolean(query||activeTagFilter||cbtFilterPath.length);
-  const shownEl=document.querySelector("#cbtShownCount"),clrEl=document.querySelector("#cbtClearFilters");
-  if(shownEl)shownEl.textContent=records.length?(hasActive?`SHOWING ${rows.length} OF ${records.length}`:`${records.length} SUBMITTED`):"";
-  if(clrEl)clrEl.hidden=!hasActive;
   const list=document.querySelector("#list"),head=document.querySelector("#historyHead");
   head.hidden=!records.length;
   if(!rows.length){list.innerHTML=`<div class="empty"><b>${records.length?"NO MATCHING ATTEMPTS":incomplete.length?"NO SUBMITTED ATTEMPTS YET":"NO CBT ATTEMPTS YET"}</b>${records.length?"Try another search or sort option.":"Complete and submit a CBT test and its full analysis will appear here."}</div>`;return}
@@ -261,7 +248,6 @@ function render(){
   }).join("");
 }
 document.querySelector("#search").oninput=render;
-document.querySelector("#sort").onchange=render;
 document.querySelector("#cbtChips")?.addEventListener("click",event=>{
   const pb=event.target.closest("[data-cbt-path-idx]");
   if(pb){
@@ -275,13 +261,6 @@ document.querySelector("#cbtChips")?.addEventListener("click",event=>{
     cbtFilterPath=[...cbtFilterPath,cb.dataset.cbtChild];
     render();
   }
-});
-document.querySelector("#cbtClearFilters")?.addEventListener("click",()=>{
-  document.querySelector("#search").value="";
-  activeTagFilter="";
-  cbtFilterPath=[];
-  document.querySelectorAll("[data-cbt-tf]").forEach(el=>el.classList.toggle("on",el.dataset.cbtTf===""));
-  render();
 });
 document.querySelector("#cbtTagFilterRow").onclick=event=>{
   const b=event.target.closest("[data-cbt-tf]");
