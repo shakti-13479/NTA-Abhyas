@@ -2258,16 +2258,24 @@
       });
       const merged = Array.isArray(data.merged) ? data.merged : [];
       if (!merged.length) throw new Error('No questions returned.');
+      const srcChip = document.querySelector('.src-btn.active')?.textContent?.trim() || '';
+      const catChip = document.querySelector('#catPills .cat-pill.active')?.textContent?.trim() || state.activeCategory || '';
+      const batchLabel = state.activeBatch?.name || document.querySelector('select option:checked')?.textContent?.trim() || '';
+      const subjLabel = state.activeSubject?.name || document.querySelector('.subj-btn.active, .teacher-chip.active, .tab.active')?.textContent?.trim() || '';
+      const chapLabel = state.activeChapter?.name || '';
+      const rawTab = document.querySelector('[data-tab].active, .topic-tab.active, .content-tab.active')?.textContent?.trim() || 'DPPs (Quiz)';
       const locPath = [
         { label: 'Home', module: 'abhyas' },
         { label: 'PW', module: 'pw' },
         { label: 'All Batches', module: 'all-batches' },
-        state.activeBatch?.name ? { label: state.activeBatch.name, module: '' } : null,
-        state.activeSubject?.name ? { label: state.activeSubject.name, module: '' } : null,
-        state.activeChapter?.name ? { label: state.activeChapter.name, module: '' } : null,
-        { label: 'DPPs (Quiz)', module: '' },
+        srcChip ? { label: srcChip, module: '' } : null,
+        catChip && catChip !== 'All' ? { label: catChip, module: '' } : null,
+        batchLabel ? { label: batchLabel, module: '' } : null,
+        subjLabel ? { label: subjLabel, module: '' } : null,
+        chapLabel ? { label: chapLabel, module: '' } : null,
+        rawTab ? { label: rawTab, module: '' } : null,
         ex.title ? { label: ex.title, module: '' } : null
-      ].filter(Boolean);
+      ].filter((item, idx, arr) => item && item.label && arr.findIndex(x => x && x.label === item.label) === idx);
       const testObj = {
         id: ex.exerciseId,
         testName: ex.title,

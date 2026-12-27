@@ -1212,12 +1212,14 @@
   }
 
   function sendExternalTest(mode, t, merged) {
+    const activeAkChip = document.querySelector('.tab.active, .cat-pill.active, .chip.active')?.textContent?.trim() || '';
     const locPath = [
       { label: 'Home', module: 'abhyas' },
       { label: 'Aakash', module: 'aakash' },
+      activeAkChip ? { label: activeAkChip, module: '' } : null,
       t.category ? { label: String(t.category), module: '' } : null,
       (t.title || t.name) ? { label: String(t.title || t.name), module: '' } : null
-    ].filter(Boolean);
+    ].filter((item, idx, arr) => item && item.label && arr.findIndex(x => x && x.label === item.label) === idx);
     const testObj = {
       id: t.id,
       testName: t.title || t.name || `Aakash Test ${t.id}`,

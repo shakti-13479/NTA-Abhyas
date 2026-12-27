@@ -1025,14 +1025,18 @@
     const merged = Array.isArray(data.merged) ? data.merged : [];
     if (!merged.length) throw new Error('No questions returned for this test.');
 
+    const activeModeChip = document.querySelector('[data-book-mode].active')?.textContent?.trim() || '';
+    const activeChTab = document.querySelector('[data-ch-tab].active')?.textContent?.trim() || '';
     const locPath = [
       { label: 'Home', module: 'abhyas' },
       { label: 'PW', module: 'pw' },
-      { label: 'PW Book', module: 'pw' },
+      { label: 'PWX Books', module: 'pwx' },
+      activeModeChip ? { label: activeModeChip, module: '' } : null,
       state.activeBook?.title ? { label: state.activeBook.title, module: '' } : null,
       state.activeChapter?.title ? { label: state.activeChapter.title, module: '' } : null,
+      activeChTab ? { label: activeChTab, module: '' } : null,
       label ? { label, module: '' } : null
-    ].filter(Boolean);
+    ].filter((item, idx, arr) => item && item.label && arr.findIndex(x => x && x.label === item.label) === idx);
     const testObj = {
       id: testId,
       testName: `${state.activeBook?.title ? state.activeBook.title + ' — ' : ''}${label}`,

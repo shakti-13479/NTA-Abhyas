@@ -294,13 +294,17 @@
       if (!merged.length) throw new Error('No questions returned for this test.');
       if (data.testMappingId) testItem.testMappingId = data.testMappingId;
 
+      const activeSecChip = document.querySelector('.tab.active')?.textContent?.trim()
+        || (state.categories || []).find(c => c.categorySectionId === state.activeSecId)?.name
+        || '';
       const locPath = [
         { label: 'Home', module: 'abhyas' },
         { label: 'PW', module: 'pw' },
         { label: 'All Tests', module: 'all-tests' },
+        activeSecChip && activeSecChip !== 'All Tests' ? { label: activeSecChip, module: '' } : null,
         testItem.category ? { label: String(testItem.category), module: '' } : null,
         testItem.name ? { label: testItem.name, module: '' } : null
-      ].filter(Boolean);
+      ].filter((item, idx, arr) => item && item.label && arr.findIndex(x => x && x.label === item.label) === idx);
       const testObj = {
         id: testItem.testId,
         testName: testItem.name,
