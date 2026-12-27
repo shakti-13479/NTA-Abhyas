@@ -245,6 +245,16 @@ body{font-family:"Space Mono","Courier New",monospace;background-color:var(--bg)
 .sh-card .card-del-btn{appearance:none;border:1.5px solid #b3261e;background:#fff5f3;color:#b3261e;width:24px;height:24px;padding:0;display:inline-grid;place-items:center;font-size:12px;line-height:1;cursor:pointer;flex:none;box-shadow:1.5px 1.5px 0 #e3b7ae}
 .sh-card .card-del-btn:hover{background:#b3261e;color:#fff}
 .sh-card .card-del-btn:active{transform:translate(1px,1px);box-shadow:none}
+.sh-card .card-tag-btn{appearance:none;border:1.5px solid #8a6418;background:#fffaf0;color:#8a6418;width:24px;height:24px;padding:0;display:inline-grid;place-items:center;font-size:11px;line-height:1;cursor:pointer;flex:none;box-shadow:1.5px 1.5px 0 #dcc58f}
+.sh-card .card-tag-btn.has-tags{background:#e0b24a;color:#1e1a17;border-color:#1e1a17}
+.sh-card .card-tag-btn:hover{background:#e0b24a;color:#1e1a17}
+.sh-card .card-tag-btn:active{transform:translate(1px,1px);box-shadow:none}
+.sh-card .card-tags{display:inline-flex;align-items:center;gap:3px;flex-wrap:wrap}
+.sh-card .card-tag-pill{padding:1px 5px;border:1px solid #8a6418;background:#fcf1cf;color:#6b4b08;font-size:8.5px;font-weight:700;white-space:nowrap}
+.sh-search-wrap{display:flex;align-items:center;gap:6px;margin:0 0 10px;padding:6px 10px;border:2px solid #1e1a17;background:#fffaf0;box-shadow:3px 3px 0 #dcc58f}
+.sh-search-wrap input{flex:1;min-width:0;border:0;background:transparent;color:#1e1a17;font:700 11.5px "Space Mono",ui-monospace,monospace;outline:none}
+.sh-search-wrap input::placeholder{color:#8a7f6d;font-weight:400}
+.sh-search-clr{border:1px solid #8a6418;background:#f4eddc;color:#1e1a17;width:20px;height:20px;padding:0;font-size:11px;cursor:pointer;display:grid;place-items:center}
 .sh-card .card-score small{color:#f5ebd7;font-size:8px;letter-spacing:.07em}
 .sh-card .card-score i{color:#c8b99f;font-size:10px;font-style:normal;font-weight:400}
 .sh-card .card-meta{grid-area:meta;display:flex;align-items:center;gap:5px 8px;flex-wrap:wrap;min-width:0;font-size:10px;line-height:1.35}
@@ -1285,6 +1295,16 @@ async function flushCbtIncomplete(cbt=state.cbt){
   if(!cbt.incompleteRegistered)ensureCbtIncomplete(cbt);
   try{await cbt.incompletePromise}catch{}
   if(!cbt.submitted&&cbt.incompleteRegistered&&!cbtIncompleteCancelled.has(String(cbt.attemptId)))upsertCbtIncompleteMeta(cbt,{notify:true});
+}
+function setCbtHistoryTags(id,tags){
+  const key=String(id||"");
+  if(!key)return;
+  const clean=[...new Set((Array.isArray(tags)?tags:[]).map(t=>String(t||"").trim().slice(0,28)).filter(Boolean))].slice(0,12);
+  const prev=readCbtHistoryMeta();
+  const next=prev.map(item=>String(item.id)===key?{...item,tags:clean,updatedAt:Date.now()}:item);
+  writeCbtHistoryMeta(next);
+  try{window.BackupManager?.markDirty?.()}catch{}
+  notifyCbtHub();
 }
 async function deleteCbtHistoryAttempt(id){
   const key=String(id||"");
@@ -5312,6 +5332,8 @@ window.addEventListener("message",event=>{
     openCbtHistoryAttempt(String(data.id||""),{reopen:Boolean(data.reopen)});
   }else if(event.origin===location.origin&&data.type==="CBT_HISTORY_DELETE"){
     deleteCbtHistoryAttempt(String(data.id||""));
+  }else if(event.origin===location.origin&&data.type==="CBT_HISTORY_SET_TAGS"){
+    setCbtHistoryTags(String(data.id||""),data.tags);
   }else if(event.origin===location.origin&&data.type==="CBT_HISTORY_RETAKE"){
     openCbtHistoryRetake(String(data.id||""));
   }else if(event.origin===location.origin&&data.type==="CBT_HISTORY_TEST_VIEW"){
@@ -6122,13 +6144,23 @@ function renderStylusHub(){
   const sourceOf=r=>String(r.testName||"Other").replace(/\s*·\s*\d+\s*$/,"").trim()||"Other";
   const sources=[...new Set(cards.map(sourceOf))].sort();
   if(stylusHubState.filter!=="ALL"&&!sources.includes(stylusHubState.filter))stylusHubState.filter="ALL";
-  const shown=stylusHubState.filter==="ALL"?cards:cards.filter(r=>sourceOf(r)===stylusHubState.filter);
+  const q=String(stylusHubState.search||"").trim().toLowerCase();
+  const shown=cards.filter(r=>{
+    if(stylusHubState.filter!=="ALL"&&sourceOf(r)!==stylusHubState.filter)return false;
+    if(!q)return true;
+    const hay=[r.testName,...(r.subjects||[]).map(s=>s.name),...(Array.isArray(r.tags)?r.tags:[])].join(" ").toLowerCase();
+    return hay.includes(q);
+  });
   $("#app").innerHTML=`<section class="sh-shell" id="stylushubShell">
     <header class="sh-bar"><b>🖊 STYLUSHUB</b><button class="sh-max" type="button" id="shMaxBtn" title="Maximize" aria-label="Maximize"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H3v5M16 3h5v5M3 16v5h5M21 16v5h-5"/></svg></button></header>
     ${cards.length?`<div class="sh-chips" id="shChips">${[["ALL",cards.length],...sources.map(src=>[src,cards.filter(r=>sourceOf(r)===src).length])].map(([label,count])=>`<button type="button" class="sh-chip${stylusHubState.filter===label?" on":""}" data-sh-filter="${esc(label)}">${esc(label)} (${count})</button>`).join("")}</div>`:""}
-    <div class="sh-hub"><div id="shList">${shown.length?shown.map(r=>{
+    <div class="sh-hub">
+      ${cards.length?`<div class="sh-search-wrap"><span aria-hidden="true">🔍</span><input id="shSearchInput" type="search" placeholder="Search title, subject, or tags…" value="${esc(stylusHubState.search||"")}" aria-label="Search StylusHub cards">${q?`<button type="button" class="sh-search-clr" id="shSearchClr" title="Clear search">×</button>`:""}</div>`:""}
+      <div id="shList">${shown.length?shown.map(r=>{
       const subjects=(r.subjects||[]).map(s=>`${esc(s.name)} ${s.count}`).join(" · ")||`General ${r.questionCount||0}`;
       const name=esc(r.testName||"Practice Test");
+      const tags=Array.isArray(r.tags)?r.tags.filter(Boolean):[];
+      const tagsHtml=tags.length?`<span class="card-tags">${tags.map(t=>`<span class="card-tag-pill">#${esc(t)}</span>`).join("")}</span>`:"";
       const taKey=r.xpath||r.id;
       const ta=window.TestAttemptsStore?.getStatus(taKey)||{color:"blue"};
       const taChip=window.TestAttemptsStore?window.TestAttemptsStore.chipHtml(taKey,r.testName,"StylusHub"):"";
@@ -6136,15 +6168,28 @@ function renderStylusHub(){
         <div role="button" tabindex="0" class="card-main" aria-label="Open StylusHub Test View for ${name}">
           <span class="card-title">${name}</span>
           <span class="card-score-row">
+            <button type="button" class="card-tag-btn${tags.length?" has-tags":""}" data-sh-tag="${esc(r.id)}" title="${tags.length?"Edit tags: "+esc(tags.join(", ")):"Add tags"}" aria-label="Edit tags for ${name}">🏷</button>
             <button type="button" class="card-del-btn" data-sh-del="${esc(r.id)}" title="Delete StylusHub card" aria-label="Delete ${name}">🗑</button>
             <span class="card-score"><small>SOLVED</small><b>${r.solved||0}</b><i>/ ${r.questionCount||0}</i></span>
           </span>
-          <span class="card-meta"><span class="card-date">${esc(fmtDate(r.updatedAt))}</span><span class="card-subjects">${subjects}</span><span class="card-counts"><span class="cnt right">RIGHT <b>${r.correct||0}</b></span><span class="cnt wrong">WRONG <b>${r.wrong||0}</b></span><span class="cnt blank">UNANSWERED <b>${r.blank||0}</b></span></span></span>
+          <span class="card-meta"><span class="card-date">${esc(fmtDate(r.updatedAt))}</span><span class="card-subjects">${subjects}</span>${tagsHtml}<span class="card-counts"><span class="cnt right">RIGHT <b>${r.correct||0}</b></span><span class="cnt wrong">WRONG <b>${r.wrong||0}</b></span><span class="cnt blank">UNANSWERED <b>${r.blank||0}</b></span></span></span>
         </div>
         <div class="card-actions">${taChip}<button type="button" class="card-btn cbt" data-sh-cbt="${esc(r.id)}" title="Open these questions in CBT mode">CBT</button></div>
       </article>`;
-    }).join(""):'<div class="sh-empty">'+(cards.length?"NO CARDS FOR THIS FILTER":"NO STYLUSHUB CARDS YET<br>Tap 🖊 StylusHub on any Test View to save it here.")+'</div>'}</div></div>
+    }).join(""):'<div class="sh-empty">'+(cards.length?"NO CARDS MATCH THIS FILTER / SEARCH":"NO STYLUSHUB CARDS YET<br>Tap 🖊 StylusHub on any Test View to save it here.")+'</div>'}</div></div>
   </section>`;
+  const shSearch=$("#shSearchInput");
+  if(shSearch){
+    shSearch.oninput=()=>{
+      const pos=shSearch.selectionStart||0;
+      stylusHubState.search=shSearch.value;
+      renderStylusHub();
+      const ns=$("#shSearchInput");
+      if(ns){ns.focus();try{ns.setSelectionRange(pos,pos)}catch{}}
+    };
+  }
+  const shClr=$("#shSearchClr");
+  if(shClr)shClr.onclick=()=>{stylusHubState.search="";renderStylusHub();$("#shSearchInput")?.focus()};
   $("#shChips")?.addEventListener("click",e=>{
     const chip=e.target.closest("[data-sh-filter]");
     if(!chip)return;
@@ -6411,8 +6456,99 @@ function openPremiumDeleteModal({title,itemName,warning,onConfirm}){
   document.addEventListener("keydown",onEsc);
   document.body.appendChild(ov);
 }
+function setStylusHubCardTags(id,tags){
+  const sid=String(id||"");
+  if(!sid)return;
+  const clean=[...new Set((Array.isArray(tags)?tags:[]).map(t=>String(t||"").trim().slice(0,28)).filter(Boolean))].slice(0,12);
+  const next=getStylusHubCards().map(c=>String(c.id)===sid?{...c,tags:clean,updatedAt:Date.now()}:c);
+  try{localStorage.setItem(SH_CARDS_KEY,JSON.stringify(next))}catch{}
+  try{window.BackupManager?.markDirty?.()}catch{}
+  renderStylusHub();
+}
+function openPremiumTagModal({itemName,tags,onSave}){
+  document.getElementById("qhubTagModal")?.remove();
+  let list=[...new Set((Array.isArray(tags)?tags:[]).map(t=>String(t||"").trim()).filter(Boolean))];
+  const QUICK=["Revision","Important","Doubt","Physics","Chemistry","Biology","Mock","Weak"];
+  const ov=document.createElement("div");
+  ov.id="qhubTagModal";
+  ov.style.cssText="position:fixed;inset:0;z-index:4800;display:grid;place-items:center;padding:16px;background:rgba(10,8,6,.76);backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px);font-family:'Space Mono',ui-monospace,monospace";
+  const render=()=>{
+    const pills=list.length
+      ?list.map((t,i)=>`<span style="display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border:1px solid #d49b35;background:rgba(212,155,53,.18);color:#fde68a;font-size:10px;font-weight:700">#${esc(t)}<button type="button" data-qtag-rm="${i}" style="border:0;background:transparent;color:#fca5a5;font-size:12px;line-height:1;padding:0;cursor:pointer">×</button></span>`).join("")
+      :`<span style="font-size:9.5px;color:rgba(246,239,226,.5)">No tags added yet.</span>`;
+    const qHtml=QUICK.map(q=>{
+      const on=list.some(x=>x.toLowerCase()===q.toLowerCase());
+      return `<button type="button" data-qtag-q="${esc(q)}" style="padding:3px 7px;font:700 9px 'Space Mono',monospace;border:1px solid ${on?"#d49b35":"rgba(246,239,226,.25)"};background:${on?"#d49b35":"#221d18"};color:${on?"#18140f":"#d6cbb8"};cursor:pointer">+ ${esc(q)}</button>`;
+    }).join("");
+    ov.innerHTML=`<div role="dialog" aria-modal="true" aria-label="Manage Tags" style="width:100%;max-width:420px;background:#18140f;border:2px solid #d49b35;box-shadow:0 24px 60px rgba(0,0,0,.85);color:#f6efe2;overflow:hidden">
+      <div style="display:flex;align-items:center;gap:10px;padding:12px 15px;border-bottom:1px solid rgba(212,155,53,.35);background:linear-gradient(180deg,rgba(212,155,53,.2),rgba(24,20,15,0))">
+        <span style="width:30px;height:30px;display:grid;place-items:center;border:1.5px solid #d49b35;background:rgba(212,155,53,.18);font-size:15px;flex:none">🏷</span>
+        <div style="min-width:0">
+          <div style="font-size:12px;font-weight:800;color:#f5c35e">EDIT CARD TAGS</div>
+          <div style="font-size:9px;color:rgba(246,239,226,.6);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(itemName)}</div>
+        </div>
+      </div>
+      <div style="padding:13px 15px;display:flex;flex-direction:column;gap:10px">
+        <div style="display:flex;gap:6px">
+          <input id="qtagInput" type="text" placeholder="Type tag & press Enter (or comma)…" style="flex:1;min-width:0;padding:7px 9px;border:1.5px solid rgba(212,155,53,.55);background:#221d18;color:#f6efe2;font:600 11px 'Space Mono',monospace;outline:none">
+          <button type="button" id="qtagAddBtn" style="padding:7px 11px;border:1.5px solid #d49b35;background:#d49b35;color:#18140f;font:800 10px 'Space Mono',monospace;cursor:pointer">+ ADD</button>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:5px;min-height:24px">${pills}</div>
+        <div style="display:flex;flex-wrap:wrap;gap:5px;padding-top:6px;border-top:1px dashed rgba(212,155,53,.28)">${qHtml}</div>
+      </div>
+      <div style="display:flex;justify-content:flex-end;gap:8px;padding:11px 15px;border-top:1px solid rgba(212,155,53,.28);background:#14100c">
+        <button type="button" data-qtag-cancel style="padding:7px 14px;border:1.5px solid rgba(246,239,226,.35);background:#221d18;color:#f6efe2;font:700 10.5px 'Space Mono',monospace;cursor:pointer;text-transform:uppercase">Cancel</button>
+        <button type="button" data-qtag-save style="padding:7px 16px;border:1.5px solid #f5c35e;background:#d49b35;color:#18140f;font:800 10.5px 'Space Mono',monospace;cursor:pointer;text-transform:uppercase;box-shadow:2px 2px 0 #000">Save Tags</button>
+      </div>
+    </div>`;
+    const inp=ov.querySelector("#qtagInput");
+    const addFromInput=()=>{
+      const parts=String(inp.value||"").split(",").map(x=>x.trim().replace(/^#+/,"").slice(0,28)).filter(Boolean);
+      for(const p of parts){if(!list.some(x=>x.toLowerCase()===p.toLowerCase()))list.push(p);}
+      inp.value="";
+      render();
+      ov.querySelector("#qtagInput")?.focus();
+    };
+    ov.querySelector("#qtagAddBtn").onclick=addFromInput;
+    inp.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();addFromInput()}};
+    ov.querySelectorAll("[data-qtag-rm]").forEach(b=>b.onclick=()=>{list.splice(Number(b.dataset.qtagRm),1);render()});
+    ov.querySelectorAll("[data-qtag-q]").forEach(b=>b.onclick=()=>{
+      const q=b.dataset.qtagQ;
+      const idx=list.findIndex(x=>x.toLowerCase()===q.toLowerCase());
+      if(idx>=0)list.splice(idx,1);
+      else list.push(q);
+      render();
+    });
+    ov.querySelector("[data-qtag-cancel]").onclick=close;
+    ov.querySelector("[data-qtag-save]").onclick=()=>{
+      const extra=String(ov.querySelector("#qtagInput")?.value||"").split(",").map(x=>x.trim().replace(/^#+/,"").slice(0,28)).filter(Boolean);
+      for(const p of extra){if(!list.some(x=>x.toLowerCase()===p.toLowerCase()))list.push(p);}
+      close();
+      onSave?.(list.slice(0,12));
+    };
+  };
+  const close=()=>{document.removeEventListener("keydown",onEsc);ov.remove()};
+  const onEsc=e=>{if(e.key==="Escape")close()};
+  ov.addEventListener("click",e=>{if(e.target===ov)close()});
+  document.addEventListener("keydown",onEsc);
+  render();
+  document.body.appendChild(ov);
+  ov.querySelector("#qtagInput")?.focus();
+}
 document.addEventListener("click",e=>{
   if(e.target.closest("[data-stylus-reset]")){resetStylusHubAnswers();return}
+  const shTag=e.target.closest("[data-sh-tag]");
+  if(shTag){
+    e.stopPropagation();
+    const id=shTag.dataset.shTag;
+    const rec=getStylusHubCards().find(c=>String(c.id)===String(id));
+    openPremiumTagModal({
+      itemName:rec?.testName||"StylusHub Card",
+      tags:Array.isArray(rec?.tags)?rec.tags:[],
+      onSave:newTags=>setStylusHubCardTags(id,newTags)
+    });
+    return;
+  }
   const shDel=e.target.closest("[data-sh-del]");
   if(shDel){
     e.stopPropagation();

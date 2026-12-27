@@ -43,6 +43,12 @@ button,input,select{font:inherit}
 .card-del-btn{appearance:none;border:1.5px solid var(--red);background:#fff5f3;color:var(--red);width:24px;height:24px;padding:0;display:inline-grid;place-items:center;font-size:12px;line-height:1;cursor:pointer;flex:none;box-shadow:1.5px 1.5px 0 #e3b7ae}
 .card-del-btn:hover{background:var(--red);color:#fff}
 .card-del-btn:active{transform:translate(1px,1px);box-shadow:none}
+.card-tag-btn{appearance:none;border:1.5px solid #8a6418;background:#fffaf0;color:#8a6418;width:24px;height:24px;padding:0;display:inline-grid;place-items:center;font-size:11px;line-height:1;cursor:pointer;flex:none;box-shadow:1.5px 1.5px 0 #dcc58f}
+.card-tag-btn.has-tags{background:#e0b24a;color:#1e1a17;border-color:#1e1a17}
+.card-tag-btn:hover{background:#e0b24a;color:#1e1a17}
+.card-tag-btn:active{transform:translate(1px,1px);box-shadow:none}
+.card-tags{display:inline-flex;align-items:center;gap:3px;flex-wrap:wrap}
+.card-tag-pill{padding:1px 5px;border:1px solid #8a6418;background:#fcf1cf;color:#6b4b08;font-size:8.5px;font-weight:700;white-space:nowrap}
 .card-score small{color:#f5ebd7;font-size:8px;letter-spacing:.07em}
 .card-score b{font-size:13px}
 .card-score i{color:#c8b99f;font-size:10px;font-style:normal;font-weight:400}
@@ -88,7 +94,7 @@ button,input,select{font:inherit}
     <div class="hub-count"><b id="total">0</b> ATTEMPTS</div>
   </header>
   <div class="toolbar">
-    <input id="search" type="search" placeholder="Search test name or subject…" aria-label="Search CBT attempts">
+    <input id="search" type="search" placeholder="Search test name, subject, or tags…" aria-label="Search CBT attempts">
     <select id="sort" aria-label="Sort CBT attempts"><option value="new">NEWEST</option><option value="score">SCORE</option><option value="questions">QUESTIONS</option></select>
   </div>
   <section id="incompleteWrap" aria-label="Incomplete CBT attempts" hidden>
@@ -104,7 +110,7 @@ const INC_META="qhubCbtIncompleteMetaV1";
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmtDate=value=>{try{return new Intl.DateTimeFormat(undefined,{dateStyle:"medium",timeStyle:"short"}).format(new Date(value))}catch{return "Unknown date"}};
 let records=[],incomplete=[];
-function send(type,id){parent.postMessage({type,id},location.origin)}
+function send(type,id,extra){parent.postMessage({type,id,...(extra||{})},location.origin)}
 function readList(key){try{const value=JSON.parse(localStorage.getItem(key)||"[]");return Array.isArray(value)?value.filter(item=>item&&typeof item==="object"&&item.id):[]}catch{return[]}}
 function load(){records=readList(META);incomplete=readList(INC_META);renderIncomplete();render()}
 function renderIncomplete(){
@@ -137,7 +143,7 @@ function renderIncomplete(){
 }
 function render(){
   const query=document.querySelector("#search").value.trim().toLowerCase(),sort=document.querySelector("#sort").value;
-  let rows=records.filter(r=>!query||[r.testName,...(r.subjects||[]).map(s=>s.name)].join(" ").toLowerCase().includes(query));
+  let rows=records.filter(r=>!query||[r.testName,...(r.subjects||[]).map(s=>s.name),...(Array.isArray(r.tags)?r.tags:[])].join(" ").toLowerCase().includes(query));
   rows.sort((a,b)=>sort==="score"?(Number(b.score)/(Number(b.maxMarks)||1)-Number(a.score)/(Number(a.maxMarks)||1)):sort==="questions"?Number(b.questionCount)-Number(a.questionCount):new Date(b.submittedAt)-new Date(a.submittedAt));
   document.querySelector("#total").textContent=records.length;
   const list=document.querySelector("#list"),head=document.querySelector("#historyHead");
@@ -147,17 +153,20 @@ function render(){
     const subjects=(r.subjects||[]).map(s=>`${esc(s.name)} ${s.count}`).join(" · ")||`General ${r.questionCount||0}`;
     const available=r.hasSnapshot!==false;
     const name=esc(r.testName||"CBT Practice Test");
+    const tags=Array.isArray(r.tags)?r.tags.filter(Boolean):[];
+    const tagsHtml=tags.length?`<span class="card-tags">${tags.map(t=>`<span class="card-tag-pill">#${esc(t)}</span>`).join("")}</span>`:"";
     const unavailable=available?"":"Saved attempt data is unavailable";
     return `<article class="card${available?"":" is-disabled"}" data-open="${esc(r.id)}" data-disabled="${available?"false":"true"}">
       <div role="button" tabindex="0" class="card-main" aria-label="Open performance analysis for ${name}"${available?"":" title=\"Saved attempt data is unavailable\""}>
         <span class="card-title">${name}</span>
         <span class="card-score-row">
+          <button type="button" class="card-tag-btn${tags.length?" has-tags":""}" data-history-tag="${esc(r.id)}" title="${tags.length?"Edit tags: "+esc(tags.join(", ")):"Add tags"}" aria-label="Edit tags for ${name}">🏷</button>
           <button type="button" class="card-del-btn" data-history-delete="${esc(r.id)}" title="Delete CBT attempt" aria-label="Delete ${name}">🗑</button>
           <span class="card-score"><small>SCORE</small><b>${esc(r.score??0)}</b><i>/ ${esc(r.maxMarks??0)}</i></span>
         </span>
         <span class="card-meta">
           <span class="card-date">${esc(fmtDate(r.submittedAt))}</span>
-          <span class="card-subjects">${subjects}</span>
+          <span class="card-subjects">${subjects}</span>${tagsHtml}
           <span class="card-counts">
             <span class="cnt right">RIGHT <b>${r.correct||0}</b></span>
             <span class="cnt wrong">WRONG <b>${r.wrong||0}</b></span>
@@ -204,7 +213,89 @@ function openPremiumDeleteModal({title,itemName,warning,onConfirm}){
   document.addEventListener("keydown",onEsc);
   document.body.appendChild(ov);
 }
+function openPremiumTagModal({itemName,tags,onSave}){
+  document.getElementById("qhubTagModal")?.remove();
+  let list=[...new Set((Array.isArray(tags)?tags:[]).map(t=>String(t||"").trim()).filter(Boolean))];
+  const QUICK=["Revision","Important","Doubt","Physics","Chemistry","Biology","Mock","Weak"];
+  const ov=document.createElement("div");
+  ov.id="qhubTagModal";
+  ov.style.cssText="position:fixed;inset:0;z-index:4800;display:grid;place-items:center;padding:16px;background:rgba(10,8,6,.76);backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px);font-family:'Space Mono',ui-monospace,monospace";
+  const renderModal=()=>{
+    const pills=list.length
+      ?list.map((t,i)=>`<span style="display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border:1px solid #d49b35;background:rgba(212,155,53,.18);color:#fde68a;font-size:10px;font-weight:700">#${esc(t)}<button type="button" data-qtag-rm="${i}" style="border:0;background:transparent;color:#fca5a5;font-size:12px;line-height:1;padding:0;cursor:pointer">×</button></span>`).join("")
+      :`<span style="font-size:9.5px;color:rgba(246,239,226,.5)">No tags added yet.</span>`;
+    const qHtml=QUICK.map(q=>{
+      const on=list.some(x=>x.toLowerCase()===q.toLowerCase());
+      return `<button type="button" data-qtag-q="${esc(q)}" style="padding:3px 7px;font:700 9px 'Space Mono',monospace;border:1px solid ${on?"#d49b35":"rgba(246,239,226,.25)"};background:${on?"#d49b35":"#221d18"};color:${on?"#18140f":"#d6cbb8"};cursor:pointer">+ ${esc(q)}</button>`;
+    }).join("");
+    ov.innerHTML=`<div role="dialog" aria-modal="true" aria-label="Manage Tags" style="width:100%;max-width:420px;background:#18140f;border:2px solid #d49b35;box-shadow:0 24px 60px rgba(0,0,0,.85);color:#f6efe2;overflow:hidden">
+      <div style="display:flex;align-items:center;gap:10px;padding:12px 15px;border-bottom:1px solid rgba(212,155,53,.35);background:linear-gradient(180deg,rgba(212,155,53,.2),rgba(24,20,15,0))">
+        <span style="width:30px;height:30px;display:grid;place-items:center;border:1.5px solid #d49b35;background:rgba(212,155,53,.18);font-size:15px;flex:none">🏷</span>
+        <div style="min-width:0">
+          <div style="font-size:12px;font-weight:800;color:#f5c35e">EDIT CARD TAGS</div>
+          <div style="font-size:9px;color:rgba(246,239,226,.6);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(itemName)}</div>
+        </div>
+      </div>
+      <div style="padding:13px 15px;display:flex;flex-direction:column;gap:10px">
+        <div style="display:flex;gap:6px">
+          <input id="qtagInput" type="text" placeholder="Type tag & press Enter (or comma)…" style="flex:1;min-width:0;padding:7px 9px;border:1.5px solid rgba(212,155,53,.55);background:#221d18;color:#f6efe2;font:600 11px 'Space Mono',monospace;outline:none">
+          <button type="button" id="qtagAddBtn" style="padding:7px 11px;border:1.5px solid #d49b35;background:#d49b35;color:#18140f;font:800 10px 'Space Mono',monospace;cursor:pointer">+ ADD</button>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:5px;min-height:24px">${pills}</div>
+        <div style="display:flex;flex-wrap:wrap;gap:5px;padding-top:6px;border-top:1px dashed rgba(212,155,53,.28)">${qHtml}</div>
+      </div>
+      <div style="display:flex;justify-content:flex-end;gap:8px;padding:11px 15px;border-top:1px solid rgba(212,155,53,.28);background:#14100c">
+        <button type="button" data-qtag-cancel style="padding:7px 14px;border:1.5px solid rgba(246,239,226,.35);background:#221d18;color:#f6efe2;font:700 10.5px 'Space Mono',monospace;cursor:pointer;text-transform:uppercase">Cancel</button>
+        <button type="button" data-qtag-save style="padding:7px 16px;border:1.5px solid #f5c35e;background:#d49b35;color:#18140f;font:800 10.5px 'Space Mono',monospace;cursor:pointer;text-transform:uppercase;box-shadow:2px 2px 0 #000">Save Tags</button>
+      </div>
+    </div>`;
+    const inp=ov.querySelector("#qtagInput");
+    const addFromInput=()=>{
+      const parts=String(inp.value||"").split(",").map(x=>x.trim().replace(/^#+/,"").slice(0,28)).filter(Boolean);
+      for(const p of parts){if(!list.some(x=>x.toLowerCase()===p.toLowerCase()))list.push(p);}
+      inp.value="";
+      renderModal();
+      ov.querySelector("#qtagInput")?.focus();
+    };
+    ov.querySelector("#qtagAddBtn").onclick=addFromInput;
+    inp.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();addFromInput()}};
+    ov.querySelectorAll("[data-qtag-rm]").forEach(b=>b.onclick=()=>{list.splice(Number(b.dataset.qtagRm),1);renderModal()});
+    ov.querySelectorAll("[data-qtag-q]").forEach(b=>b.onclick=()=>{
+      const q=b.dataset.qtagQ;
+      const idx=list.findIndex(x=>x.toLowerCase()===q.toLowerCase());
+      if(idx>=0)list.splice(idx,1);
+      else list.push(q);
+      renderModal();
+    });
+    ov.querySelector("[data-qtag-cancel]").onclick=close;
+    ov.querySelector("[data-qtag-save]").onclick=()=>{
+      const extra=String(ov.querySelector("#qtagInput")?.value||"").split(",").map(x=>x.trim().replace(/^#+/,"").slice(0,28)).filter(Boolean);
+      for(const p of extra){if(!list.some(x=>x.toLowerCase()===p.toLowerCase()))list.push(p);}
+      close();
+      onSave?.(list.slice(0,12));
+    };
+  };
+  const close=()=>{document.removeEventListener("keydown",onEsc);ov.remove()};
+  const onEsc=e=>{if(e.key==="Escape")close()};
+  ov.addEventListener("click",e=>{if(e.target===ov)close()});
+  document.addEventListener("keydown",onEsc);
+  renderModal();
+  document.body.appendChild(ov);
+  ov.querySelector("#qtagInput")?.focus();
+}
 document.querySelector("#list").onclick=event=>{
+  const tagBtn=event.target.closest("[data-history-tag]");
+  if(tagBtn){
+    event.stopPropagation();
+    const id=tagBtn.dataset.historyTag;
+    const rec=records.find(r=>String(r.id)===String(id));
+    openPremiumTagModal({
+      itemName:rec?.testName||"CBT Attempt",
+      tags:Array.isArray(rec?.tags)?rec.tags:[],
+      onSave:newTags=>send("CBT_HISTORY_SET_TAGS",id,{tags:newTags})
+    });
+    return;
+  }
   const del=event.target.closest("[data-history-delete]");
   if(del){
     event.stopPropagation();
