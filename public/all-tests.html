@@ -294,12 +294,20 @@
       if (!merged.length) throw new Error('No questions returned for this test.');
       if (data.testMappingId) testItem.testMappingId = data.testMappingId;
 
+      const locPath = [
+        { label: 'Home', module: 'abhyas' },
+        { label: 'PW', module: 'pw' },
+        { label: 'All Tests', module: 'all-tests' },
+        testItem.category ? { label: String(testItem.category), module: '' } : null,
+        testItem.name ? { label: testItem.name, module: '' } : null
+      ].filter(Boolean);
       const testObj = {
         id: testItem.testId,
         testName: testItem.name,
         title: testItem.name,
         durationMinutes: testItem.maxDuration || 180,
-        maxMarks: testItem.totalMarks || merged.length * 4
+        maxMarks: testItem.totalMarks || merged.length * 4,
+        locationPath: locPath
       };
 
       if (window.parent && window.parent !== window) {

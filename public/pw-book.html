@@ -1025,12 +1025,21 @@
     const merged = Array.isArray(data.merged) ? data.merged : [];
     if (!merged.length) throw new Error('No questions returned for this test.');
 
+    const locPath = [
+      { label: 'Home', module: 'abhyas' },
+      { label: 'PW', module: 'pw' },
+      { label: 'PW Book', module: 'pw' },
+      state.activeBook?.title ? { label: state.activeBook.title, module: '' } : null,
+      state.activeChapter?.title ? { label: state.activeChapter.title, module: '' } : null,
+      label ? { label, module: '' } : null
+    ].filter(Boolean);
     const testObj = {
       id: testId,
       testName: `${state.activeBook?.title ? state.activeBook.title + ' — ' : ''}${label}`,
       title: label,
       durationMinutes: 60,
-      maxMarks: merged.length * 4
+      maxMarks: merged.length * 4,
+      locationPath: locPath
     };
 
     if (mode !== 'inline' && window.parent && window.parent !== window) {

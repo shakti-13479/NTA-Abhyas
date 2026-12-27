@@ -1006,12 +1006,26 @@
       if (!merged.length) throw new Error('No questions returned.');
       if (data.testMappingId) testItem.testMappingId = data.testMappingId;
 
+      const activeCardTitle = state.activeCard?.title || state.activeCard?.name || '';
+      const activeSecName = (state.categories || []).find(c => c.categorySectionId === state.activeSecId)?.name || '';
+      const activeBatchName = (state.batches || []).find(b => b.batchId === state.activeBatchId)?.name || '';
+      const activeSubjName = (state.subjects || []).find(s => s.batchSubjectId === state.activeSubjectId)?.name || '';
+      const locPath = [
+        { label: 'Home', module: 'abhyas' },
+        { label: 'PW', module: 'pw' },
+        activeCardTitle ? { label: activeCardTitle, module: 'pw' } : null,
+        activeBatchName ? { label: activeBatchName, module: '' } : null,
+        activeSubjName ? { label: activeSubjName, module: '' } : null,
+        activeSecName ? { label: activeSecName, module: '' } : null,
+        testItem.name ? { label: testItem.name, module: '' } : null
+      ].filter(Boolean);
       const testObj = {
         id: testItem.testId,
         testName: testItem.name,
         title: testItem.name,
         durationMinutes: testItem.maxDuration || 60,
-        maxMarks: testItem.totalMarks || merged.length * 4
+        maxMarks: testItem.totalMarks || merged.length * 4,
+        locationPath: locPath
       };
 
       if (window.parent && window.parent !== window) {
