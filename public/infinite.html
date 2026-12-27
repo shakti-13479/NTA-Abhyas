@@ -408,26 +408,35 @@
             if (!correct && window.NtaDirectStore.recordWrongIfNeeded && qObj) {
               const opts = Array.isArray(qObj.options) ? qObj.options : [];
               const { solTxt, vidUrl } = extractSol(qObj);
-              const oIdx = opts.findIndex(o => String(o._id || o.id || opts.indexOf(o)) === oid);
+              const oIdx = opts.findIndex((o, i) => String(o._id || o.id || i) === oid);
+              const subj = qObj.subjectName || state.subject?.name || 'Biology';
+              const bodyHtml = wrapBareLatex(qObj.content || qObj.plainQuestionText || qObj.texts?.en || qObj.question || '');
               window.NtaDirectStore.recordWrongIfNeeded({
                 key: qKey,
                 aliases: [qObj.question_code, qid].filter(Boolean),
                 sourceScreen: 'infinite',
                 sourceLabel: 'PW Infinite',
-                test_name: qObj.testName || state.activeTitle || 'PW Infinite Practice',
+                test_name: qObj.testName || `Infinite: ${state.subject?.name || 'NEET'}`,
                 question_code: String(qObj.question_code || qid),
                 sequence_number: qObj.seq || 0,
-                subject: qObj.subject || '',
-                section: qObj.section || '',
-                chapter: qObj.chapter || '',
-                body_html: qObj.body || qObj.question || '',
+                subject: subj,
+                section: qObj.subjectName || state.subject?.name || subj,
+                chapter: qObj.chapterName || qObj.chapter || '',
+                body_html: bodyHtml,
                 explanation_html: solTxt || '',
+                mediaHtml: vidUrl ? `<a href="${esc(vidUrl)}" target="_blank" rel="noopener">▶ Video Solution</a>` : '',
                 videoUrl: vidUrl || '',
-                pmarks: qObj.pmarks || 4,
-                nmarks: qObj.nmarks || 1,
-                answers: opts.map(o => ({ code: String(o.label || ''), body_html: o.body || o.text || '', is_correct: Boolean(o.isCorrect) })),
+                positive_marks: qObj.pmarks || 4,
+                negative_marks: qObj.nmarks || 1,
+                answers: opts.map((o, i) => ({
+                  code: String.fromCharCode(65 + i),
+                  body_html: o.text || o.texts?.en || o.content || '',
+                  is_correct: Boolean(o.isCorrect),
+                  explanation_html: o.isCorrect ? (solTxt || '') : ''
+                })),
                 selectedAnswer: oIdx >= 0 ? oIdx : Number(oid) || 0
               });
+              try { window.parent?.postMessage({ type: 'MISTAKE_BOOK_UPDATED' }, location.origin); } catch {}
             }
           }
           render();

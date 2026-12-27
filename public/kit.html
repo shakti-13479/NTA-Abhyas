@@ -408,12 +408,18 @@
           const qid = b.dataset.q;
           const oid = b.dataset.oid;
           state.answers[qid] = oid;
-          if (qObj && window.NtaDirectStore?.recordWrongIfNeeded) {
+          const qIdx = state.questions.findIndex((x, i) => String(x.qbgQuestionId || x.questionId || x._id || i) === qid);
+          const qObj = qIdx >= 0 ? state.questions[qIdx] : null;
+          const recordKitWrong = () => {
+            if (!qObj || !window.NtaDirectStore?.recordWrongIfNeeded) return;
             const opts = Array.isArray(qObj.options) ? qObj.options : [];
-            const oIdx = opts.findIndex(o => String(o.qbgOptionId || o.optionId || o.id || opts.indexOf(o)) === oid || Number(oid) === opts.indexOf(o));
+            if (!opts.some(o => o.isCorrect)) return;
+            const oIdx = opts.findIndex((o, i) => String(o._id || o.id || i) === oid || String(o.qbgOptionId || o.optionId || '') === oid);
             const isCor = oIdx >= 0 && Boolean(opts[oIdx].isCorrect);
             if (!isCor) {
               const qKey = `kit:${qid}`;
+              const solTxt = qObj.solution || qObj.solutions?.[0]?.text || qObj.solutions?.[0]?.otherSolution || '';
+              const vidUrl = qObj.videoUrl || qObj.solutions?.[0]?.videoSolution?.url || '';
               window.NtaDirectStore.recordWrongIfNeeded({
                 key: qKey,
                 sourceScreen: 'kit',
@@ -424,17 +430,24 @@
                 section: state.activeChapter?.name || '',
                 chapter: state.activeChapter?.name || '',
                 body_html: qObj.content || qObj.texts?.en || qObj.question || '',
-                explanation_html: qObj.solution || qObj.solutions?.[0]?.text || '',
-                mediaHtml: (qObj.videoUrl || qObj.solutions?.[0]?.videoSolution?.url) ? `<a href="${esc(qObj.videoUrl || qObj.solutions?.[0]?.videoSolution?.url)}" target="_blank" rel="noopener">▶ Video Solution</a>` : '',
-                videoUrl: qObj.videoUrl || qObj.solutions?.[0]?.videoSolution?.url || '',
-                answers: opts.map(o => ({ code: String(o.texts?.en || o.label || ''), body_html: String(o.text || o.texts?.en || o.content || ''), is_correct: Boolean(o.isCorrect) })),
+                explanation_html: solTxt,
+                mediaHtml: vidUrl ? `<a href="${esc(vidUrl)}" target="_blank" rel="noopener">▶ Video Solution</a>` : '',
+                videoUrl: vidUrl,
+                positive_marks: 4,
+                negative_marks: 1,
+                answers: opts.map((o, i) => ({
+                  code: String.fromCharCode(65 + i),
+                  body_html: String(o.text || o.texts?.en || o.content || ''),
+                  is_correct: Boolean(o.isCorrect),
+                  explanation_html: o.isCorrect ? solTxt : ''
+                })),
                 selectedAnswer: oIdx >= 0 ? oIdx : Number(oid) || 0
               });
+              try { window.parent?.postMessage({ type: 'MISTAKE_BOOK_UPDATED' }, location.origin); } catch {}
             }
-          }
+          };
+          recordKitWrong();
           render();
-          const qIdx = state.questions.findIndex(x => (x.qbgQuestionId || x.questionId || x._id) === qid);
-          const qObj = state.questions[qIdx];
           const hasAns = (qObj?.options || []).some(o => o.isCorrect);
           if (qObj && !hasAns && state.activeMappingId && qObj.qbgTopicId) {
             try {
@@ -456,6 +469,7 @@
               const j = await r.json().catch(() => null);
               if (j?.data?.options) qObj.options = j.data.options;
               if (j?.data?.solutions) qObj.solutions = j.data.solutions;
+              recordKitWrong();
               render();
             } catch {}
           }
