@@ -1882,7 +1882,7 @@ function openExternalTest(testObj,merged,opts={}){
 }
 function renderTestScreen(test,merged,xpath,initialFilter="all",opts={}){
   $("#app").classList.toggle("sh-stylus-view",Boolean(opts.isStylusView));
-  state.test={test,merged,filter:initialFilter||"all",chapterFilter:null,analysisOpen:!opts.isStylusView&&!opts.isFavoritesBook,retroOrder:false,answersByQuestion:{},xpath,data:opts.data||null,returnModule:opts.returnModule||null,isMistakeBook:Boolean(opts.isMistakeBook),isFavoritesBook:Boolean(opts.isFavoritesBook),isStylusView:Boolean(opts.isStylusView),stylusCardId:opts.stylusCardId||null};
+  state.test={test,merged,filter:initialFilter||"all",chapterFilter:null,analysisOpen:!opts.isStylusView&&!opts.isFavoritesBook&&!opts.isMistakeBook,retroOrder:false,answersByQuestion:{},xpath,data:opts.data||null,returnModule:opts.returnModule||null,isMistakeBook:Boolean(opts.isMistakeBook),isFavoritesBook:Boolean(opts.isFavoritesBook),isStylusView:Boolean(opts.isStylusView),stylusCardId:opts.stylusCardId||null};
   if(!opts.isExternal){
     const testUrl=`/abhyas/test?xpath=${encodeURIComponent(xpath)}${state.test.filter!=="all"?`&filter=${encodeURIComponent(state.test.filter)}`:""}`;
     lastModuleRoutes.abhyas=testUrl;
