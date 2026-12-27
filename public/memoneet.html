@@ -259,6 +259,9 @@ button,input,select{font:inherit}
     const subjLabel = subj.charAt(0).toUpperCase() + subj.slice(1);
     const labels = ["A", "B", "C", "D"];
     const badges = [q.p3 ? `NCERT '23: ${q.p3}` : "", q.p2 && q.p2 !== q.p3 ? `NCERT '22: ${q.p2}` : ""].filter(Boolean);
+    const ty = String(q.y || "mcq").toLowerCase();
+    const tyLbl = ty === "match" ? "MATCH" : ty === "fillup" ? "FILL-UP" : ty === "order" ? "ORDER" : (ty === "flashcard" && !(q.o || []).length ? "FLASHCARD" : "");
+    const tyBadge = tyLbl ? `<span style="display:inline-block;padding:2px 7px;margin-right:5px;margin-bottom:4px;background:${tyLbl==="MATCH"?"#dbeafe":tyLbl==="FILL-UP"?"#f3e8ff":tyLbl==="ORDER"?"#ccfbf1":"#ffedd5"};color:${tyLbl==="MATCH"?"#1e40af":tyLbl==="FILL-UP"?"#7e22ce":tyLbl==="ORDER"?"#0f766e":"#9a3412"};border:1px solid;border-radius:3px;font-size:10px;font-weight:800;letter-spacing:.04em">${tyLbl}</span>` : "";
     return {
       id: q.i, uid: q.u, subject: subjLabel, subjectId: subj,
       section: q.cn || subjLabel, chapter: q.cn || "General", chapterUid: q.c || "",
@@ -266,7 +269,7 @@ button,input,select{font:inherit}
       question_code: `MN-${subj.slice(0, 3).toUpperCase()}-${q.u}`,
       pmarks: 4, nmarks: 1,
       body: q.b || "", body_html: q.b || "",
-      directive: badges.length ? `<span style="display:inline-block;padding:2px 7px;margin-bottom:4px;background:#fef3c7;color:#92400e;border:1px solid #d97706;border-radius:3px;font-size:10px;font-weight:700">${esc(badges.join(" · "))}</span>` : "",
+      directive: tyBadge + (badges.length ? `<span style="display:inline-block;padding:2px 7px;margin-bottom:4px;background:#fef3c7;color:#92400e;border:1px solid #d97706;border-radius:3px;font-size:10px;font-weight:700">${esc(badges.join(" · "))}</span>` : ""),
       explanation_html: q.e || "", aakashSolution: q.e || "",
       mediaHtml: q.qi ? `<img src="${esc(q.qi)}" alt="Question diagram" loading="lazy" style="max-width:100%;border-radius:4px;border:1px solid #cbd5e1">` : "",
       qImage: q.qi || "", eImage: q.ei || "", videoUrl: q.v || "",

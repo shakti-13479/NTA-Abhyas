@@ -198,6 +198,36 @@ function formatTextHtml(raw) {
   return escapeHtml(s).replace(/\r?\n/g, "<br>");
 }
 
+function isDummyOption(val) {
+  const s = String(val ?? "").trim();
+  if (!s) return true;
+  return /^(null|undefined|option\s*[a-d1-4]|not\s*provided|-+|n\/a)$/i.test(s);
+}
+
+function splitMatchPair(raw) {
+  const s = String(raw || "").trim();
+  if (!s) return null;
+  const commaIdx = s.indexOf(",");
+  if (commaIdx > 0 && commaIdx < s.length - 1) {
+    return [s.slice(0, commaIdx).trim(), s.slice(commaIdx + 1).trim()];
+  }
+  const dashMatch = s.match(/^(.+?)\s*[-–—]\s*(.+)$/);
+  if (dashMatch) return [dashMatch[1].trim(), dashMatch[2].trim()];
+  return null;
+}
+
+function deterministicShuffle(arr, seed) {
+  const out = [...arr];
+  let h = 0;
+  for (let i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) | 0;
+  for (let i = out.length - 1; i > 0; i--) {
+    h = (h * 1103515245 + 12345) | 0;
+    const j = Math.abs(h) % (i + 1);
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+}
+
 function rowToQHubQuestion(row, subj, entry, isNpcm = false) {
   const uid = String(row.unique_id);
   const meta = entry.uidToMeta.get(uid) || {};
@@ -206,41 +236,124 @@ function rowToQHubQuestion(row, subj, entry, isNpcm = false) {
   const ncert23 = String(row.ncert23_page || "").trim() || (Array.isArray(over) ? String(over[1] || "").trim() : "");
   const rawAns = String(row.answer || "").trim();
   const rawAnsLower = rawAns.toLowerCase();
-  const optsRaw = [
+  const optsAll = [
     ["A", row.option_a],
     ["B", row.option_b],
     ["C", row.option_c],
     ["D", row.option_d]
-  ].filter(([, v]) => v !== null && v !== undefined && String(v).trim() !== "");
-
-  let matchedIdx = optsRaw.findIndex(([, v]) => String(v).trim().toLowerCase() === rawAnsLower);
-  if (matchedIdx < 0 && /^[a-d]$/i.test(rawAns)) {
-    matchedIdx = rawAns.toUpperCase().charCodeAt(0) - 65;
-  }
+  ];
+  const optsReal = optsAll.filter(([, v]) => !isDummyOption(v));
+  const diff = String(row.difficulty_level || "").trim();
+  const qType = isNpcm ? "npcm" : normType(row.quiz_type);
 
   const explHtml = formatTextHtml(row.explanation || "");
   const eImg = String(row.e_image || "").trim();
-  const fullExpl = explHtml + (eImg ? `<div style="margin-top:8px"><img src="${escapeHtml(eImg)}" alt="Explanation diagram" loading="lazy" style="max-width:100%;border-radius:4px;border:1px solid #cbd5e1"></div>` : "");
+  const eImgHtml = eImg ? `<div style="margin-top:8px"><img src="${escapeHtml(eImg)}" alt="Explanation diagram" loading="lazy" style="max-width:100%;border-radius:4px;border:1px solid #cbd5e1"></div>` : "";
   const qImg = String(row.q_image || "").trim();
   const mediaHtml = qImg ? `<img src="${escapeHtml(qImg)}" alt="Question diagram" loading="lazy" style="max-width:100%;border-radius:4px;border:1px solid #cbd5e1">` : "";
 
-  const answers = optsRaw.map(([label, val], idx) => ({
-    code: label,
-    label,
-    body: formatTextHtml(val),
-    body_html: formatTextHtml(val),
-    correct: idx === matchedIdx,
-    is_correct: idx === matchedIdx,
-    explanation: fullExpl,
-    explanation_html: fullExpl
-  }));
+  let bodyHtml = formatTextHtml(row.question || "");
+  let fullExpl = explHtml + eImgHtml;
+  let answers = [];
+  let typeBadge = "";
 
-  const diff = String(row.difficulty_level || "").trim();
-  const qType = isNpcm ? "npcm" : normType(row.quiz_type);
+  // ===== 1. FILL-IN-THE-BLANK (strip scrambled letter chunks & dummy Option B/C/D) =====
+  if (qType === "fillup") {
+    typeBadge = "FILL-UP";
+    const ansBox = rawAns && !isDummyOption(rawAns)
+      ? `<div style="padding:7px 10px;margin-bottom:8px;background:#dcfce7;border:1.5px solid #2e8b4a;color:#14532d;border-radius:4px;font-weight:700">Answer: ${formatTextHtml(rawAns)}</div>`
+      : "";
+    fullExpl = ansBox + fullExpl;
+    answers = [];
+  }
+  // ===== 2. MATCH THE FOLLOWING (build real 2-column HTML table, strip "null" / dummy options) =====
+  else if (qType === "match") {
+    typeBadge = "MATCH";
+    const pairs = optsReal.map(([, v]) => splitMatchPair(v)).filter(Boolean);
+    if (pairs.length >= 2) {
+      const letters = ["A", "B", "C", "D", "E", "F"];
+      const romans = ["i", "ii", "iii", "iv", "v", "vi"];
+      const rightShuffled = deterministicShuffle(pairs.map((p, idx) => ({ text: p[1], origIdx: idx })), uid);
+      const rowsHtml = pairs.map((pair, idx) => {
+        const rItem = rightShuffled[idx];
+        return `<tr>
+          <td style="padding:6px 9px;border:1px solid #c8b89a;font-weight:600;vertical-align:top"><b>(${letters[idx] || idx + 1})</b> ${formatTextHtml(pair[0])}</td>
+          <td style="padding:6px 9px;border:1px solid #c8b89a;vertical-align:top"><b>(${romans[idx] || idx + 1})</b> ${formatTextHtml(rItem.text)}</td>
+        </tr>`;
+      }).join("");
+      bodyHtml += `<div style="overflow-x:auto;margin-top:8px"><table style="width:100%;border-collapse:collapse;font-size:12.5px;background:#fffdf6;border:2px solid #1e1a17">
+        <thead><tr style="background:#27201c;color:#e0b24a">
+          <th style="padding:6px 9px;border:1px solid #1e1a17;text-align:left">Column I</th>
+          <th style="padding:6px 9px;border:1px solid #1e1a17;text-align:left">Column II</th>
+        </tr></thead>
+        <tbody>${rowsHtml}</tbody>
+      </table></div>`;
+      // Exact correct pairing answer table in explanation
+      const solRows = pairs.map((pair, idx) => {
+        const rPos = rightShuffled.findIndex(r => r.origIdx === idx);
+        return `<li><b>(${letters[idx] || idx + 1})</b> ${formatTextHtml(pair[0])} &nbsp;→&nbsp; <b>(${romans[rPos] || rPos + 1})</b> ${formatTextHtml(pair[1])}</li>`;
+      }).join("");
+      fullExpl = `<div style="padding:7px 10px;margin-bottom:8px;background:#dcfce7;border:1.5px solid #2e8b4a;color:#14532d;border-radius:4px"><b>Correct Matching:</b><ul style="margin:4px 0 0 18px;padding:0">${solRows}</ul></div>` + fullExpl;
+    } else if (rawAns && !isDummyOption(rawAns)) {
+      fullExpl = `<div style="padding:7px 10px;margin-bottom:8px;background:#dcfce7;border:1.5px solid #2e8b4a;color:#14532d;border-radius:4px;font-weight:700">Answer: ${formatTextHtml(rawAns)}</div>` + fullExpl;
+    }
+    answers = [];
+  }
+  // ===== 3. ORDER / ARRANGE IN SEQUENCE =====
+  else if (qType === "order") {
+    typeBadge = "ORDER";
+    const items = optsReal.map(([, v]) => String(v || "").replace(/^\s*\d+\s*[,.)]\s*/, "").trim()).filter(Boolean);
+    if (items.length >= 2) {
+      const shuf = deterministicShuffle(items, uid);
+      bodyHtml += `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">${shuf.map((it, i) => `<span style="padding:4px 9px;border:1.5px solid #1e1a17;background:#fffdf6;font-weight:700;font-size:12px">${i + 1}. ${formatTextHtml(it)}</span>`).join("")}</div>`;
+    }
+    if (rawAns && !isDummyOption(rawAns)) {
+      fullExpl = `<div style="padding:7px 10px;margin-bottom:8px;background:#dcfce7;border:1.5px solid #2e8b4a;color:#14532d;border-radius:4px;font-weight:700">Correct Order: ${formatTextHtml(rawAns)}</div>` + fullExpl;
+    }
+    answers = [];
+  }
+  // ===== 4. FLASHCARD (pure Q/A card when options are dummy; MCQ when options are real!) =====
+  else if (qType === "flashcard" && optsReal.length < 2) {
+    typeBadge = "FLASHCARD";
+    if (rawAns && !isDummyOption(rawAns)) {
+      fullExpl = `<div style="padding:7px 10px;margin-bottom:8px;background:#dbeafe;border:1.5px solid #2563eb;color:#1e3a8a;border-radius:4px;font-weight:700">Key Answer: ${formatTextHtml(rawAns)}</div>` + fullExpl;
+    }
+    answers = [];
+  }
+  // ===== 5. STANDARD MCQ (also filters out any stray "null" / dummy Option D) =====
+  else {
+    let matchedIdx = optsReal.findIndex(([, v]) => String(v).trim().toLowerCase() === rawAnsLower);
+    if (matchedIdx < 0 && /^[a-d]$/i.test(rawAns)) {
+      const letterIdx = rawAns.toUpperCase().charCodeAt(0) - 65;
+      matchedIdx = optsReal.findIndex(([lbl]) => lbl.charCodeAt(0) - 65 === letterIdx);
+    }
+    answers = optsReal.map(([label, val], idx) => ({
+      code: label,
+      label,
+      body: formatTextHtml(val),
+      body_html: formatTextHtml(val),
+      correct: idx === matchedIdx,
+      is_correct: idx === matchedIdx,
+      explanation: fullExpl,
+      explanation_html: fullExpl
+    }));
+  }
+
   const ncertBadges = [
     ncert23 ? `NCERT '23: ${ncert23}` : "",
     ncert22 && ncert22 !== ncert23 ? `NCERT '22: ${ncert22}` : ""
   ].filter(Boolean);
+  const badgeHtmlParts = [];
+  if (typeBadge) {
+    const tc = typeBadge === "MATCH" ? "#1e40af;background:#dbeafe;border-color:#2563eb"
+      : typeBadge === "FILL-UP" ? "#7e22ce;background:#f3e8ff;border-color:#9333ea"
+      : typeBadge === "ORDER" ? "#0f766e;background:#ccfbf1;border-color:#0d9488"
+      : "#9a3412;background:#ffedd5;border-color:#ea580c";
+    badgeHtmlParts.push(`<span style="display:inline-block;padding:2px 7px;margin-right:5px;margin-bottom:4px;color:${tc};border:1px solid;border-radius:3px;font-size:10px;font-weight:800;letter-spacing:.04em">${typeBadge}</span>`);
+  }
+  if (ncertBadges.length) {
+    badgeHtmlParts.push(`<span style="display:inline-block;padding:2px 7px;margin-bottom:4px;background:#fef3c7;color:#92400e;border:1px solid #d97706;border-radius:3px;font-size:10px;font-weight:700">${escapeHtml(ncertBadges.join(" · "))}</span>`);
+  }
 
   return {
     id: `${subj}:${isNpcm ? "npcm:" : ""}${uid}`,
@@ -257,9 +370,9 @@ function rowToQHubQuestion(row, subj, entry, isNpcm = false) {
     question_code: `MN-${subj.slice(0, 3).toUpperCase()}-${uid}`,
     pmarks: 4,
     nmarks: 1,
-    body: formatTextHtml(row.question || ""),
-    body_html: formatTextHtml(row.question || ""),
-    directive: ncertBadges.length ? `<span style="display:inline-block;padding:2px 7px;margin-bottom:4px;background:#fef3c7;color:#92400e;border:1px solid #d97706;border-radius:3px;font-size:10px;font-weight:700">${escapeHtml(ncertBadges.join(" · "))}</span>` : "",
+    body: bodyHtml,
+    body_html: bodyHtml,
+    directive: badgeHtmlParts.join(""),
     explanation_html: fullExpl,
     aakashSolution: fullExpl,
     mediaHtml,
