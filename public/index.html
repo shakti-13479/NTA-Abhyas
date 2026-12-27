@@ -5743,6 +5743,10 @@ async function applyRouteFromUrl(){
       lastModuleRoutes.aakash=pathname+search;
       selectModule("aakash",{syncUrl:false});
       return;
+    }else if(pathname.startsWith("/memoneet")){
+      lastModuleRoutes.memoneet=pathname+search;
+      selectModule("memoneet",{syncUrl:false});
+      return;
     }else if(pathname.startsWith("/all-batches")){
       lastModuleRoutes["all-batches"]=pathname+search;
       selectModule("all-batches",{syncUrl:false});
@@ -5855,6 +5859,11 @@ async function bootApp(){
   }else if(pathname.startsWith("/aakash")){
     lastModuleRoutes.aakash=pathname+search;
     selectModule("aakash",{syncUrl:false});
+    if(st.allReady)loadCatalog({render:false});
+    return;
+  }else if(pathname.startsWith("/memoneet")){
+    lastModuleRoutes.memoneet=pathname+search;
+    selectModule("memoneet",{syncUrl:false});
     if(st.allReady)loadCatalog({render:false});
     return;
   }else if(pathname.startsWith("/all-batches")){
@@ -6786,6 +6795,9 @@ function buildCardLocationTrail(rec){
   }else if(xp.includes("aakash")||src.includes("aakash")){
     trail.push({label:"Aakash",module:"aakash"});
     pushParts(cleanName.replace(/^aakash\s*[:·-]?\s*/i,""));
+  }else if(xp.includes("memoneet")||src.includes("memoneet")){
+    trail.push({label:"MemoNEET",module:"memoneet"});
+    pushParts(cleanName.replace(/^memoneet\s*[:·-]?\s*/i,""));
   }else if(xp.includes("qbank")||src.includes("question bank")){
     trail.push({label:"Question Bank",module:"qbank"});
     pushParts(cleanName);
