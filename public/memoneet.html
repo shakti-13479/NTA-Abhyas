@@ -733,24 +733,77 @@ button,input,select{font:inherit}
       <div id="ncBooksWrap">
         ${pageDatas.map(pd => renderNcertBookCard(pd)).join("") || '<div class="mn-empty">No NCERT pages found for this selection.</div>'}
       </div>
-      ${isScroll && curIdx + state.ncertLoadedCount < state.ncertPages.length ? `<div style="text-align:center;margin:10px 0"><button type="button" class="mn-btn gold" id="ncLoadMoreBtn">Load Next Pages (${state.ncertPages.length - curIdx - state.ncertLoadedCount} remaining)</button></div>` : ""}
+      ${isScroll && curIdx + state.ncertLoadedCount < state.ncertPages.length ? `<div id="ncScrollSentinel" style="text-align:center;margin:10px 0"><button type="button" class="mn-btn gold" id="ncLoadMoreBtn">Load Next Pages (${state.ncertPages.length - curIdx - state.ncertLoadedCount} remaining)</button></div>` : ""}
       ${!isScroll ? `<div style="display:flex;justify-content:space-between;max-width:900px;width:100%;margin:6px auto"><button type="button" class="mn-btn" id="ncPrevBtn" ${curIdx <= 0 ? "disabled" : ""}>◀ Prev Page</button><button type="button" class="mn-btn" id="ncNextBtn" ${curIdx >= state.ncertPages.length - 1 ? "disabled" : ""}>Next Page ▶</button></div>` : ""}
     `;
+    const bindLaunchButtons = scope => {
+      scope.querySelectorAll("[data-nc-launch]").forEach(b => b.onclick = async () => {
+        const pgKey = b.dataset.pg;
+        const pd = await fetchNcertPageData(pgKey);
+        const pgNum = Number(pgKey.split("-")[1] || pgKey);
+        const subjLbl = state.subject.charAt(0).toUpperCase() + state.subject.slice(1);
+        launchQuestions(b.dataset.ncLaunch, `NCERT '${state.ncertEdition} ${subjLbl} p.${pgNum}`, pd.questions, [subjLbl, `NCERT '${state.ncertEdition}`, `Page ${pgNum}`], slugKey(`${subjLbl}/ncert-${state.ncertEdition}/p-${pgNum}`));
+      });
+    };
+    bindLaunchButtons(root);
+
+    let loadingMore = false;
+    let ncObserver = null;
+    if (window.__ncScrollObs) { try { window.__ncScrollObs.disconnect(); } catch {} }
+    const appendMoreNcertPages = async () => {
+      if (loadingMore) return;
+      const start = curIdx + state.ncertLoadedCount;
+      if (start >= state.ncertPages.length) return;
+      loadingMore = true;
+      const btn = root.querySelector("#ncLoadMoreBtn");
+      if (btn) { btn.disabled = true; btn.textContent = "Loading next pages…"; }
+      try {
+        const slice = state.ncertPages.slice(start, Math.min(state.ncertPages.length, start + 3));
+        const wrap = root.querySelector("#ncBooksWrap");
+        if (!wrap || !slice.length) return;
+        const temp = document.createElement("div");
+        for (const pm of slice) {
+          const pd = await fetchNcertPageData(pm.page);
+          temp.insertAdjacentHTML("beforeend", renderNcertBookCard(pd));
+        }
+        const addedNodes = [...temp.children];
+        for (const node of addedNodes) {
+          wrap.appendChild(node);
+          bindLaunchButtons(node);
+        }
+        state.ncertLoadedCount += slice.length;
+        const rem = state.ncertPages.length - (curIdx + state.ncertLoadedCount);
+        const sent = root.querySelector("#ncScrollSentinel");
+        if (rem <= 0) {
+          if (ncObserver) ncObserver.disconnect();
+          sent?.remove();
+        } else if (btn) {
+          btn.disabled = false;
+          btn.textContent = `Load Next Pages (${rem} remaining)`;
+        }
+      } finally {
+        loadingMore = false;
+      }
+    };
+
     root.querySelectorAll("[data-nc-subj]").forEach(b => b.onclick = () => { state.subject = b.dataset.ncSubj; state.ncertActivePage = ""; state.ncertLoadedCount = 3; renderNcert(); });
     root.querySelectorAll("[data-nc-ed]").forEach(b => b.onclick = () => { state.ncertEdition = b.dataset.ncEd; state.ncertActivePage = ""; state.ncertLoadedCount = 3; renderNcert(); });
     root.querySelectorAll("[data-nc-cls]").forEach(b => b.onclick = () => { state.ncertClass = b.dataset.ncCls; state.ncertActivePage = ""; state.ncertLoadedCount = 3; renderNcert(); });
     root.querySelector("#ncPickerBtn")?.addEventListener("click", openNcertPickerModal);
     root.querySelector("#ncModeToggle")?.addEventListener("click", () => { state.ncertViewMode = isScroll ? "page" : "scroll"; renderNcert(); });
-    root.querySelector("#ncLoadMoreBtn")?.addEventListener("click", () => { state.ncertLoadedCount += 3; renderNcert(); });
+    root.querySelector("#ncLoadMoreBtn")?.addEventListener("click", appendMoreNcertPages);
     root.querySelector("#ncPrevBtn")?.addEventListener("click", () => { if (curIdx > 0) { state.ncertActivePage = state.ncertPages[curIdx - 1].page; renderNcert(); } });
     root.querySelector("#ncNextBtn")?.addEventListener("click", () => { if (curIdx < state.ncertPages.length - 1) { state.ncertActivePage = state.ncertPages[curIdx + 1].page; renderNcert(); } });
-    root.querySelectorAll("[data-nc-launch]").forEach(b => b.onclick = async () => {
-      const pgKey = b.dataset.pg;
-      const pd = await fetchNcertPageData(pgKey);
-      const pgNum = Number(pgKey.split("-")[1] || pgKey);
-      const subjLbl = state.subject.charAt(0).toUpperCase() + state.subject.slice(1);
-      launchQuestions(b.dataset.ncLaunch, `NCERT '${state.ncertEdition} ${subjLbl} p.${pgNum}`, pd.questions, [subjLbl, `NCERT '${state.ncertEdition}`, `Page ${pgNum}`], slugKey(`${subjLbl}/ncert-${state.ncertEdition}/p-${pgNum}`));
-    });
+    if (isScroll) {
+      const sentinel = root.querySelector("#ncScrollSentinel");
+      if (sentinel && typeof IntersectionObserver === "function") {
+        ncObserver = new IntersectionObserver(entries => {
+          if (entries.some(en => en.isIntersecting)) appendMoreNcertPages();
+        }, { rootMargin: "320px 0px" });
+        ncObserver.observe(sentinel);
+        window.__ncScrollObs = ncObserver;
+      }
+    }
   }
 
   async function renderBuilder() {
