@@ -1,7 +1,7 @@
 /*!
  * Q-Hub Free AI Providers Registry (Single source of truth for Vault + AI Guru)
- * Supports 9 official free/long-lasting AI providers:
- *   Gemini, Groq, GitHub Models, OpenRouter, Cerebras, Mistral, SambaNova, NVIDIA NIM, Cloudflare Workers AI
+ * Supports 5 official free/long-lasting AI providers:
+ *   Gemini, Groq, OpenRouter, NVIDIA NIM, Cloudflare Workers AI
  */
 (function (global) {
   "use strict";
@@ -46,26 +46,6 @@
       ]
     },
     {
-      id: "github",
-      name: "GitHub Models",
-      short: "GITHUB",
-      icon: "🐙",
-      lsKey: "githubModelsKeyV1",
-      envKey: "GITHUB_MODELS_TOKEN",
-      placeholder: "github_pat_... or ghp_...",
-      url: "https://github.com/settings/personal-access-tokens/new",
-      endpoint: "https://models.github.ai/inference/chat/completions",
-      vision: true,
-      defaultModel: "openai/gpt-4o-mini",
-      models: ["openai/gpt-4o-mini", "openai/gpt-4o", "openai/gpt-4.1-mini", "meta/Llama-3.3-70B-Instruct", "microsoft/Phi-4", "deepseek/DeepSeek-R1"],
-      steps: [
-        "Sign in to GitHub → Settings → Developer settings → Personal access tokens → Fine-grained tokens.",
-        "Click 'Generate new token', name it 'Q-Hub', set Expiration (e.g. 90 days or No expiration).",
-        "Under Account/Model permissions, allow 'Models: Read-only' (no repo access needed).",
-        "Generate, copy the token (github_pat_...), and paste it below."
-      ]
-    },
-    {
       id: "openrouter",
       name: "OpenRouter",
       short: "OPENROUTER",
@@ -89,63 +69,6 @@
         "Open OpenRouter and sign in with Google or GitHub.",
         "Go to Keys → 'Create Key' (free models ending in :free cost ₹0).",
         "Copy the key starting with sk-or-v1-... and paste it below."
-      ]
-    },
-    {
-      id: "cerebras",
-      name: "Cerebras",
-      short: "CEREBRAS",
-      icon: "🔥",
-      lsKey: "cerebrasApiKeyV1",
-      envKey: "CEREBRAS_API_KEY",
-      placeholder: "csk-...",
-      url: "https://cloud.cerebras.ai/",
-      endpoint: "https://api.cerebras.ai/v1/chat/completions",
-      vision: false,
-      defaultModel: "llama-3.3-70b",
-      models: ["llama-3.3-70b", "llama3.1-8b", "qwen-3-32b"],
-      steps: [
-        "Open Cerebras Cloud and create a free account (no card needed).",
-        "Go to API Keys → 'Generate API Key'.",
-        "Copy the key starting with csk-... and paste it below."
-      ]
-    },
-    {
-      id: "mistral",
-      name: "Mistral AI",
-      short: "MISTRAL",
-      icon: "🌬",
-      lsKey: "mistralApiKeyV1",
-      envKey: "MISTRAL_API_KEY",
-      placeholder: "Mistral API key...",
-      url: "https://console.mistral.ai/api-keys/",
-      endpoint: "https://api.mistral.ai/v1/chat/completions",
-      vision: true,
-      defaultModel: "mistral-small-latest",
-      models: ["mistral-small-latest", "pixtral-12b-2409", "open-mistral-nemo"],
-      steps: [
-        "Open Mistral Console (La Plateforme) and select the free 'Experiment' plan.",
-        "Go to API Keys → 'Create new key'.",
-        "Copy the generated key and paste it below."
-      ]
-    },
-    {
-      id: "sambanova",
-      name: "SambaNova",
-      short: "SAMBA",
-      icon: "🧬",
-      lsKey: "sambanovaApiKeyV1",
-      envKey: "SAMBANOVA_API_KEY",
-      placeholder: "SambaNova API key...",
-      url: "https://cloud.sambanova.ai/apis",
-      endpoint: "https://api.sambanova.ai/v1/chat/completions",
-      vision: false,
-      defaultModel: "Meta-Llama-3.3-70B-Instruct",
-      models: ["Meta-Llama-3.3-70B-Instruct", "DeepSeek-R1-Distill-Llama-70B", "Qwen2.5-72B-Instruct"],
-      steps: [
-        "Open SambaNova Cloud and sign in with Google or GitHub.",
-        "Go to APIs → 'Create New API Key'.",
-        "Copy the API key and paste it below."
       ]
     },
     {

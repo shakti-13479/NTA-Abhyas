@@ -4472,8 +4472,8 @@ function renderVaultView(){
       <div style="margin-top:12px">
         <button type="button" id="vaultAiConfigCard" style="width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;border:2px solid #1e1a17;border-top:4px solid #e0b24a;background:#fffaf0;color:#1e1a17;cursor:pointer;text-align:left;box-shadow:3px 3px 0 #1e1a17">
           <div>
-            <div style="font:800 12.5px 'Space Mono',monospace;letter-spacing:.03em">🤖 AI CONFIGURATION <span id="vaultAiCfgBadge" style="margin-left:6px;padding:2px 7px;background:#1e1a17;color:#e0b24a;font-size:9.5px">${window.QHubAiProviders?.getConfiguredCount?.()||0}/${window.QHubAiProviders?.PROVIDERS?.length||9} READY</span></div>
-            <div style="font-size:10px;color:#6b6254;margin-top:3px">Gemini · Groq · GitHub Models · OpenRouter · Cerebras · Mistral · SambaNova · NVIDIA · Cloudflare</div>
+            <div style="font:800 12.5px 'Space Mono',monospace;letter-spacing:.03em">🤖 AI CONFIGURATION <span id="vaultAiCfgBadge" style="margin-left:6px;padding:2px 7px;background:#1e1a17;color:#e0b24a;font-size:9.5px">${window.QHubAiProviders?.getConfiguredCount?.()||0}/${window.QHubAiProviders?.PROVIDERS?.length||5} READY</span></div>
+            <div style="font-size:10px;color:#6b6254;margin-top:3px">Gemini · Groq · OpenRouter · NVIDIA NIM · Cloudflare AI</div>
           </div>
           <span style="font:800 11px 'Space Mono',monospace;padding:5px 10px;background:#e0b24a;color:#1e1a17;border:1.5px solid #1e1a17;flex:none">CONFIGURE →</span>
         </button>
@@ -4600,7 +4600,7 @@ function renderVaultView(){
     document.body.appendChild(modal);
   };
   $("#vaultAiConfigCard")?.addEventListener("click",openAiConfigModal);
-  const VAULT_BACKUP_KEYS=["ntaToken","ntaEcdhKeyJwk","pyqStudioHeaders","neetprepStudioHeaders","pwAiGuruHeadersV1","geminiApiKeyV1","groqApiKeyV1","githubModelsKeyV1","openrouterApiKeyV1","cerebrasApiKeyV1","mistralApiKeyV1","sambanovaApiKeyV1","nvidiaApiKeyV1","cloudflareAiKeyV1","cloudflareAccountIdV1","qhubAiProviderModelsV1","pwBatchTestsCfgV1","studyPandaCookieV1","muftukmallSessionV1","aakashAceTokenV1","aakashExamCookieV1"];
+  const VAULT_BACKUP_KEYS=["ntaToken","ntaEcdhKeyJwk","pyqStudioHeaders","neetprepStudioHeaders","pwAiGuruHeadersV1","geminiApiKeyV1","groqApiKeyV1","openrouterApiKeyV1","nvidiaApiKeyV1","cloudflareAiKeyV1","cloudflareAccountIdV1","qhubAiProviderModelsV1","pwBatchTestsCfgV1","studyPandaCookieV1","muftukmallSessionV1","aakashAceTokenV1","aakashExamCookieV1"];
   window.CloudSync?.renderVaultCard?.(overlay.querySelector("#cloudSyncVaultMount"));
   window.BackupManager?.renderVaultCard?.(overlay.querySelector("#backupVaultMount"));
   const buildVaultBackupPayload=()=>{

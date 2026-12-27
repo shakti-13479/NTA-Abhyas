@@ -43,12 +43,6 @@ const OPENAI_COMPAT = {
     models: ["openai/gpt-oss-120b", "qwen/qwen3.8-27b", "openai/gpt-oss-20b"],
     visionModels: ["qwen/qwen3.8-27b"]
   },
-  github: {
-    name: "GitHub Models",
-    url: "https://models.github.ai/inference/chat/completions",
-    models: ["openai/gpt-4o-mini", "openai/gpt-4o", "openai/gpt-4.1-mini", "meta/Llama-3.3-70B-Instruct", "microsoft/Phi-4", "deepseek/DeepSeek-R1"],
-    visionModels: ["openai/gpt-4o-mini", "openai/gpt-4o"]
-  },
   openrouter: {
     name: "OpenRouter",
     url: "https://openrouter.ai/api/v1/chat/completions",
@@ -61,22 +55,6 @@ const OPENAI_COMPAT = {
       "nvidia/nemotron-3.5-super-vl:free"
     ],
     extraHeaders: { "HTTP-Referer": "https://localhost:3006", "X-Title": "Q-Hub AI Guru" }
-  },
-  cerebras: {
-    name: "Cerebras",
-    url: "https://api.cerebras.ai/v1/chat/completions",
-    models: ["llama-3.3-70b", "qwen-3-32b", "llama3.1-8b"]
-  },
-  mistral: {
-    name: "Mistral AI",
-    url: "https://api.mistral.ai/v1/chat/completions",
-    models: ["mistral-small-latest", "open-mistral-nemo", "mistral-medium-latest"],
-    visionModels: ["pixtral-12b-2409", "pixtral-large-latest"]
-  },
-  sambanova: {
-    name: "SambaNova",
-    url: "https://api.sambanova.ai/v1/chat/completions",
-    models: ["Meta-Llama-3.3-70B-Instruct", "Qwen2.5-72B-Instruct", "DeepSeek-R1-Distill-Llama-70B"]
   },
   nvidia: {
     name: "NVIDIA NIM",
@@ -257,9 +235,6 @@ export default async function handler(req, res) {
       const rawText = await r.text();
       let data = null;
       try { data = JSON.parse(rawText); } catch {}
-      if (!data && provider === "github" && rawText.trim() === "OK") {
-        return { ok: false, status: 410, data: null, err: "GitHub Models API (models.github.ai) was retired by GitHub on July 30, 2026. Use Groq, Gemini, OpenRouter, NVIDIA NIM, or Cloudflare AI instead." };
-      }
       const errMsg = data?.error?.message || data?.errors?.[0]?.message || data?.message || `${cfg.name} HTTP ${r.status}`;
       return { ok: r.ok && Boolean(data), status: r.status, data, err: errMsg };
     };
