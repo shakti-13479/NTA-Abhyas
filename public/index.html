@@ -358,6 +358,7 @@ body{font-family:"Space Mono","Courier New",monospace;background-color:var(--bg)
 #pwxPanel.active,#aiguruPanel.active,#infinitePanel.active,#kitPanel.active,#batchTestsPanel.active,#allTestsPanel.active,#aakashPanel.active,#pwPanel.active,#allBatchesPanel.active,#simulationsPanel.active,#qbankPanel.active,#cbtPanel.active,#cbtHistoryPanel.active{display:block}
 #pwxFrame,#aiguruFrame,#infiniteFrame,#kitFrame,#batchTestsFrame,#allTestsFrame,#aakashFrame,#pwFrame,#allBatchesFrame,#simulationsFrame{width:100%;height:100%;border:0;background:#f5ebd7}
 #qbankFrame,#cbtFrame,#cbtHistoryFrame{width:100%;height:100%;border:0;background:#0b1220}
+#cbtHistoryPanel.maximized{position:fixed!important;inset:0!important;width:100vw!important;height:100dvh!important;z-index:9999!important}
 .fav-q-btn{display:inline-flex;align-items:center;justify-content:center;gap:4px;padding:3px 7px;border:1px solid #f472b688;background:#f472b61a;color:#fda4af;font:700 11px "Space Mono","Courier New",monospace;cursor:pointer;line-height:1;flex:none}
 .fav-q-btn svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2.1}
 .fav-q-btn.active{background:linear-gradient(135deg,#ec4899,#be185d);color:#fff;border-color:#fff}
@@ -725,7 +726,7 @@ button.pa-row.active .pa-cnt{background:#1e1a17;color:#e0b24a}
 <div id="simulationsPanel"><iframe id="simulationsFrame" title="Physics Simulations" data-src="/simulations.html" allow="fullscreen" allowfullscreen></iframe></div>
 <div id="qbankPanel"><iframe id="qbankFrame" title="Abhyas Question Bank" data-src="/bank.html"></iframe></div>
 <div id="cbtPanel"><iframe id="cbtFrame" title="Custom CBT Builder" data-src="/cbt.html"></iframe></div>
-<div id="cbtHistoryPanel"><iframe id="cbtHistoryFrame" title="CBT History Hub" data-src="/cbt-history.html"></iframe></div>
+<div id="cbtHistoryPanel"><iframe id="cbtHistoryFrame" title="CBT History Hub" data-src="/cbt-history.html" allow="fullscreen" allowfullscreen></iframe></div>
 
 <script>
 const state={catalog:[],tab:"full",subject:null,test:null,cbt:null,cbtRuntimeWarning:"",filter:"all",search:"",module:"abhyas",restoringRoute:false,pdfSettings:{paper:"letter",theme:"retro",fontSize:"medium",showExp:true,showImages:true,showMeta:true,showCode:true,watermark:false,pageNumbers:true,marginNotes:false,order:"end"}};
@@ -5376,6 +5377,13 @@ window.addEventListener("message",event=>{
     selectModule("stylushub",{syncUrl:false});
     renderStylusHubTestView(meta.id);
     setAppRoute(lastModuleRoutes.stylushub||"/stylushub",{replace:true});
+  }else if(event.origin===location.origin&&data.type==="CBT_HUB_TOGGLE_MAX"){
+    const panel=$("#cbtHistoryPanel");
+    if(panel){
+      const max=typeof data.maximized==="boolean"?data.maximized:!panel.classList.contains("maximized");
+      panel.classList.toggle("maximized",max);
+      try{max?panel.requestFullscreen?.().catch(()=>{}):(document.fullscreenElement&&document.exitFullscreen?.().catch(()=>{}))}catch{}
+    }
   }else if(event.origin===location.origin&&data.type==="JUMP_TO_STYLUSHUB_CARD"&&data.cardId){
     stylusHubState.activeCardId=null;
     stylusHubState.lastScrollY=0;
