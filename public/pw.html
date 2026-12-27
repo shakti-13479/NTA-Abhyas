@@ -1007,16 +1007,28 @@
       if (data.testMappingId) testItem.testMappingId = data.testMappingId;
 
       const activeCardTitle = state.activeCard?.title || state.activeCard?.name || '';
-      const activeSecName = (state.categories || []).find(c => c.categorySectionId === state.activeSecId)?.name || '';
-      const activeBatchName = (state.batches || []).find(b => b.batchId === state.activeBatchId)?.name || '';
-      const activeSubjName = (state.subjects || []).find(s => s.batchSubjectId === state.activeSubjectId)?.name || '';
+      const isBatchesKind = state.activeCard?.kind === 'batches';
+      const activeBatchName = isBatchesKind ? ((state.batches || []).find(b => b.batchId === state.activeBatchId)?.name || '') : '';
+      const activeSubjName = isBatchesKind ? ((state.batchSubjects || state.subjects || []).find(s => s.batchSubjectId === state.activeSubjectId)?.name || '') : '';
+      const activeCatChip = !isBatchesKind ? (
+        document.querySelector('#catTabs .tab.active')?.textContent?.trim()
+        || (state.categories || []).find(c => String(c._id || c.id || c.categoryId || c.bookletId || '') === String(state.activeCatId || ''))?.name
+        || (state.categories || []).find(c => String(c.categorySectionId || '') === String(state.activeSecId || ''))?.name
+        || ''
+      ) : '';
+      const activeSubChip = (
+        document.querySelector('#subTabs .subtab.active')?.textContent?.trim()
+        || (state.subSections || []).find(s => String(s._id || s.id || s.sectionId || '') === String(state.activeSecId || ''))?.name
+        || ''
+      );
       const locPath = [
         { label: 'Home', module: 'abhyas' },
         { label: 'PW', module: 'pw' },
         activeCardTitle ? { label: activeCardTitle, module: 'pw' } : null,
         activeBatchName ? { label: activeBatchName, module: '' } : null,
         activeSubjName ? { label: activeSubjName, module: '' } : null,
-        activeSecName ? { label: activeSecName, module: '' } : null,
+        activeCatChip && activeCatChip !== activeSubChip ? { label: activeCatChip, module: '' } : null,
+        activeSubChip ? { label: activeSubChip, module: '' } : null,
         testItem.name ? { label: testItem.name, module: '' } : null
       ].filter(Boolean);
       const testObj = {
