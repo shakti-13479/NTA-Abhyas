@@ -6163,7 +6163,7 @@ function renderStylusHub(){
   if(stylusHubState.filter!=="ALL"&&!sources.includes(stylusHubState.filter))stylusHubState.filter="ALL";
   const q=String(stylusHubState.search||"").trim().toLowerCase();
   const activeTagF=String(stylusHubState.tagFilter||"").trim().toLowerCase();
-  const SH_QUICK_TAGS=[["Revision","#Revision"],["Weak","#Weak"],["Doubt","#Doubt"],["Unsolved","#Unsolved"],["Imp","#Imp"]];
+  const SH_QUICK_TAGS=[["","#All"],["Revision","#Revision"],["Weak","#Weak"],["Doubt","#Doubt"],["Unsolved","#Unsolved"],["Imp","#Imp"]];
   const cardMatchesTag=(r,tf)=>{
     if(!tf)return true;
     const list=(Array.isArray(r.tags)?r.tags:[]).map(x=>String(x||"").toLowerCase());
@@ -6225,7 +6225,7 @@ function renderStylusHub(){
     const b=e.target.closest("[data-sh-tf]");
     if(!b)return;
     const v=b.dataset.shTf;
-    stylusHubState.tagFilter=stylusHubState.tagFilter===v?"":v;
+    stylusHubState.tagFilter=!v?"":(stylusHubState.tagFilter===v?"":v);
     renderStylusHub();
   });
   $("#shChips")?.addEventListener("click",e=>{

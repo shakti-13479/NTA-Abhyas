@@ -104,6 +104,7 @@ button,input,select{font:inherit}
   <div class="toolbar toolbar-split">
     <input id="search" type="search" placeholder="Search title or tags…" aria-label="Search CBT attempts">
     <div class="tag-filter-row" id="cbtTagFilterRow">
+      <button type="button" class="tag-fchip on" data-cbt-tf="">#All</button>
       <button type="button" class="tag-fchip" data-cbt-tf="revision">#Revision</button>
       <button type="button" class="tag-fchip" data-cbt-tf="weak">#Weak</button>
       <button type="button" class="tag-fchip" data-cbt-tf="doubt">#Doubt</button>
@@ -212,7 +213,7 @@ document.querySelector("#cbtTagFilterRow").onclick=event=>{
   const b=event.target.closest("[data-cbt-tf]");
   if(!b)return;
   const v=b.dataset.cbtTf;
-  activeTagFilter=activeTagFilter===v?"":v;
+  activeTagFilter=!v?"":(activeTagFilter===v?"":v);
   document.querySelectorAll("[data-cbt-tf]").forEach(el=>el.classList.toggle("on",el.dataset.cbtTf===activeTagFilter));
   render();
 };
