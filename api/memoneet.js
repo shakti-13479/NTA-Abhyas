@@ -1,6 +1,17 @@
 import fs from "node:fs";
 import path from "node:path";
-import { DatabaseSync } from "node:sqlite";
+
+let DatabaseSyncCtor = null;
+async function getDatabaseSync() {
+  if (DatabaseSyncCtor !== null) return DatabaseSyncCtor;
+  try {
+    const mod = await import("node:sqlite");
+    DatabaseSyncCtor = mod?.DatabaseSync || false;
+  } catch {
+    DatabaseSyncCtor = false;
+  }
+  return DatabaseSyncCtor;
+}
 
 const SUBJECTS = ["biology", "chemistry", "physics"];
 const SUBJECT_LABELS = { biology: "Biology", chemistry: "Chemistry", physics: "Physics" };
@@ -60,7 +71,7 @@ function parseBody(req) {
   return req.body;
 }
 
-function loadSubject(subject) {
+function loadSubject(subject, DatabaseSync) {
   const subj = String(subject || "").toLowerCase();
   if (!SUBJECTS.includes(subj)) throw new Error(`Invalid subject: ${subject}`);
   if (cache.has(subj)) return cache.get(subj);
@@ -279,6 +290,10 @@ export default async function handler(req, res) {
   if (req.method === "OPTIONS") return res.status(204).send("");
 
   try {
+    const DatabaseSync = await getDatabaseSync();
+    if (!DatabaseSync) {
+      return res.status(501).json({ ok: false, fallback: "static", error: "node:sqlite unavailable on this runtime; using static .json.gz data" });
+    }
     const q = req.query || {};
     const body = req.method === "POST" ? parseBody(req) : {};
     const action = String(body.action || q.action || "summary").toLowerCase();
@@ -287,7 +302,7 @@ export default async function handler(req, res) {
       const subjects = [];
       for (const s of SUBJECTS) {
         try {
-          const e = loadSubject(s);
+          const e = loadSubject(s, DatabaseSync);
           subjects.push({
             id: s,
             label: SUBJECT_LABELS[s],
@@ -306,7 +321,7 @@ export default async function handler(req, res) {
 
     if (action === "tree") {
       const subj = String(q.subject || body.subject || "biology").toLowerCase();
-      const e = loadSubject(subj);
+      const e = loadSubject(subj, DatabaseSync);
       return res.status(200).json({ ok: true, ...e.tree });
     }
 
@@ -314,7 +329,7 @@ export default async function handler(req, res) {
       const subj = String(q.subject || body.subject || "biology").toLowerCase();
       const edition = String(q.edition || body.edition || "23") === "22" ? "22" : "23";
       const clsFilter = String(q.class || body.class || "").trim();
-      const e = loadSubject(subj);
+      const e = loadSubject(subj, DatabaseSync);
       const idx = edition === "22" ? e.pageIndex22 : e.pageIndex23;
       const pages = [];
       for (const [pageKey, uidSet] of idx.entries()) {
@@ -340,7 +355,7 @@ export default async function handler(req, res) {
       const subj = String(q.subject || body.subject || "biology").toLowerCase();
       const edition = String(q.edition || body.edition || "23") === "22" ? "22" : "23";
       const pageKey = String(q.page || body.page || "").trim();
-      const e = loadSubject(subj);
+      const e = loadSubject(subj, DatabaseSync);
       const idx = edition === "22" ? e.pageIndex22 : e.pageIndex23;
       const uidSet = idx.get(pageKey);
       if (!uidSet || !uidSet.size) return res.status(200).json({ ok: true, subject: subj, edition, page: pageKey, questions: [], keyLines: [] });
@@ -396,7 +411,7 @@ export default async function handler(req, res) {
       let excludedCount = 0;
 
       for (const subj of reqSubjects) {
-        const e = loadSubject(subj);
+        const e = loadSubject(subj, DatabaseSync);
 
         if (!npcmOnly) {
           let targetUids = null;

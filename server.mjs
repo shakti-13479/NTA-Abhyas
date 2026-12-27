@@ -18,7 +18,8 @@ const MIME = {
   ".png": "image/png",
   ".jpg": "image/jpeg",
   ".ico": "image/x-icon",
-  ".zip": "application/zip"
+  ".zip": "application/zip",
+  ".gz": "application/gzip"
 };
 
 function createRes(rawRes) {
