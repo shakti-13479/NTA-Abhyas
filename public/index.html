@@ -5506,7 +5506,14 @@ window.addEventListener("message",event=>{
     renderStylusHub();
     requestAnimationFrame(()=>{
       const cardEl=document.querySelector(`[data-sh-open="${CSS.escape(String(data.cardId))}"]`);
-      if(cardEl){cardEl.scrollIntoView({behavior:"smooth",block:"center"});cardEl.classList.add("ta-flash");setTimeout(()=>cardEl.classList.remove("ta-flash"),3200);}
+      if(cardEl){
+        document.body.classList.add("ta-spotlight-on");
+        cardEl.classList.add("ta-flash");
+        cardEl.scrollIntoView({behavior:"smooth",block:"center"});
+        const endSpot=()=>{cardEl.classList.remove("ta-flash");document.body.classList.remove("ta-spotlight-on");cardEl.removeEventListener("click",endSpot)};
+        cardEl.addEventListener("click",endSpot,{once:true});
+        setTimeout(endSpot,3600);
+      }
     });
   }else if(event.origin===location.origin&&data.type==="JUMP_TO_CBT_CARD"&&data.cbtId){
     selectModule("cbt-history",{syncUrl:true});

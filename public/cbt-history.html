@@ -573,7 +573,14 @@ window.addEventListener("message",event=>{
     setTimeout(()=>{
       const el=document.querySelector(`[data-open="${CSS.escape(id)}"], [data-incomplete-open="${CSS.escape(id)}"]`);
       const card=el?.closest(".card,.inc-card")||el;
-      if(card){card.scrollIntoView({behavior:"smooth",block:"center"});card.classList.add("ta-flash");setTimeout(()=>card.classList.remove("ta-flash"),3200);}
+      if(card){
+        document.body.classList.add("ta-spotlight-on");
+        card.classList.add("ta-flash");
+        card.scrollIntoView({behavior:"smooth",block:"center"});
+        const endSpot=()=>{card.classList.remove("ta-flash");document.body.classList.remove("ta-spotlight-on");card.removeEventListener("click",endSpot)};
+        card.addEventListener("click",endSpot,{once:true});
+        setTimeout(endSpot,3600);
+      }
     },120);
   }
 });
