@@ -4592,6 +4592,7 @@ function renderVaultView(){
     modal.style.cssText="position:fixed;inset:0;z-index:4200;display:grid;place-items:center;padding:12px;background:rgba(12,10,8,.76);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);font-family:'Space Mono',ui-monospace,monospace";
     const renderCards=()=>P.PROVIDERS.map(p=>{
       const ok=P.isConfigured(p.id);
+      const kCnt=P.getKeyCount?P.getKeyCount(p.id):(ok?1:0);
       const val=P.getKey(p.id);
       const extraVal=p.extraKey?P.getExtra(p.id):"";
       const curModel=P.getModel(p.id);
@@ -4601,7 +4602,7 @@ function renderVaultView(){
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
           <div style="font-size:12px;font-weight:800">${p.icon} ${esc(p.name)} ${p.vision?`<span style="font-size:8.5px;padding:1px 5px;border:1px solid #60a5fa;color:#93c5fd;margin-left:4px">VISION</span>`:""}</div>
           <div style="display:flex;align-items:center;gap:6px">
-            <span data-aicfg-st="${p.id}" style="font-size:9px;font-weight:800;padding:2px 7px;background:${ok?"#166534":"#4b2420"};color:${ok?"#dcfce7":"#fecaca"};border:1px solid ${ok?"#4ade80":"#f87171"}">${ok?"READY":"MISSING"}</span>
+            <span data-aicfg-st="${p.id}" style="font-size:9px;font-weight:800;padding:2px 7px;background:${ok?"#166534":"#4b2420"};color:${ok?"#dcfce7":"#fecaca"};border:1px solid ${ok?"#4ade80":"#f87171"}">${ok?(kCnt>1?`READY · ${kCnt} KEYS`:"READY"):"MISSING"}</span>
             <a href="${esc(p.url)}" target="_blank" rel="noopener noreferrer" style="font-size:9.5px;font-weight:700;padding:3px 7px;background:#d49b35;color:#18140f;text-decoration:none;border:1px solid #f5c35e">Get Free Key ↗</a>
           </div>
         </div>
@@ -4619,15 +4620,16 @@ function renderVaultView(){
         <button type="button" id="aiCfgCloseBtn" style="border:1.5px solid #d49b35;background:#221d18;color:#f6efe2;padding:4px 10px;font:700 10px 'Space Mono',monospace;cursor:pointer">✕ DONE</button>
       </div>
       <div style="padding:8px 14px;font-size:10px;color:#d6cbb8;background:#1d1813;border-bottom:1px solid rgba(212,155,53,.25)">
-        Keys auto-save &amp; sync across devices via Supabase / Google Drive. No credit card required for any provider below.
+        Keys auto-save &amp; sync across devices via Supabase / Google Drive. Paste multiple keys separated by commas (<code style="color:#f5c35e">key1, key2</code>) for automatic round-robin &amp; instant failover.
       </div>
       <div style="flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:10px">${renderCards()}</div>
     </div>`;
     const refreshBadges=id=>{
       const ok=P.isConfigured(id);
+      const kCnt=P.getKeyCount?P.getKeyCount(id):(ok?1:0);
       const stEl=modal.querySelector(`[data-aicfg-st="${id}"]`);
       if(stEl){
-        stEl.textContent=ok?"READY":"MISSING";
+        stEl.textContent=ok?(kCnt>1?`READY · ${kCnt} KEYS`:"READY"):"MISSING";
         stEl.style.background=ok?"#166534":"#4b2420";
         stEl.style.color=ok?"#dcfce7":"#fecaca";
         stEl.style.borderColor=ok?"#4ade80":"#f87171";

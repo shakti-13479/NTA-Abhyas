@@ -518,11 +518,80 @@ button.violet{background:var(--violet);color:#fff}
     if (!text && !state.attachmentDataUrl) return;
     if (state.engine === 'api') {
       const P = window.QHubAiProviders;
+      const isAuto = state.apiProvider === 'auto';
+      const autoCooldowns = (window.__qhubAutoCooldowns = window.__qhubAutoCooldowns || {});
+      const callSingleProvider = async (provId, msgText, img, hist) => {
+        const info = P?.byId(provId) || { id: provId, name: provId, lsKey: provId === 'groq' ? 'groqApiKeyV1' : 'geminiApiKeyV1' };
+        const keyStr = (localStorage.getItem(info.lsKey) || '').trim();
+        const acctId = info.extraKey ? (localStorage.getItem(info.extraKey) || '').trim() : '';
+        const model = P?.getModel?.(info.id) || '';
+        const r = await fetch('/api/free-ai', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ provider: info.id, apiKey: keyStr, accountId: acctId, model, text: msgText, image: img, history: hist })
+        });
+        const data = await r.json().catch(() => null);
+        if (!r.ok || !data?.text) {
+          const err = new Error(`${info.name || info.id}: ${data?.error || `HTTP ${r.status}`}`);
+          err.status = r.status;
+          throw err;
+        }
+        return { info, data };
+      };
+
+      if (isAuto) {
+        const priority = P?.AUTO_PRIORITY || ['groq', 'gemini', 'cloudflare', 'openrouter', 'nvidia'];
+        const configured = priority.filter(id => P?.isConfigured?.(id));
+        if (!configured.length) {
+          $('agKeyBar').classList.add('on');
+          $('agKeyInput').focus();
+          return;
+        }
+        const now = Date.now();
+        const healthy = configured.filter(id => !(autoCooldowns[id] > now));
+        const order = healthy.length ? healthy : configured;
+        state.sending = true;
+        $('sendBtn').disabled = true;
+        $('msgInput').value = '';
+        const imgToSend = state.attachmentDataUrl;
+        state.attachmentDataUrl = '';
+        $('attachPreview').classList.remove('on');
+        const hist = state.messages.slice(-10).map(m => ({ role: m.role, text: m.text }));
+        state.messages.push({ id: String(Date.now()), role: 'user', text: text || '(Image attached)', img: imgToSend, time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) });
+        renderMessages();
+        let lastErr = null;
+        try {
+          for (const pid of order) {
+            try {
+              const { info, data } = await callSingleProvider(pid, text, imgToSend, hist);
+              let replyText = data.text || 'No response.';
+              const tag = data.fallbackUsed && data.model ? `${info.name} · ${data.model}` : info.name;
+              replyText = `> ⚡ Auto · **${tag}**\n\n${replyText}`;
+              state.messages.push({ id: String(Date.now()), role: 'bot', text: replyText, time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) });
+              saveActiveFreeChat();
+              lastErr = null;
+              break;
+            } catch (err) {
+              lastErr = err;
+              autoCooldowns[pid] = Date.now() + 60000;
+            }
+          }
+          if (lastErr) throw lastErr;
+        } catch (err) {
+          state.messages.push({ role: 'bot', text: `Error (all Auto providers failed): ${err.message}`, time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) });
+          saveActiveFreeChat();
+        } finally {
+          state.sending = false;
+          $('sendBtn').disabled = false;
+          renderMessages();
+        }
+        return;
+      }
+
       const pInfo = P?.byId(state.apiProvider) || { id: state.apiProvider, lsKey: state.apiProvider === 'groq' ? 'groqApiKeyV1' : 'geminiApiKeyV1' };
       const lsKey = pInfo.lsKey;
       let freeKey = (localStorage.getItem(lsKey) || $('agKeyInput')?.value || '').trim();
       const accountId = pInfo.extraKey ? (localStorage.getItem(pInfo.extraKey) || '').trim() : '';
-      const chosenModel = P?.getModel?.(pInfo.id) || '';
       if (!freeKey || (pInfo.extraKey && !accountId)) {
         $('agKeyBar').classList.add('on');
         $('agKeyInput').focus();
@@ -539,17 +608,8 @@ button.violet{background:var(--violet);color:#fff}
       state.messages.push({ id: String(Date.now()), role: 'user', text: text || '(Image attached)', img: imgToSend, time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) });
       renderMessages();
       try {
-        // Stay strictly on the selected provider — server auto-tries all models inside this provider.
-        // If every model in this provider fails, show the clear error message (do NOT silently jump to another provider).
-        const r = await fetch('/api/free-ai', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ provider: pInfo.id, apiKey: freeKey, accountId, model: chosenModel, text, image: imgToSend, history: hist })
-        });
-        const data = await r.json().catch(() => null);
-        if (!r.ok || !data?.text) {
-          throw new Error(`${pInfo.name || pInfo.id}: ${data?.error || `HTTP ${r.status}`}`);
-        }
+        // Stay strictly on the selected provider — server auto-tries all keys & models inside this provider.
+        const { data } = await callSingleProvider(pInfo.id, text, imgToSend, hist);
         let replyText = data.text || 'No response.';
         if (data.fallbackUsed && data.model) {
           replyText = `> ↻ Auto-model: **${data.model}**\n\n${replyText}`;
@@ -629,7 +689,8 @@ button.violet{background:var(--violet);color:#fff}
   const MAX_MSGS_PER_CHAT = 80;
 
   function getAllProviderIds() {
-    return window.QHubAiProviders?.PROVIDERS?.map(p => p.id) || ['gemini', 'groq'];
+    const ids = window.QHubAiProviders?.PROVIDERS?.map(p => p.id) || ['gemini', 'groq'];
+    return ['auto', ...ids];
   }
   function loadAllFreeChats() {
     const ids = getAllProviderIds();
@@ -1252,7 +1313,9 @@ button.violet{background:var(--violet);color:#fff}
     const pop = $('agApiPop');
     const P = window.QHubAiProviders;
     if (!pop || !P) return;
-    pop.innerHTML = P.PROVIDERS.map(p => {
+    const anyOk = P.getConfiguredCount() > 0;
+    const autoBtn = `<button type="button" class="ag-prov-btn ${state.apiProvider === 'auto' ? 'sel' : ''}" data-ag-prov="auto"><span>⚡</span><span>Auto (Failover · ${P.getConfiguredCount()}/5)</span><span class="ag-prov-dot ${anyOk ? 'ok' : ''}"></span></button>`;
+    pop.innerHTML = autoBtn + P.PROVIDERS.map(p => {
       const ok = P.isConfigured(p.id);
       return `<button type="button" class="ag-prov-btn ${p.id === state.apiProvider ? 'sel' : ''}" data-ag-prov="${p.id}"><span>${p.icon}</span><span>${esc(p.name)}</span><span class="ag-prov-dot ${ok ? 'ok' : ''}"></span></button>`;
     }).join('');
@@ -1270,17 +1333,24 @@ button.violet{background:var(--violet);color:#fff}
   }
   function syncAgApiUi() {
     const P = window.QHubAiProviders;
-    const pInfo = P?.byId(state.apiProvider) || { id: state.apiProvider, icon: state.apiProvider === 'groq' ? '⚡' : '✨', short: state.apiProvider.toUpperCase(), name: state.apiProvider, lsKey: state.apiProvider === 'groq' ? 'groqApiKeyV1' : 'geminiApiKeyV1', placeholder: 'Paste API key…' };
+    const isAuto = state.apiProvider === 'auto';
+    const pInfo = isAuto
+      ? { id: 'auto', icon: '⚡', short: 'AUTO', name: 'Auto Failover', lsKey: '', placeholder: 'Add any key in Vault → AI Configuration' }
+      : (P?.byId(state.apiProvider) || { id: state.apiProvider, icon: state.apiProvider === 'groq' ? '⚡' : '✨', short: state.apiProvider.toUpperCase(), name: state.apiProvider, lsKey: state.apiProvider === 'groq' ? 'groqApiKeyV1' : 'geminiApiKeyV1', placeholder: 'Paste API key…' });
     const btn = $('agApiBtn');
     const isApi = state.engine === 'api';
     btn.classList.toggle('gold', isApi);
     btn.textContent = isApi ? `${pInfo.icon} ${pInfo.short}` : '✨ API';
     populateAgApiPop();
-    const hasKey = P ? P.isConfigured(pInfo.id) : Boolean((localStorage.getItem(pInfo.lsKey) || '').trim());
+    const hasKey = isAuto
+      ? (P ? P.getConfiguredCount() > 0 : false)
+      : (P ? P.isConfigured(pInfo.id) : Boolean((localStorage.getItem(pInfo.lsKey) || '').trim()));
     $('agKeyBar').classList.toggle('on', isApi && !hasKey);
-    $('agKeyInput').placeholder = pInfo.extraKey
-      ? `Add ${pInfo.name} key & Account ID in Vault → AI Configuration`
-      : `Paste free ${pInfo.name} API key (${pInfo.placeholder})…`;
+    $('agKeyInput').placeholder = isAuto
+      ? 'Add at least 1 key in Vault → AI Configuration to use Auto'
+      : (pInfo.extraKey
+          ? `Add ${pInfo.name} key & Account ID in Vault → AI Configuration`
+          : `Paste free ${pInfo.name} API key (${pInfo.placeholder})…`);
     applyHideRows(localStorage.getItem(HIDE_ROWS_KEY) === '1');
   }
   $('agKeySaveBtn').onclick = () => {

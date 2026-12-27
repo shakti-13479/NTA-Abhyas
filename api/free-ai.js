@@ -80,18 +80,35 @@ function uniqueList(arr) {
   return [...new Set(arr.filter(Boolean).map(x => String(x).trim()).filter(Boolean))];
 }
 
+function parseApiKeys(raw) {
+  return uniqueList(String(raw || "").split(/[,;\r\n]+/));
+}
+
+function isRetryableKeyError(status, msg) {
+  if ([401, 403, 408, 429, 500, 502, 503, 504].includes(Number(status))) return true;
+  return /quota|rate limit|api key|invalid key|expired|exhausted|billing|limit exceeded|overloaded|capacity|temporarily/i.test(String(msg || ""));
+}
+
+const keyCursor = new Map();
+function rotateKeys(provider, keys) {
+  if (keys.length <= 1) return keys;
+  const start = (keyCursor.get(provider) || 0) % keys.length;
+  keyCursor.set(provider, (start + 1) % keys.length);
+  return [...keys.slice(start), ...keys.slice(0, start)];
+}
+
 export default async function handler(req, res) {
   if (req.method !== "POST") return res.status(405).json({ error: "Method not allowed" });
   const body = parseBody(req);
   const rawProv = String(body.provider || "gemini").toLowerCase();
   const provider = (rawProv === "gemini" || rawProv === "cloudflare" || OPENAI_COMPAT[rawProv]) ? rawProv : "gemini";
-  const apiKey = String(body.apiKey || "").trim();
+  const apiKeys = rotateKeys(provider, parseApiKeys(body.apiKey));
   const accountId = String(body.accountId || "").trim();
   const requestedModel = String(body.model || "").trim();
   const text = String(body.text || "").trim();
   const history = Array.isArray(body.history) ? body.history.slice(-10) : [];
 
-  if (!apiKey) {
+  if (!apiKeys.length) {
     return res.status(401).json({ error: `Missing ${provider.toUpperCase()} API Key. Add it in Vault → AI Configuration.` });
   }
   if (provider === "cloudflare" && !accountId) {
@@ -127,8 +144,8 @@ export default async function handler(req, res) {
       if (text) userParts.push({ text });
       contents.push({ role: "user", parts: userParts });
 
-      const callGemini = async model => {
-        const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`, {
+      const callGemini = async (model, key) => {
+        const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(key)}`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -144,44 +161,47 @@ export default async function handler(req, res) {
 
       const candidates = uniqueList([...(requestedModel && GEMINI_MODELS.includes(requestedModel) ? [requestedModel] : []), ...GEMINI_MODELS]);
       let lastRes = null;
-      for (let i = 0; i < candidates.length; i++) {
-        const model = candidates[i];
-        try {
-          lastRes = await callGemini(model);
-          if (lastRes.ok) {
-            const reply = (lastRes.data?.candidates?.[0]?.content?.parts || []).map(p => p.text || "").join("").trim();
-            if (reply) {
-              return res.status(200).json({ text: reply, provider: "gemini", model, fallbackUsed: i > 0 });
+      for (let ki = 0; ki < apiKeys.length; ki++) {
+        const apiKey = apiKeys[ki];
+        for (let i = 0; i < candidates.length; i++) {
+          const model = candidates[i];
+          try {
+            lastRes = await callGemini(model, apiKey);
+            if (lastRes.ok) {
+              const reply = (lastRes.data?.candidates?.[0]?.content?.parts || []).map(p => p.text || "").join("").trim();
+              if (reply) {
+                return res.status(200).json({ text: reply, provider: "gemini", model, fallbackUsed: i > 0, keyRotated: ki > 0, keyCount: apiKeys.length });
+              }
             }
+            if (!isRetryableModelError(lastRes.status, lastRes.err)) break;
+          } catch (err) {
+            lastRes = { ok: false, status: 502, err: err?.message || "Gemini timeout" };
           }
-          if (!isRetryableModelError(lastRes.status, lastRes.err)) break;
-        } catch (err) {
-          lastRes = { ok: false, status: 502, err: err?.message || "Gemini timeout" };
         }
+        // Live model discovery fallback on this key if all static models failed
+        try {
+          const mr = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`, { signal: AbortSignal.timeout(10000) });
+          const mj = await mr.json().catch(() => null);
+          const live = (mj?.models || [])
+            .filter(m => (m.supportedGenerationMethods || []).includes("generateContent"))
+            .map(m => String(m.name || "").replace(/^models\//, ""))
+            .filter(name => name && !candidates.includes(name) && !NON_CHAT_MODEL_RE.test(name));
+          live.sort((a, b) => {
+            const score = n => (/2\.5.*flash/i.test(n) ? 4 : /2\.0.*flash/i.test(n) ? 3 : /flash/i.test(n) ? 2 : /pro/i.test(n) ? 1 : 0);
+            return score(b) - score(a);
+          });
+          for (const bestLive of live.slice(0, 3)) {
+            const liveRes = await callGemini(bestLive, apiKey);
+            if (liveRes.ok) {
+              const reply = (liveRes.data?.candidates?.[0]?.content?.parts || []).map(p => p.text || "").join("").trim();
+              if (reply) return res.status(200).json({ text: reply, provider: "gemini", model: bestLive, fallbackUsed: true, keyRotated: ki > 0, keyCount: apiKeys.length });
+            }
+            lastRes = liveRes;
+            if (!isRetryableModelError(liveRes.status, liveRes.err)) break;
+          }
+        } catch {}
+        if (!isRetryableKeyError(lastRes?.status, lastRes?.err)) break;
       }
-
-      // Live model discovery fallback if all static models failed (strictly exclude TTS/audio/image/embed models)
-      try {
-        const mr = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`, { signal: AbortSignal.timeout(10000) });
-        const mj = await mr.json().catch(() => null);
-        const live = (mj?.models || [])
-          .filter(m => (m.supportedGenerationMethods || []).includes("generateContent"))
-          .map(m => String(m.name || "").replace(/^models\//, ""))
-          .filter(name => name && !candidates.includes(name) && !NON_CHAT_MODEL_RE.test(name));
-        live.sort((a, b) => {
-          const score = n => (/2\.5.*flash/i.test(n) ? 4 : /2\.0.*flash/i.test(n) ? 3 : /flash/i.test(n) ? 2 : /pro/i.test(n) ? 1 : 0);
-          return score(b) - score(a);
-        });
-        for (const bestLive of live.slice(0, 3)) {
-          const liveRes = await callGemini(bestLive);
-          if (liveRes.ok) {
-            const reply = (liveRes.data?.candidates?.[0]?.content?.parts || []).map(p => p.text || "").join("").trim();
-            if (reply) return res.status(200).json({ text: reply, provider: "gemini", model: bestLive, fallbackUsed: true });
-          }
-          lastRes = liveRes;
-          if (!isRetryableModelError(liveRes.status, liveRes.err)) break;
-        }
-      } catch {}
 
       return res.status(lastRes?.status || 502).json({ error: lastRes?.err || "All Gemini models failed." });
     }
@@ -222,12 +242,12 @@ export default async function handler(req, res) {
       ? uniqueList([...(requestedModel && cfg.visionModels.includes(requestedModel) ? [requestedModel] : []), ...cfg.visionModels])
       : uniqueList([...(requestedModel && cfg.models.includes(requestedModel) ? [requestedModel] : []), ...cfg.models]);
 
-    const callOpenAi = async model => {
+    const callOpenAi = async (model, key) => {
       const r = await fetch(cfg.url, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${apiKey}`,
+          Authorization: `Bearer ${key}`,
           ...(cfg.extraHeaders || {})
         },
         body: JSON.stringify({ model, messages, max_tokens: 4096, temperature: 0.3 }),
@@ -241,46 +261,50 @@ export default async function handler(req, res) {
     };
 
     let lastRes = null;
-    for (let i = 0; i < candidates.length; i++) {
-      const model = candidates[i];
-      try {
-        lastRes = await callOpenAi(model);
-        if (lastRes.ok) {
-          const rawContent = lastRes.data?.choices?.[0]?.message?.content || lastRes.data?.result?.response || "";
-          const reply = String(rawContent).trim();
-          if (reply) {
-            return res.status(200).json({ text: reply, provider, model, fallbackUsed: i > 0 });
+    for (let ki = 0; ki < apiKeys.length; ki++) {
+      const apiKey = apiKeys[ki];
+      for (let i = 0; i < candidates.length; i++) {
+        const model = candidates[i];
+        try {
+          lastRes = await callOpenAi(model, apiKey);
+          if (lastRes.ok) {
+            const rawContent = lastRes.data?.choices?.[0]?.message?.content || lastRes.data?.result?.response || "";
+            const reply = String(rawContent).trim();
+            if (reply) {
+              return res.status(200).json({ text: reply, provider, model, fallbackUsed: i > 0, keyRotated: ki > 0, keyCount: apiKeys.length });
+            }
           }
+          if (!isRetryableModelError(lastRes.status, lastRes.err)) break;
+        } catch (err) {
+          lastRes = { ok: false, status: 502, err: err?.message || `${cfg.name} timeout` };
         }
-        if (!isRetryableModelError(lastRes.status, lastRes.err)) break;
-      } catch (err) {
-        lastRes = { ok: false, status: 502, err: err?.message || `${cfg.name} timeout` };
       }
-    }
 
-    // Live model discovery fallback for Groq (strictly exclude non-chat models)
-    if (provider === "groq") {
-      try {
-        const mr = await fetch("https://api.groq.com/openai/v1/models", {
-          headers: { Authorization: `Bearer ${apiKey}` },
-          signal: AbortSignal.timeout(10000)
-        });
-        const mj = await mr.json().catch(() => null);
-        const ids = (mj?.data || []).map(m => m.id).filter(id => id && !candidates.includes(id) && !NON_CHAT_MODEL_RE.test(id));
-        ids.sort((a, b) => {
-          const score = n => (/llama-3\.3-70b/i.test(n) ? 4 : /qwen/i.test(n) ? 3 : /llama-3\.1/i.test(n) ? 2 : 0);
-          return score(b) - score(a);
-        });
-        for (const pick of ids.slice(0, 3)) {
-          const liveRes = await callOpenAi(pick);
-          if (liveRes.ok) {
-            const reply = String(liveRes.data?.choices?.[0]?.message?.content || "").trim();
-            if (reply) return res.status(200).json({ text: reply, provider, model: pick, fallbackUsed: true });
+      // Live model discovery fallback for Groq (strictly exclude non-chat models)
+      if (provider === "groq") {
+        try {
+          const mr = await fetch("https://api.groq.com/openai/v1/models", {
+            headers: { Authorization: `Bearer ${apiKey}` },
+            signal: AbortSignal.timeout(10000)
+          });
+          const mj = await mr.json().catch(() => null);
+          const ids = (mj?.data || []).map(m => m.id).filter(id => id && !candidates.includes(id) && !NON_CHAT_MODEL_RE.test(id));
+          ids.sort((a, b) => {
+            const score = n => (/llama-3\.3-70b/i.test(n) ? 4 : /qwen/i.test(n) ? 3 : /llama-3\.1/i.test(n) ? 2 : 0);
+            return score(b) - score(a);
+          });
+          for (const pick of ids.slice(0, 3)) {
+            const liveRes = await callOpenAi(pick, apiKey);
+            if (liveRes.ok) {
+              const reply = String(liveRes.data?.choices?.[0]?.message?.content || "").trim();
+              if (reply) return res.status(200).json({ text: reply, provider, model: pick, fallbackUsed: true, keyRotated: ki > 0, keyCount: apiKeys.length });
+            }
+            lastRes = liveRes;
+            if (!isRetryableModelError(liveRes.status, liveRes.err)) break;
           }
-          lastRes = liveRes;
-          if (!isRetryableModelError(liveRes.status, liveRes.err)) break;
-        }
-      } catch {}
+        } catch {}
+      }
+      if (!isRetryableKeyError(lastRes?.status, lastRes?.err)) break;
     }
 
     return res.status(lastRes?.status || 502).json({ error: lastRes?.err || `All ${cfg.name} models failed.` });

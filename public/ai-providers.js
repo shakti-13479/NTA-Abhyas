@@ -7,6 +7,11 @@
   "use strict";
 
   const MODELS_PREF_KEY = "qhubAiProviderModelsV1";
+  const AUTO_PRIORITY = ["groq", "gemini", "cloudflare", "openrouter", "nvidia"];
+
+  function parseKeys(raw) {
+    return [...new Set(String(raw || "").split(/[,;\r\n]+/).map(x => x.trim()).filter(Boolean))];
+  }
 
   const PROVIDERS = [
     {
@@ -127,6 +132,14 @@
     try { return String(localStorage.getItem(p.lsKey) || "").trim(); } catch { return ""; }
   }
 
+  function getKeys(id) {
+    return parseKeys(getKey(id));
+  }
+
+  function getKeyCount(id) {
+    return getKeys(id).length;
+  }
+
   function setKey(id, val) {
     const p = byId(id);
     try {
@@ -173,7 +186,7 @@
 
   function isConfigured(id) {
     const p = byId(id);
-    if (!getKey(p.id)) return false;
+    if (!getKeys(p.id).length) return false;
     if (p.extraKey && !getExtra(p.id)) return false;
     return true;
   }
@@ -184,9 +197,13 @@
 
   global.QHubAiProviders = {
     PROVIDERS,
+    AUTO_PRIORITY,
     MODELS_PREF_KEY,
     byId,
+    parseKeys,
     getKey,
+    getKeys,
+    getKeyCount,
     setKey,
     getExtra,
     setExtra,
