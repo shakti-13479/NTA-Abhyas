@@ -282,43 +282,50 @@
   const ICON_PATHS={NOTE:'<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 12h7M9 16h7"/>',IMAGE:'<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.5"/><path d="m4 17 5-5 3 3 3-4 5 6"/>',VIDEO:'<rect x="3" y="5" width="18" height="14" rx="3"/><path d="m10 9 5 3-5 3z"/>',SCQ:'<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3"/>',MCQ:'<rect x="4" y="4" width="16" height="16" rx="3"/><path d="m8 12 2.5 2.5L16 9"/>',TRUEFALSE:'<path d="m4 12 5 5L20 6"/><path d="M4 4h5M4 20h5"/>',FIB:'<path d="M4 17.5 16.5 5a2.1 2.1 0 0 1 3 3L7 20H4z"/><path d="m14 7 3 3M4 20h6"/>',LTI:'<path d="M8 6h12M8 12h12M8 18h12"/><path d="m3 6 1 1 2-2M3 12l1 1 2-2M3 18l1 1 2-2"/>',MTC:'<circle cx="7" cy="7" r="2.5"/><circle cx="17" cy="17" r="2.5"/><path d="M9 8.5 15 15.5"/>',AUDIOCLIP:'<path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15 9a4 4 0 0 1 0 6M18 6a8 8 0 0 1 0 12"/>',TABLE:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 4v16M15 4v16"/>',SUBJECTIVE:'<path d="M4 20h4l11-11a2.8 2.8 0 0 0-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>',CHAPTER:'<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v17H6.5A2.5 2.5 0 0 0 4 22z"/><path d="M4 5.5v16.5M8 7h8M8 11h8"/>',GRID:'<circle cx="5" cy="5" r="1.3" fill="currentColor"/><circle cx="12" cy="5" r="1.3" fill="currentColor"/><circle cx="19" cy="5" r="1.3" fill="currentColor"/><circle cx="5" cy="12" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/><circle cx="19" cy="12" r="1.3" fill="currentColor"/><circle cx="5" cy="19" r="1.3" fill="currentColor"/><circle cx="12" cy="19" r="1.3" fill="currentColor"/><circle cx="19" cy="19" r="1.3" fill="currentColor"/>',LIST:'<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4" cy="6" r="1" fill="currentColor"/><circle cx="4" cy="12" r="1" fill="currentColor"/><circle cx="4" cy="18" r="1" fill="currentColor"/>',BIO:'<path d="M12 3v18M6.5 5.5c3 2 8 2 11 0M6.5 18.5c3-2 8-2 11 0M8 8.5c2 2 6 5 8 7M16 8.5c-2 2-6 5-8 7"/>',CHEM:'<path d="M9 3h6M10 3v6l-6 10a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2L14 9V3"/><path d="M7 16h10"/>',PHYS:'<circle cx="12" cy="12" r="2"/><ellipse cx="12" cy="12" rx="9" ry="4"/><ellipse cx="12" cy="12" rx="9" ry="4" transform="rotate(60 12 12)"/><ellipse cx="12" cy="12" rx="9" ry="4" transform="rotate(120 12 12)"/>',MATH:'<path d="M5 5h14M12 5v14M7 10l10 8M17 10 7 18"/>',SUBJECT:'<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v17H6.5A2.5 2.5 0 0 0 4 22z"/><path d="M8 7h8M8 11h6"/>'};
   function svgIcon(type){return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(ICON_PATHS[type]||ICON_PATHS.CHAPTER)+'</svg>';}
   const PITARA_QUESTION_KINDS = new Set(['SCQ','MCQ','TRUEFALSE','TRUE_FALSE','TF','FIB','MTC','MATCH_THE_FOLLOWING','LTI','SUBJECTIVE']);
-  const PITARA_MEDIA_KINDS = new Set(['VIDEO','AUDIO','AUDIOCLIP']);
   function pitaraKindCaps(k){
     const u=String(k||'CONTENT').toUpperCase();
-    const isMedia=PITARA_MEDIA_KINDS.has(u);
     const isQuestion=PITARA_QUESTION_KINDS.has(u);
-    return { isMedia, isQuestion, showFav:!isMedia, showAi:!isMedia, showStylus:isQuestion };
+    return { isQuestion, showFav:isQuestion, showAi:isQuestion, showStylus:isQuestion };
   }
   function pitaraNuggetToMerged(it,idx){
     const k=String(it?.kind||'SCQ').toUpperCase();
     const q=it?.question||{};
-    const prompt=richBlock(q.text||q.prompt||q.question||it?.text||it?.content||titleOf(it,'Nugget '+(idx+1)));
-    let opts=Array.isArray(q.options)?q.options:(Array.isArray(q.choices)?q.choices:(Array.isArray(it?.options)?it.options:[]));
-    if(!opts.length&&['TRUEFALSE','TRUE_FALSE','TF'].includes(k))opts=[{text:'True'},{text:'False'}];
-    const corrSet=new Set();
-    const rawAns=q.correctAnswer??q.correctAnswers??q.answer??it?.answer;
-    if(Array.isArray(rawAns))rawAns.forEach(a=>corrSet.add(String(a)));
-    else if(rawAns!==undefined&&rawAns!==null)corrSet.add(String(rawAns));
-    const solList=Array.isArray(q.solutions)?q.solutions:(q.solution?[q.solution]:[]);
-    const solTxt=richBlock(it?.solution||it?.explanation||it?.solutionDescription||solList[0]||'');
-    const answers=opts.map((o,i)=>{
-      const oid=String(o?._id||o?.id||o?.optionId||i);
-      const isCor=Boolean(o?.isCorrect||corrSet.has(oid)||corrSet.has(String(i))||corrSet.has(String.fromCharCode(65+i)));
-      return { code:String.fromCharCode(65+i), body_html:optionHtml(o), is_correct:isCor, explanation_html:isCor?solTxt:'' };
+    let promptHtml=richBlock(q.content||q.texts||q.text||'');
+    let extraContent=richBlock(it?.content||[]);
+    if(!promptHtml&&extraContent){promptHtml=extraContent;extraContent='';}
+    else if(promptHtml&&extraContent&&extraContent!==promptHtml){promptHtml=`${extraContent}<div style="margin-top:8px">${promptHtml}</div>`;}
+    if(!promptHtml){promptHtml=richBlock(it?.description||it?.body||it?.text||it?.texts||titleOf(it,'Question '+(idx+1)));}
+    const imgUrl=mediaUrl(it?.imageURI||it?.imageUri||it?.imgUri||it?.image||q?.ltiImage||'');
+    if(imgUrl&&!promptHtml.includes(imgUrl)){promptHtml+=`<figure class="pitara-figure"><img src="${esc(imgUrl)}" alt="Question figure"></figure>`;}
+    let choices=questionChoices(q,it);
+    if(!choices.length&&['TRUEFALSE','TRUE_FALSE','TF'].includes(k))choices=[{text:'True'},{text:'False'}];
+    const rawAns=q.answer||it?.qAnswer||it?.answer;
+    const correctIdxs=correctChoiceIndices(choices,rawAns,it,k);
+    const solList=localizedList(q.solutions);
+    const solTxt=richBlock(it?.solution||it?.explanation||it?.solutionDescription||solList[0]||(!choices.length?rawAns:''));
+    const answers=choices.map((o,i)=>{
+      const isCor=correctIdxs.includes(i);
+      return {
+        label:String.fromCharCode(65+i),
+        body:optionHtml(o),
+        correct:isCor,
+        explanation:isCor?solTxt:''
+      };
     });
     const chap=state.selectedChapter?titleOf(state.selectedChapter,'Pitara'):'Pitara';
     const subj=state.selectedSubject?titleOf(state.selectedSubject,'Pitara'):chap;
+    const catLabel=k==='MCQ'?'Multi Choice':['TRUEFALSE','TRUE_FALSE','TF'].includes(k)?'True / False':k==='FIB'?'Fill in the Blank':k==='MTC'||k==='MATCH_THE_FOLLOWING'?'Match the Following':k==='LTI'?'Label the Image':k==='SUBJECTIVE'?'Subjective':'Single Choice';
     return {
       question_code:String(idOf(it)||`pitara-${idx+1}`),
       sequence_number:idx+1,
       subject:subj,
       section:chap,
+      category:catLabel,
       chapter:chap,
-      type:k,
-      positive_marks:4,
-      negative_marks:1,
-      body_html:prompt,
-      explanation_html:solTxt,
+      pmarks:4,
+      nmarks:1,
+      body:promptHtml,
+      explanation:solTxt,
       answers
     };
   }
@@ -330,8 +337,16 @@
     const exp=state.selectedExperience?titleOf(state.selectedExperience,'Nuggets'):'';
     const testTitle=label||`Pitara: ${chap}${exp?' · '+exp:''} (${merged.length} Qs)`;
     const xpath=`stylushub:/pitara/${encodeURIComponent(idOf(state.selectedExperience)||chap)}:${merged.length}`;
+    const testObj={
+      title:testTitle,
+      testName:testTitle,
+      xpath,
+      maxMarks:merged.length*4,
+      durationMinutes:Math.max(10,Math.round(merged.length*1.5)),
+      sourceLabel:'PW Pitara'
+    };
     if(window.parent&&window.parent!==window){
-      window.parent.postMessage({type:'OPEN_STYLUSHUB_QUESTIONS',test:{title:testTitle,testName:testTitle,xpath},merged,xpath,sourceLabel:'PW Pitara'},location.origin);
+      window.parent.postMessage({type:'OPEN_STYLUSHUB_QUESTIONS',test:testObj,merged,xpath,sourceLabel:'PW Pitara'},location.origin);
     }else{
       notify('Open PW Pitara inside Q-Hub to use StylusHub.');
     }
