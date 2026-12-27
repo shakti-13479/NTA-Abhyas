@@ -293,7 +293,7 @@ button.violet{background:var(--violet);color:#fff}
     <button type="button" class="violet" id="exShuffleBtn">🎲 Shuffle</button>
     <button type="button" class="dk" id="exCbtBtn">▣ Start CBT</button>
     <button type="button" class="gold" id="exPdfBtn">🖨 Print / PDF</button>
-    <button type="button" class="dk" type="button" data-stylushub-btn title="Open StylusHub" aria-label="StylusHub">🖊 StylusHub</button>
+    <button type="button" class="dk" id="exStylusBtn" data-stylushub-btn title="Save &amp; open in StylusHub" aria-label="StylusHub">🖊 StylusHub</button>
     <label class="sw" title="Hide answers until you pick an option">
       <span>AnsAtLast</span>
       <input type="checkbox" id="exAnsAtLast">
@@ -1257,11 +1257,20 @@ button.violet{background:var(--violet);color:#fff}
     try {
       const qs = customQs || await loadExerciseQuestions(book, chapter, exMeta);
       if (!qs.length) { alert('No questions available in this practice set.'); return; }
+      const locPath = [
+        { label: 'Home', module: 'abhyas' },
+        { label: 'PW', module: 'pw' },
+        { label: 'PWX Books', module: 'pwx' },
+        book?.title ? { label: book.title, module: '' } : null,
+        chapter?.title ? { label: chapter.title, module: '' } : null,
+        exMeta?.title ? { label: exMeta.title, module: '' } : null
+      ].filter(Boolean);
       store.launchInParentCbt({
         test: {
           testName: `${book.title} — ${chapter.title} (${exMeta.title})`,
           durationMinutes: Math.max(15, qs.length),
-          maxMarks: qs.reduce((s, q) => s + (q.pmarks || 4), 0)
+          maxMarks: qs.reduce((s, q) => s + (q.pmarks || 4), 0),
+          locationPath: locPath
         },
         merged: qs,
         returnModule: 'pwx',
@@ -1768,6 +1777,35 @@ button.violet{background:var(--violet);color:#fff}
   $('exCbtBtn').onclick = () => {
     const ex = state.activeExercise;
     if (ex) launchExerciseCbt(ex.book, ex.chapter, ex.exMeta, ex.questions);
+  };
+  $('exStylusBtn').onclick = () => {
+    const ex = state.activeExercise;
+    if (!ex || !Array.isArray(ex.questions) || !ex.questions.length) { alert('No questions available in this practice set.'); return; }
+    const locPath = [
+      { label: 'Home', module: 'abhyas' },
+      { label: 'PW', module: 'pw' },
+      { label: 'PWX Books', module: 'pwx' },
+      ex.book?.title ? { label: ex.book.title, module: '' } : null,
+      ex.chapter?.title ? { label: ex.chapter.title, module: '' } : null,
+      ex.exMeta?.title ? { label: ex.exMeta.title, module: '' } : null
+    ].filter(Boolean);
+    const testObj = {
+      testName: `${ex.book?.title || 'PWX'} — ${ex.chapter?.title || 'Chapter'} (${ex.exMeta?.title || 'Exercise'})`,
+      durationMinutes: Math.max(15, ex.questions.length),
+      maxMarks: ex.questions.reduce((s, q) => s + (Number(q.pmarks) || 4), 0),
+      locationPath: locPath
+    };
+    if (window.parent && window.parent !== window) {
+      window.parent.postMessage({
+        type: 'OPEN_STYLUSHUB_QUESTIONS',
+        test: testObj,
+        merged: ex.questions,
+        xpath: `stylushub:pwx:${ex.exMeta?.testId || Date.now()}`,
+        sourceLabel: 'PWX Books'
+      }, location.origin);
+    } else {
+      alert('Open PWX Books inside Q-Hub to use StylusHub.');
+    }
   };
   $('exPdfBtn').onclick = () => {
     const ex = state.activeExercise;
