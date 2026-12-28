@@ -1530,7 +1530,7 @@ export default async function handler(req, res) {
         if (testType === "Custom Test" || body.customTest) {
           let examUrl = String(body.examUrl || "").trim();
           if (!examUrl) {
-            const customRes = await fetch(`http://127.0.0.1:${process.env.PORT || 3007}/api/aakash`, {
+            const customRes = await fetch(`http://localhost:${req.socket?.localPort || process.env.PORT || 3005}/api/aakash`, {
               method: "POST",
               headers: { "content-type": "application/json", "x-aakash-token": token },
               body: JSON.stringify({

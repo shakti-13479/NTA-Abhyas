@@ -54,7 +54,7 @@ const OPENAI_COMPAT = {
       "z-ai/glm-5.3:free",
       "nvidia/nemotron-3.5-super-vl:free"
     ],
-    extraHeaders: { "HTTP-Referer": "https://localhost:3006", "X-Title": "Q-Hub AI Guru" }
+    extraHeaders: { "HTTP-Referer": "https://qhub.local", "X-Title": "Q-Hub AI Guru" }
   },
   nvidia: {
     name: "NVIDIA NIM",
