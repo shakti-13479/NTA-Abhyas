@@ -446,6 +446,26 @@ export default async function handler(req, res) {
       return res.status(200).json({ ok: true, ...e.tree });
     }
 
+    if (action === "crossword_clues") {
+      const rawUrl = String(q.url || body.url || "").trim();
+      let parsed;
+      try { parsed = new URL(rawUrl); } catch { return res.status(400).json({ ok: false, error: "Invalid crossword URL" }); }
+      if (!/(^|\.)crosswordlabs\.com$/i.test(parsed.hostname)) {
+        return res.status(400).json({ ok: false, error: "Only crosswordlabs.com URLs allowed" });
+      }
+      const r = await fetch(parsed.toString(), { signal: AbortSignal.timeout(10000) });
+      if (!r.ok) return res.status(502).json({ ok: false, error: `HTTP ${r.status}` });
+      const html = await r.text();
+      const extractList = id => {
+        const m = html.match(new RegExp(`<ol[^>]*id=["']${id}["'][^>]*>([\\s\\S]*?)<\\/ol>`, "i"));
+        if (!m) return [];
+        return [...m[1].matchAll(/<li[^>]*>([\s\S]*?)<\/li>/gi)].map(x =>
+          x[1].replace(/<[^>]+>/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/\s+/g, " ").trim()
+        ).filter(Boolean);
+      };
+      return res.status(200).json({ ok: true, across: extractList("across"), down: extractList("down") });
+    }
+
     if (action === "npcm_hub") {
       const subj = String(q.subject || body.subject || "biology").toLowerCase();
       const e = loadSubject(subj, DatabaseSync);

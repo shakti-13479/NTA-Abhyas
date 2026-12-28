@@ -1775,6 +1775,7 @@ button,input,select{font:inherit}
             <button type="button" class="mn-btn" id="cwPrev" ${idx <= 0 ? "disabled" : ""}>← Prev</button>
             <button type="button" class="mn-btn" id="cwNext" ${idx >= list.length - 1 ? "disabled" : ""}>Next →</button>
             <button type="button" class="mn-btn ${done ? "gold" : "blue"}" id="cwDone">${done ? "✓ Done" : "Mark Done"}</button>
+            <button type="button" class="mn-btn gold" id="cwSolBtn" title="Ask AI for one-word solution of every clue">💡 Solution</button>
             <a class="mn-btn dark" href="${esc(it.u)}" target="_blank" rel="noopener" style="text-decoration:none">↗ Tab</a>
             <button type="button" class="mn-btn red" id="cwClose">✕ Close</button>
           </div>
@@ -1787,6 +1788,36 @@ button,input,select{font:inherit}
         const nowDone = toggleNpcmDone(it.id);
         toast(nowDone ? `✓ Marked "${it.ti}" Done!` : `Unmarked "${it.ti}"`);
         draw();
+      });
+      ov.querySelector("#cwSolBtn")?.addEventListener("click", async (e) => {
+        const btn = e.currentTarget;
+        const oldTxt = btn.textContent;
+        btn.disabled = true;
+        btn.textContent = "Loading clues…";
+        let clueBlock = "";
+        try {
+          const r = await fetch(`/api/memoneet?action=crossword_clues&url=${encodeURIComponent(it.u)}`);
+          const j = await r.json().catch(() => null);
+          if (j?.ok && (j.across?.length || j.down?.length)) {
+            clueBlock = `\n\nAcross:\n${(j.across || []).join("\n")}\n\nDown:\n${(j.down || []).join("\n")}`;
+          }
+        } catch {}
+        btn.disabled = false;
+        btn.textContent = oldTxt;
+        const prompt = clueBlock
+          ? `Solve this NEET crossword ("${it.ti}" — ${it.ch}).\nRULES:\n- Reply with ONLY the numbered clue answers grouped under **Across** and **Down**.\n- STRICTLY ONE WORD per answer (UPPERCASE, no spaces, no explanation, no extra sentences).\n- Put EVERY answer inside its own inline code block like: 1. \`PEPSIN\`${clueBlock}`
+          : `Give the one-word answers for NEET crossword "${it.ti}" (${it.ch}, ${it.u}). Put EVERY answer strictly as ONE UPPERCASE WORD inside its own inline code block (e.g. 1. \`PEPSIN\`) grouped under Across and Down with zero explanation.`;
+        try {
+          if (parent && typeof parent.openAskAiFloat === "function") {
+            parent.openAskAiFloat({ question: prompt });
+            return;
+          }
+        } catch {}
+        if (typeof window.openAskAiFloat === "function") {
+          window.openAskAiFloat({ question: prompt });
+          return;
+        }
+        try { navigator.clipboard?.writeText(prompt); toast("Solution prompt copied — open AI Guru & paste!"); } catch {}
       });
       ov.querySelector("#cwClose")?.addEventListener("click", () => { ov.remove(); renderNpcmHub(); });
     };
