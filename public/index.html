@@ -2166,7 +2166,7 @@ function renderQuestions(){
     const vidTarget=q.pwWatchUrl||q.videoUrl;
     const solution=correct?.explanation||q.aakashSolution||"";
     const revealExplanation=!retroOrder||answered;
-    const exp=revealExplanation&&(solution||vidTarget||q.mediaHtml)?`<div class="exp"><h4>DETAILED SOLUTION</h4><div class="exp-content">${solution?inlineImgs(solution):""}${q.mediaHtml?inlineImgs(q.mediaHtml):""}${vidTarget?`<div style="margin-top:8px"><button type="button" class="btn" data-abhyas-vid="${esc(vidTarget)}" data-abhyas-vidx="${idx}" data-vtitle="${esc(q.videoTitle||"Video Solution")}">▶ ${esc(q.videoTitle?"Watch "+q.videoTitle:"Watch Video Solution")}</button></div>`:""}<div class="np-inline-mount" id="abhyasVidMount_${idx}"></div></div></div>`:"";
+    const exp=revealExplanation&&(solution||vidTarget)?`<div class="exp"><h4>DETAILED SOLUTION</h4><div class="exp-content">${solution?inlineImgs(solution):""}${vidTarget?`<div style="margin-top:8px"><button type="button" class="btn" data-abhyas-vid="${esc(vidTarget)}" data-abhyas-vidx="${idx}" data-vtitle="${esc(q.videoTitle||"Video Solution")}">▶ ${esc(q.videoTitle?"Watch "+q.videoTitle:"Watch Video Solution")}</button></div>`:""}<div class="np-inline-mount" id="abhyasVidMount_${idx}"></div></div></div>`:"";
     const hints=revealExplanation&&q.aakashHints?`<div class="exp aakash-hints"><h4>AAKASH HINTS</h4><div class="exp-content">${inlineImgs(q.aakashHints)}</div></div>`:"";
     const favKey=q.favoriteKey||`${state.test.xpath}#${q.question_code||idx}`;
     const isFav=window.NtaDirectStore?.isFavorited(favKey,q.question_code);
@@ -2187,7 +2187,7 @@ function renderQuestions(){
         <button class="fav-q-btn${isFav?" active":""}" type="button" data-abhyas-fav="${idx-1}" title="${isFav?"Remove from favorites":"Add to favorites"}" aria-label="Toggle favorite"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 17 3 10a4 4 0 0 1 6-5l1 1 1-1a4 4 0 0 1 6 5z"/></svg></button>
         <button class="fav-q-btn" type="button" data-ask-ai title="Ask AI Guru">🤖</button>
       </header>
-      ${shWidgetHtml ? shWidgetHtml : `${q.directive?`<div class="exam-directive">${inlineImgs(q.directive)}</div>`:""}<div class="qbody">${inlineImgs(q.body)}</div><div class="opts">${opts}</div>`}`;
+      ${shWidgetHtml ? shWidgetHtml : `${q.directive?`<div class="exam-directive">${inlineImgs(q.directive)}</div>`:""}<div class="qbody">${inlineImgs(q.body)}${q.mediaHtml?`<div class="q-media-inline" style="margin-top:8px">${inlineImgs(q.mediaHtml)}</div>`:""}</div><div class="opts">${opts}</div>`}`;
     return `<article class="q" data-sec="${esc(q.section)}"${state.test?.isStylusView?` data-qidx="${idx-1}"`:""}>
       ${state.test?.isStylusView?`<div class="sh-ink-zone" data-sh-qkey="${esc(shInkKey)}">${qInner}</div>`:qInner}
       ${shWidgetHtml ? "" : exp}
@@ -2673,7 +2673,7 @@ function renderCbtWorkspace(){
   const isCbtMp=Boolean(window.QHubMemoWidgets?.isMemoMatch?.(q));
   const cbtWidgetHtml=isCbtFc?window.QHubMemoWidgets.renderFlashcardHtml(q):isCbtMp?window.QHubMemoWidgets.renderMatchHtml(q):"";
   const questionHtml=`<div class="exam-question-head"><span>QUESTION ${String(cbt.index+1).padStart(2,"0")} · ${esc(sectionName)} · +${esc(q.pmarks||0)} / −${esc(q.nmarks||0)}${cbt.marked.has(cbt.index)?' · ★ MARKED FOR REVIEW':""}</span><button class="fav-q-btn" type="button" data-ask-ai title="Ask AI Guru">🤖</button>${(()=>{const fk=q.id||`${cbt.xpath||cbt.test.testName}#${q.question_code||(cbt.index+1)}`;const fOn=window.NtaDirectStore?.isFavorited(fk,q.question_code);return `<button class="fav-q-btn${fOn?" active":""}" type="button" data-exam-action="toggle-fav" title="${fOn?"Remove from favorites":"Add to favorites"}" aria-label="Toggle favorite"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 17 3 10a4 4 0 0 1 6-5l1 1 1-1a4 4 0 0 1 6 5z"/></svg>${fOn?" Saved":" Favorite"}</button>`;})()}</div>
-    ${cbtWidgetHtml?`<div class="exam-question-body">${cbtWidgetHtml}</div>`:`<div class="exam-question-body">${inlineImgs(q.body)}</div><div class="exam-option-list">${opts||'<p class="cbt-muted">This question has no answer choices.</p>'}</div>`}
+    ${cbtWidgetHtml?`<div class="exam-question-body">${cbtWidgetHtml}</div>`:`<div class="exam-question-body">${inlineImgs(q.body)}${q.mediaHtml?`<div class="q-media-inline" style="margin-top:8px">${inlineImgs(q.mediaHtml)}</div>`:""}</div><div class="exam-option-list">${opts||'<p class="cbt-muted">This question has no answer choices.</p>'}</div>`}
     <p class="cbt-muted" style="padding:0 14px 10px" role="status">${esc(cbt.storageWarning||cbt.message)}</p>`;
   const content=`<section class="cbt-nta-exam">
     <div class="cbt-nta-tabs-row"><nav class="cbt-nta-section-tabs" aria-label="Question sections">${sectionTabs}</nav><div class="cbt-section-time"><small>TIME</small>${cbtTimerHtml(cbt)}</div></div>

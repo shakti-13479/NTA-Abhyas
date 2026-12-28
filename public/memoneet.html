@@ -374,6 +374,7 @@ button,input,select{font:inherit}
           }
         }
         if (p.includeNpcm || typeSet?.has("npcm")) files.push("_npcm.json.gz");
+        if (!chSet && !tpSet && (!typeSet || typeSet.has("flashcard")) && (subj === "physics" || subj === "chemistry")) files.push("_flashcards.json.gz");
         for (const fn of files) {
           const arr = await fetchGzJson(`/data/memoneet/${subj}/${fn}`);
           for (const q of arr) {

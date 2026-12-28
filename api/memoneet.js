@@ -317,8 +317,8 @@ function rowToQHubQuestion(row, subj, entry, isNpcm = false) {
     }
     answers = [];
   }
-  // ===== 4. FLASHCARD (pure Q/A card when options are dummy; MCQ when options are real!) =====
-  else if (qType === "flashcard" && optsReal.length < 2) {
+  // ===== 4. FLASHCARD (ALL MemoNEET flashcards become real interactive Flip Cards) =====
+  else if (qType === "flashcard") {
     typeBadge = "FLASHCARD";
     flashAnswer = (rawAns && !isDummyOption(rawAns)) ? rawAns : "";
     if (flashAnswer) {
