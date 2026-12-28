@@ -507,7 +507,7 @@ button,input,select{font:inherit}
     const opts = Array.isArray(it.opts) ? it.opts : [];
     const ansIdx = typeof it.ai === "number" ? it.ai : -1;
     const vidHtml = it.u
-      ? `<div style="margin-top:10px;padding:8px;background:#18140f;border:1.5px solid #e0b24a;border-radius:6px"><div style="font:800 10px 'Space Mono',monospace;color:#e0b24a;margin-bottom:5px">🔱 BRAHMASTRA VIDEO SOLUTION</div><video controls playsinline preload="metadata" src="${esc(it.u)}" style="width:100%;max-height:360px;background:#000;border-radius:4px;display:block"></video></div>`
+      ? `<div style="margin-top:10px;padding:8px;background:#18140f;border:1.5px solid #e0b24a;border-radius:6px"><div style="font:800 10px 'Space Mono',monospace;color:#e0b24a;margin-bottom:5px">🔱 BRAHMASTRA VIDEO SOLUTION</div><button type="button" data-br-play="${esc(it.u)}" style="width:100%;padding:10px 12px;border:1.5px solid #e0b24a;background:#27201c;color:#f5ebd7;border-radius:5px;font:800 11.5px 'Space Mono',monospace;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:7px">▶ Tap to Play Video Solution</button></div>`
       : "";
     const explHtml = `${it.ex ? `<div>${esc(it.ex)}</div>` : (it.a ? `<div><b>Answer:</b> ${esc(it.a)}</div>` : "")}${vidHtml}`;
     const stem = esc(it.q || it.ti || "BRAHMASTRA Question");

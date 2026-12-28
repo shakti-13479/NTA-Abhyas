@@ -5649,6 +5649,20 @@ document.addEventListener("fullscreenchange",()=>{
   const tBtn=$("#topMaxBtn");
   if(tBtn)tBtn.textContent=document.fullscreenElement?"🗗":"⛶";
 });
+document.addEventListener("click",(e)=>{
+  const btn=e.target.closest("[data-br-play]");
+  if(!btn)return;
+  e.preventDefault();
+  e.stopPropagation();
+  const url=btn.getAttribute("data-br-play");
+  if(!url)return;
+  document.querySelectorAll("video[data-br-active]").forEach(v=>{try{v.pause()}catch{}});
+  const v=document.createElement("video");
+  v.controls=true;v.autoplay=true;v.playsInline=true;v.preload="auto";
+  v.src=url;v.setAttribute("data-br-active","1");
+  v.style.cssText="width:100%;max-height:360px;background:#000;border-radius:4px;display:block";
+  btn.replaceWith(v);
+},true);
 $("#brandHomeBtn")?.addEventListener("click",()=>{
   location.href="/";
 });
