@@ -502,90 +502,52 @@ button,input,select{font:inherit}
     document.body.appendChild(ov);
     draw();
   }
-  function openVideoPlaylistModal(list, startIdx, subjLabel) {
-    let idx = Math.max(0, Math.min(list.length - 1, startIdx));
-    let pickedIdx = -1;
-    let revealed = false;
-    let showVideo = false;
-    document.getElementById("mnVideoModal")?.remove();
-    const ov = document.createElement("div");
-    ov.id = "mnVideoModal";
-    ov.className = "npcm-player-ov";
-    const draw = () => {
-      const it = list[idx];
-      const done = Boolean(loadNpcmDone()[it.id]);
-      const opts = Array.isArray(it.opts) ? it.opts : [];
-      const hasOpts = opts.length >= 2;
-      const ansIdx = typeof it.ai === "number" ? it.ai : -1;
-      const answered = pickedIdx >= 0 || revealed || !hasOpts;
-      const isRight = pickedIdx >= 0 && ansIdx >= 0 && pickedIdx === ansIdx;
-      const letters = ["A", "B", "C", "D"];
-      const optsHtml = hasOpts ? `<div class="mn-vid-opts">${opts.map((o, i) => {
-        let cls = "";
-        if (answered) {
-          if (i === ansIdx) cls = " ok";
-          else if (i === pickedIdx && i !== ansIdx) cls = " bad";
-        }
-        return `<button type="button" class="mn-vid-opt${cls}" data-vq-opt="${i}" ${answered ? "disabled" : ""}><b>${letters[i] || i + 1}</b><span>${esc(o)}</span></button>`;
-      }).join("")}</div>` : "";
-      const feedbackHtml = answered ? `
-        <div class="mn-vid-ans${pickedIdx >= 0 && !isRight ? " err" : ""}">
-          ${pickedIdx >= 0 ? (isRight ? "<b>✓ Correct!</b>" : `<b>✕ Wrong!</b> Correct option: <b>${letters[ansIdx] || ""}</b>`) : (it.a ? `<b>Answer:</b> ${esc(it.a)}` : "<b>Ready to watch solution!</b>")}
-          ${it.ex ? `<div style="margin-top:6px;font-weight:400;opacity:.92">${esc(it.ex)}</div>` : ""}
-        </div>
-        <div style="margin-top:10px;display:flex;gap:6px;flex-wrap:wrap">
-          <button type="button" class="mn-btn gold" id="vpToggleVid">${showVideo ? "Hide Video Solution" : "▶ Watch Video Solution"}</button>
-        </div>
-        ${showVideo ? `<div class="mn-vid-player-wrap"><video controls autoplay playsinline preload="metadata" src="${esc(it.u)}"></video></div>` : ""}
-      ` : `<div style="display:flex;gap:6px;flex-wrap:wrap">
-        <button type="button" class="mn-btn dark" id="vpRevealBtn">Reveal Answer & Video</button>
-      </div>`;
-      ov.innerHTML = `
-        <div class="npcm-player-hd">
-          <b>🎬 ${esc(it.ch)} <small style="color:#d6cbb8;font-weight:500">· ${esc(it.ti)} (${idx + 1}/${list.length})</small></b>
-          <div style="display:flex;gap:5px;flex-wrap:wrap">
-            <button type="button" class="mn-btn" id="vpPrev" ${idx <= 0 ? "disabled" : ""}>← Prev</button>
-            <button type="button" class="mn-btn" id="vpNext" ${idx >= list.length - 1 ? "disabled" : ""}>Next →</button>
-            <button type="button" class="mn-btn ${done ? "gold" : "blue"}" id="vpDone">${done ? "✓ Done" : "Mark Done"}</button>
-            <button type="button" class="mn-btn red" id="vpClose">✕ Close</button>
-          </div>
-        </div>
-        <div class="mn-vid-stage">
-          <div class="mn-vid-card">
-            <div class="mn-vid-body">
-              <div class="mn-vid-stem">${esc(it.q || it.ti || "Video Solution")}</div>
-              ${it.qi ? `<div style="margin-bottom:10px;text-align:center"><img src="${esc(it.qi)}" alt="Question diagram" style="max-width:100%;max-height:240px;border-radius:6px;background:#fff;padding:4px"></div>` : ""}
-              ${optsHtml}
-              ${feedbackHtml}
-            </div>
-          </div>
-        </div>
-      `;
-      ov.querySelectorAll("[data-vq-opt]").forEach(btn => {
-        btn.onclick = () => {
-          pickedIdx = Number(btn.dataset.vqOpt);
-          revealed = true;
-          draw();
-        };
-      });
-      ov.querySelector("#vpRevealBtn")?.addEventListener("click", () => { revealed = true; draw(); });
-      ov.querySelector("#vpToggleVid")?.addEventListener("click", () => { showVideo = !showVideo; draw(); });
-      ov.querySelector("#vpPrev")?.addEventListener("click", () => { if (idx > 0) { idx--; pickedIdx = -1; revealed = false; showVideo = false; draw(); } });
-      ov.querySelector("#vpNext")?.addEventListener("click", () => { if (idx < list.length - 1) { idx++; pickedIdx = -1; revealed = false; showVideo = false; draw(); } });
-      ov.querySelector("#vpDone")?.addEventListener("click", () => {
-        const now = toggleNpcmDone(it.id);
-        toast(now ? "✓ Marked Done!" : "Unmarked");
-        draw();
-      });
-      ov.querySelector("#vpClose")?.addEventListener("click", () => {
-        ov.querySelector("video")?.pause();
-        ov.remove();
-        if (state.mode === "chapters") renderChapters();
-        else renderNpcmHub();
-      });
+  function buildBrahmastraQ(it, subjLabel) {
+    const letters = ["A", "B", "C", "D"];
+    const opts = Array.isArray(it.opts) ? it.opts : [];
+    const ansIdx = typeof it.ai === "number" ? it.ai : -1;
+    const vidHtml = it.u
+      ? `<div style="margin-top:10px;padding:8px;background:#18140f;border:1.5px solid #e0b24a;border-radius:6px"><div style="font:800 10px 'Space Mono',monospace;color:#e0b24a;margin-bottom:5px">🔱 BRAHMASTRA VIDEO SOLUTION</div><video controls playsinline preload="metadata" src="${esc(it.u)}" style="width:100%;max-height:360px;background:#000;border-radius:4px;display:block"></video></div>`
+      : "";
+    const explHtml = `${it.ex ? `<div>${esc(it.ex)}</div>` : (it.a ? `<div><b>Answer:</b> ${esc(it.a)}</div>` : "")}${vidHtml}`;
+    const stem = esc(it.q || it.ti || "BRAHMASTRA Question");
+    return {
+      id: it.id,
+      uid: String(it.id || "").split(":").pop(),
+      subject: subjLabel,
+      subjectId: state.subject,
+      section: it.ch || subjLabel,
+      chapter: it.ch || "BRAHMASTRA",
+      topic: it.ti || "",
+      question_code: `MN-BR-${String(it.id || "").split(":").pop()}`,
+      pmarks: 4,
+      nmarks: 1,
+      body: stem,
+      body_html: stem,
+      directive: `<span style="display:inline-block;padding:2px 7px;margin-bottom:4px;background:#fef3c7;color:#92400e;border:1px solid #d97706;border-radius:3px;font-size:10px;font-weight:800">🔱 BRAHMASTRA</span>`,
+      explanation_html: explHtml,
+      aakashSolution: explHtml,
+      mediaHtml: it.qi ? `<img src="${esc(it.qi)}" alt="Question diagram" loading="lazy" style="max-width:100%;border-radius:4px;border:1px solid #cbd5e1">` : "",
+      qImage: it.qi || "",
+      videoUrl: it.u || "",
+      quizType: "mcq",
+      answers: opts.map((o, i) => ({
+        code: letters[i] || String(i + 1),
+        label: letters[i] || String(i + 1),
+        body: esc(o),
+        body_html: esc(o),
+        correct: i === ansIdx,
+        is_correct: i === ansIdx,
+        explanation: explHtml,
+        explanation_html: explHtml
+      }))
     };
-    document.body.appendChild(ov);
-    draw();
+  }
+  function launchBrahmastra(kind, items, title, chName, subjLabel) {
+    const qs = (items || []).map(it => buildBrahmastraQ(it, subjLabel));
+    if (!qs.length) { toast("No BRAHMASTRA questions found."); return; }
+    const loc = chName ? [subjLabel, "BRAHMASTRA", chName] : [subjLabel, "BRAHMASTRA"];
+    launchQuestions(kind, title, qs, loc, slugKey(`${subjLabel}/brahmastra/${chName || "all"}`));
   }
 
   let npcmAudioState = { list: [], idx: -1, subj: "biology", speed: 1 };
@@ -1002,7 +964,8 @@ button,input,select{font:inherit}
         test: testObj,
         merged: questions,
         xpath,
-        returnModule: "memoneet"
+        returnModule: "memoneet",
+        pdf: kind === "pdf"
       }, location.origin);
     }
     // Only record seen pool for No-Repeat tracking when launched cleanly
@@ -1256,7 +1219,7 @@ button,input,select{font:inherit}
         }
       }
       if (kind === "video" && entries.length) {
-        openVideoPlaylistModal(entries, 0, tree.label);
+        launchBrahmastra("test", entries, `${chName} — BRAHMASTRA`, chName, tree.label);
         return;
       }
       if (kind === "pyq_video" && entries[0]?.tpUid) {
@@ -1818,7 +1781,7 @@ button,input,select{font:inherit}
       { id: "podcast", icon: "🎧", label: "Podcasts", count: counts.podcast || 0 },
       { id: "notes", icon: "📝", label: "Notes", count: counts.notes || 0 },
       { id: "meme", icon: "😂", label: "Memes", count: counts.meme || 0 },
-      { id: "video", icon: "🎬", label: "Videos", count: counts.video || 0 },
+      { id: "video", icon: "🔱", label: "BRAHMASTRA", count: counts.video || 0 },
       { id: "pyq_video", icon: "🎯", label: "PYQ", count: counts.pyq_video || 0 }
     ].filter(c => c.count > 0);
     if (!CATS.some(c => c.id === state.npcmType)) state.npcmType = CATS[0]?.id || "crossword";
@@ -1927,19 +1890,21 @@ button,input,select{font:inherit}
           </div>`;
         }
         if (it.t === "video") {
-          const vIdx = playableVideos.findIndex(x => x.id === it.id);
           const cleanStem = (it.q && !/^[A-Za-z0-9_-]{11}$/.test(it.q.trim())) ? it.q : it.ti;
           return `<div class="npcm-item${isDone ? " done" : ""}">
             <div class="npcm-item-main">
-              <div class="npcm-item-title">${isDone ? "✅ " : "🎬 "}${esc(cleanStem || "Video Solution")}</div>
+              <div class="npcm-item-title">${isDone ? "✅ " : "🔱 "}${esc(cleanStem || "BRAHMASTRA Question")}</div>
               <div class="npcm-item-meta">
-                <span class="mn-pill red">Video Solution</span>
+                <span class="mn-pill red">BRAHMASTRA</span>
                 <span class="mn-pill">${esc(it.ti)}</span>
                 ${isDone ? `<span class="mn-pill ok">Done</span>` : ""}
               </div>
             </div>
             <div class="npcm-item-acts">
-              ${vIdx >= 0 ? `<button type="button" class="mn-btn gold" data-vid-play="${vIdx}">▶ Watch</button>` : ""}
+              <button type="button" class="mn-btn gold" data-br-one="test" data-br-id="${esc(it.id)}">Open</button>
+              <button type="button" class="mn-btn dark" data-br-one="cbt" data-br-id="${esc(it.id)}">CBT</button>
+              <button type="button" class="mn-btn blue" data-br-one="stylus" data-br-id="${esc(it.id)}">🖊</button>
+              <button type="button" class="mn-btn" data-br-one="pdf" data-br-id="${esc(it.id)}">PDF</button>
               <button type="button" class="mn-btn ${isDone ? "ok" : ""}" data-npcm-done="${esc(it.id)}">${isDone ? "✓" : "Done"}</button>
             </div>
           </div>`;
@@ -1979,7 +1944,18 @@ button,input,select{font:inherit}
         </div>`;
       }).join("");
       return `<section class="npcm-ch-group">
-        <div class="npcm-ch-hd"><span>${esc(ch)}</span><small>${doneInCh}/${list.length} done</small></div>
+        <div class="npcm-ch-hd">
+          <span>${esc(ch)}</span>
+          <span style="display:inline-flex;align-items:center;gap:5px;flex-wrap:wrap">
+            ${state.npcmType === "video" ? `
+              <button type="button" class="mn-btn gold" style="padding:2px 7px;font-size:9px" data-br-ch="test" data-br-chname="${esc(ch)}" onclick="event.stopPropagation()">Open</button>
+              <button type="button" class="mn-btn dark" style="padding:2px 7px;font-size:9px" data-br-ch="cbt" data-br-chname="${esc(ch)}" onclick="event.stopPropagation()">CBT</button>
+              <button type="button" class="mn-btn blue" style="padding:2px 7px;font-size:9px" data-br-ch="stylus" data-br-chname="${esc(ch)}" onclick="event.stopPropagation()">🖊</button>
+              <button type="button" class="mn-btn" style="padding:2px 7px;font-size:9px" data-br-ch="pdf" data-br-chname="${esc(ch)}" onclick="event.stopPropagation()">PDF</button>
+            ` : ""}
+            <small>${doneInCh}/${list.length} done</small>
+          </span>
+        </div>
         <div class="npcm-list">${itemsHtml}</div>
       </section>`;
     };
@@ -2008,7 +1984,16 @@ button,input,select{font:inherit}
       scope.querySelectorAll("[data-cw-play]").forEach(b => b.onclick = () => openCrosswordModal(playableCrosswords, Number(b.dataset.cwPlay), hub.label));
       scope.querySelectorAll("[data-gl-play]").forEach(b => b.onclick = () => openGridlockModal(playableGridlocks, Number(b.dataset.glPlay)));
       scope.querySelectorAll("[data-pod-play]").forEach(b => b.onclick = () => playNpcmPodcast(subj, playablePodcasts, Number(b.dataset.podPlay)));
-      scope.querySelectorAll("[data-vid-play]").forEach(b => b.onclick = () => openVideoPlaylistModal(playableVideos, Number(b.dataset.vidPlay), hub.label));
+      scope.querySelectorAll("[data-br-ch]").forEach(b => b.onclick = () => {
+        const chName = b.dataset.brChname;
+        const chList = groups.get(chName) || [];
+        launchBrahmastra(b.dataset.brCh, chList, `${chName} — BRAHMASTRA (${chList.length} Qs)`, chName, hub.label);
+      });
+      scope.querySelectorAll("[data-br-one]").forEach(b => b.onclick = () => {
+        const item = playableVideos.find(x => x.id === b.dataset.brId);
+        if (!item) return;
+        launchBrahmastra(b.dataset.brOne, [item], `${item.ch} — BRAHMASTRA`, item.ch, hub.label);
+      });
       scope.querySelectorAll("[data-tp-launch]").forEach(b => b.onclick = () => {
         const tpUid = b.dataset.tpUid;
         if (!tpUid) return;
