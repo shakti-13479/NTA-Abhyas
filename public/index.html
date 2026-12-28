@@ -7183,6 +7183,14 @@ function selectModule(module,{syncUrl=true}={}){
   $("#cbtHistoryPanel").classList.toggle("active",module==="cbt-history");
   updateNavExpandIndicator();
   if(module==="pyq"||module==="neetprep"||module==="pwx"||module==="aiguru"||module==="infinite"||module==="kit"||module==="batch-tests"||module==="all-tests"||module==="aakash"||module==="memoneet"||module==="pw"||module==="all-batches"||module==="simulations"||module==="qbank"||module==="cbt"||module==="cbt-history")fitPyqPanel();
+  if(module==="abhyas"){
+    if(state.test&&(state.test.isMistakeBook||state.test.isFavoritesBook||state.test.isStylusView))state.test=null;
+    if(Array.isArray(state.catalog)&&state.catalog.length){
+      if(!state.test&&!state.cbt)renderCatalog();
+    }else{
+      loadCatalog({render:true});
+    }
+  }
   if(module==="favorites"){
     loadFavoritesBook();
   }
