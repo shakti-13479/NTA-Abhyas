@@ -361,11 +361,11 @@ body{font-family:"Space Mono","Courier New",monospace;background-color:var(--bg)
 #pyqFrame{width:100%;height:100%;border:0;background:#f5ebd7}
 #neetprepPanel{display:none;height:calc(100vh - 70px);min-height:500px}
 #neetprepPanel.active{display:block}
-#pyqPanel.maximized,#neetprepPanel.maximized,#pwxPanel.maximized,#aiguruPanel.maximized,#infinitePanel.maximized,#kitPanel.maximized,#batchTestsPanel.maximized,#allTestsPanel.maximized,#aakashPanel.maximized,#memoneetPanel.maximized,#pwPanel.maximized,#allBatchesPanel.maximized,#simulationsPanel.maximized,#qbankPanel.maximized{position:fixed;inset:0;width:100vw;height:100dvh!important;z-index:1600}
+#pyqPanel.maximized,#neetprepPanel.maximized,#pwxPanel.maximized,#aiguruPanel.maximized,#infinitePanel.maximized,#kitPanel.maximized,#batchTestsPanel.maximized,#allTestsPanel.maximized,#aakashPanel.maximized,#memoneetPanel.maximized,#notebooksPanel.maximized,#pwPanel.maximized,#allBatchesPanel.maximized,#simulationsPanel.maximized,#qbankPanel.maximized{position:fixed;inset:0;width:100vw;height:100dvh!important;z-index:1600}
 #neetprepFrame{width:100%;height:100%;border:0;background:#0a0d16}
-#pwxPanel,#aiguruPanel,#infinitePanel,#kitPanel,#batchTestsPanel,#allTestsPanel,#aakashPanel,#memoneetPanel,#pwPanel,#allBatchesPanel,#simulationsPanel,#qbankPanel,#cbtPanel,#cbtHistoryPanel{display:none;height:calc(100vh - 70px);min-height:500px}
-#pwxPanel.active,#aiguruPanel.active,#infinitePanel.active,#kitPanel.active,#batchTestsPanel.active,#allTestsPanel.active,#aakashPanel.active,#memoneetPanel.active,#pwPanel.active,#allBatchesPanel.active,#simulationsPanel.active,#qbankPanel.active,#cbtPanel.active,#cbtHistoryPanel.active{display:block}
-#pwxFrame,#aiguruFrame,#infiniteFrame,#kitFrame,#batchTestsFrame,#allTestsFrame,#aakashFrame,#memoneetFrame,#pwFrame,#allBatchesFrame,#simulationsFrame{width:100%;height:100%;border:0;background:#f5ebd7}
+#pwxPanel,#aiguruPanel,#infinitePanel,#kitPanel,#batchTestsPanel,#allTestsPanel,#aakashPanel,#memoneetPanel,#notebooksPanel,#pwPanel,#allBatchesPanel,#simulationsPanel,#qbankPanel,#cbtPanel,#cbtHistoryPanel{display:none;height:calc(100vh - 70px);min-height:500px}
+#pwxPanel.active,#aiguruPanel.active,#infinitePanel.active,#kitPanel.active,#batchTestsPanel.active,#allTestsPanel.active,#aakashPanel.active,#memoneetPanel.active,#notebooksPanel.active,#pwPanel.active,#allBatchesPanel.active,#simulationsPanel.active,#qbankPanel.active,#cbtPanel.active,#cbtHistoryPanel.active{display:block}
+#pwxFrame,#aiguruFrame,#infiniteFrame,#kitFrame,#batchTestsFrame,#allTestsFrame,#aakashFrame,#memoneetFrame,#notebooksFrame,#pwFrame,#allBatchesFrame,#simulationsFrame{width:100%;height:100%;border:0;background:#f5ebd7}
 #qbankFrame,#cbtFrame,#cbtHistoryFrame{width:100%;height:100%;border:0;background:#0b1220}
 #cbtHistoryPanel.maximized{position:fixed!important;inset:0!important;width:100vw!important;height:100dvh!important;z-index:9999!important}
 .fav-q-btn{display:inline-flex;align-items:center;justify-content:center;gap:4px;padding:3px 7px;border:1px solid #f472b688;background:#f472b61a;color:#fda4af;font:700 11px "Space Mono","Courier New",monospace;cursor:pointer;line-height:1;flex:none}
@@ -723,6 +723,7 @@ button.pa-row.active .pa-cnt{background:#1e1a17;color:#e0b24a}
       <button class="module-tab" type="button" data-module="cbt">CBT Builder</button>
       <button class="module-tab" type="button" data-module="cbt-history">CBT Hub</button>
       <button class="module-tab" type="button" data-module="stylushub" title="StylusHub" aria-label="StylusHub">🖊 StylusHub</button>
+      <button class="module-tab" type="button" data-module="notebooks" title="Custom Canvas Notebooks" aria-label="Notes Canvas">📓 Notes</button>
       <button class="module-tab" type="button" data-module="simulations">⚛️ Simulations</button>
     </div>
     <div class="nav-right-pin">
@@ -746,6 +747,7 @@ button.pa-row.active .pa-cnt{background:#1e1a17;color:#e0b24a}
 <div id="allTestsPanel"><iframe id="allTestsFrame" title="PW All Tests" data-src="/all-tests.html" allow="fullscreen" allowfullscreen></iframe></div>
 <div id="aakashPanel"><iframe id="aakashFrame" title="Aakash iTutor &amp; Practice" data-src="/aakash.html" allow="fullscreen" allowfullscreen></iframe></div>
 <div id="memoneetPanel"><iframe id="memoneetFrame" title="MemoNEET Studio" data-src="/memoneet.html" allow="fullscreen" allowfullscreen></iframe></div>
+<div id="notebooksPanel"><iframe id="notebooksFrame" title="Notes Canvas Studio" data-src="/notebooks.html" allow="fullscreen" allowfullscreen></iframe></div>
 <div id="pwPanel"><iframe id="pwFrame" title="PW Hub" data-src="/pw.html" allow="fullscreen" allowfullscreen></iframe></div>
 <div id="allBatchesPanel"><iframe id="allBatchesFrame" title="All Batches (StudyPanda)" data-src="/all-batches.html" allow="fullscreen *; encrypted-media *; autoplay *" allowfullscreen webkitallowfullscreen mozallowfullscreen></iframe></div>
 <div id="simulationsPanel"><iframe id="simulationsFrame" title="Physics Simulations" data-src="/simulations.html" allow="fullscreen" allowfullscreen></iframe></div>
@@ -755,7 +757,7 @@ button.pa-row.active .pa-cnt{background:#1e1a17;color:#e0b24a}
 
 <script>
 const state={catalog:[],tab:"full",subject:null,test:null,cbt:null,cbtRuntimeWarning:"",filter:"all",search:"",module:"abhyas",restoringRoute:false,pdfSettings:{paper:"letter",theme:"retro",fontSize:"medium",showExp:true,showImages:true,showMeta:true,showCode:true,watermark:false,pageNumbers:true,marginNotes:false,order:"end"}};
-const lastModuleRoutes={abhyas:"/abhyas",pyq:"/pyq",neetprep:"/neetprep",pwx:"/pwx",aiguru:"/aiguru",infinite:"/infinite",kit:"/kit","batch-tests":"/batch-tests","all-tests":"/all-tests",aakash:"/aakash",memoneet:"/memoneet",pw:"/pw","all-batches":"/all-batches",simulations:"/simulations",qbank:"/bank",cbt:"/cbt","cbt-history":"/cbt-history",favorites:"/favorites",mistakes:"/mistakes",stylushub:"/stylushub"};
+const lastModuleRoutes={abhyas:"/abhyas",pyq:"/pyq",neetprep:"/neetprep",pwx:"/pwx",aiguru:"/aiguru",infinite:"/infinite",kit:"/kit","batch-tests":"/batch-tests","all-tests":"/all-tests",aakash:"/aakash",memoneet:"/memoneet",notebooks:"/notebooks",pw:"/pw","all-batches":"/all-batches",simulations:"/simulations",qbank:"/bank",cbt:"/cbt","cbt-history":"/cbt-history",favorites:"/favorites",mistakes:"/mistakes",stylushub:"/stylushub"};
 const CBT_HISTORY_META_KEY="qhubCbtHistoryMetaV1";
 const CBT_HISTORY_DB_NAME="QHubCbtHistoryV1";
 const CBT_HISTORY_DB_STORE="attempts";
@@ -5549,8 +5551,8 @@ window.addEventListener("message",event=>{
   if(event.origin===location.origin&&data.type==="ROUTE_SYNC"&&data.path){
     if(data.module&&Object.prototype.hasOwnProperty.call(lastModuleRoutes,data.module))lastModuleRoutes[data.module]=data.path;
     if(state.module===data.module&&!vaultState.overlay)setAppRoute(data.path,{replace:Boolean(data.replace)});
-  }else if(event.origin===location.origin&&(data.type==="NEETPREP_SET_MAXIMIZED"||data.type==="PYQ_SET_MAXIMIZED"||data.type==="PWX_SET_MAXIMIZED"||data.type==="AIGURU_SET_MAXIMIZED"||data.type==="INFINITE_SET_MAXIMIZED"||data.type==="KIT_SET_MAXIMIZED"||data.type==="BATCH_TESTS_SET_MAXIMIZED"||data.type==="ALL_TESTS_SET_MAXIMIZED"||data.type==="AAKASH_SET_MAXIMIZED"||data.type==="MEMONEET_SET_MAXIMIZED"||data.type==="PW_SET_MAXIMIZED"||data.type==="ALL_BATCHES_SET_MAXIMIZED"||data.type==="SIMULATIONS_SET_MAXIMIZED"||data.type==="QBANK_SET_MAXIMIZED"||data.type==="FAVORITES_SET_MAXIMIZED")){
-    const panel=$(data.type==="PYQ_SET_MAXIMIZED"?"#pyqPanel":data.type==="PWX_SET_MAXIMIZED"?"#pwxPanel":data.type==="AIGURU_SET_MAXIMIZED"?"#aiguruPanel":data.type==="INFINITE_SET_MAXIMIZED"?"#infinitePanel":data.type==="KIT_SET_MAXIMIZED"?"#kitPanel":data.type==="BATCH_TESTS_SET_MAXIMIZED"?"#batchTestsPanel":data.type==="ALL_TESTS_SET_MAXIMIZED"?"#allTestsPanel":data.type==="AAKASH_SET_MAXIMIZED"?"#aakashPanel":data.type==="MEMONEET_SET_MAXIMIZED"?"#memoneetPanel":data.type==="PW_SET_MAXIMIZED"?"#pwPanel":data.type==="ALL_BATCHES_SET_MAXIMIZED"?"#allBatchesPanel":data.type==="SIMULATIONS_SET_MAXIMIZED"?"#simulationsPanel":data.type==="QBANK_SET_MAXIMIZED"?"#qbankPanel":"#neetprepPanel");
+  }else if(event.origin===location.origin&&(data.type==="NEETPREP_SET_MAXIMIZED"||data.type==="PYQ_SET_MAXIMIZED"||data.type==="PWX_SET_MAXIMIZED"||data.type==="AIGURU_SET_MAXIMIZED"||data.type==="INFINITE_SET_MAXIMIZED"||data.type==="KIT_SET_MAXIMIZED"||data.type==="BATCH_TESTS_SET_MAXIMIZED"||data.type==="ALL_TESTS_SET_MAXIMIZED"||data.type==="AAKASH_SET_MAXIMIZED"||data.type==="MEMONEET_SET_MAXIMIZED"||data.type==="NOTEBOOKS_SET_MAXIMIZED"||data.type==="PW_SET_MAXIMIZED"||data.type==="ALL_BATCHES_SET_MAXIMIZED"||data.type==="SIMULATIONS_SET_MAXIMIZED"||data.type==="QBANK_SET_MAXIMIZED"||data.type==="FAVORITES_SET_MAXIMIZED")){
+    const panel=$(data.type==="PYQ_SET_MAXIMIZED"?"#pyqPanel":data.type==="PWX_SET_MAXIMIZED"?"#pwxPanel":data.type==="AIGURU_SET_MAXIMIZED"?"#aiguruPanel":data.type==="INFINITE_SET_MAXIMIZED"?"#infinitePanel":data.type==="KIT_SET_MAXIMIZED"?"#kitPanel":data.type==="BATCH_TESTS_SET_MAXIMIZED"?"#batchTestsPanel":data.type==="ALL_TESTS_SET_MAXIMIZED"?"#allTestsPanel":data.type==="AAKASH_SET_MAXIMIZED"?"#aakashPanel":data.type==="MEMONEET_SET_MAXIMIZED"?"#memoneetPanel":data.type==="NOTEBOOKS_SET_MAXIMIZED"?"#notebooksPanel":data.type==="PW_SET_MAXIMIZED"?"#pwPanel":data.type==="ALL_BATCHES_SET_MAXIMIZED"?"#allBatchesPanel":data.type==="SIMULATIONS_SET_MAXIMIZED"?"#simulationsPanel":data.type==="QBANK_SET_MAXIMIZED"?"#qbankPanel":"#neetprepPanel");
     const want=Boolean(data.maximized);
     panel?.classList.toggle("maximized",want);
     try{
@@ -5964,6 +5966,10 @@ async function applyRouteFromUrl(){
       lastModuleRoutes.memoneet=pathname+search;
       selectModule("memoneet",{syncUrl:false});
       return;
+    }else if(pathname.startsWith("/notebooks")){
+      lastModuleRoutes.notebooks=pathname+search;
+      selectModule("notebooks",{syncUrl:false});
+      return;
     }else if(pathname.startsWith("/all-batches")){
       lastModuleRoutes["all-batches"]=pathname+search;
       selectModule("all-batches",{syncUrl:false});
@@ -6085,6 +6091,11 @@ async function bootApp(){
   }else if(pathname.startsWith("/memoneet")){
     lastModuleRoutes.memoneet=pathname+search;
     selectModule("memoneet",{syncUrl:false});
+    if(st.allReady)loadCatalog({render:false});
+    return;
+  }else if(pathname.startsWith("/notebooks")){
+    lastModuleRoutes.notebooks=pathname+search;
+    selectModule("notebooks",{syncUrl:false});
     if(st.allReady)loadCatalog({render:false});
     return;
   }else if(pathname.startsWith("/all-batches")){
@@ -7175,6 +7186,7 @@ function selectModule(module,{syncUrl=true}={}){
   $("#allTestsPanel").classList.toggle("active",module==="all-tests");
   $("#aakashPanel").classList.toggle("active",module==="aakash");
   $("#memoneetPanel").classList.toggle("active",module==="memoneet");
+  $("#notebooksPanel").classList.toggle("active",module==="notebooks");
   $("#pwPanel").classList.toggle("active",module==="pw");
   $("#allBatchesPanel").classList.toggle("active",module==="all-batches");
   $("#simulationsPanel").classList.toggle("active",module==="simulations");
@@ -7182,7 +7194,7 @@ function selectModule(module,{syncUrl=true}={}){
   $("#cbtPanel").classList.toggle("active",module==="cbt");
   $("#cbtHistoryPanel").classList.toggle("active",module==="cbt-history");
   updateNavExpandIndicator();
-  if(module==="pyq"||module==="neetprep"||module==="pwx"||module==="aiguru"||module==="infinite"||module==="kit"||module==="batch-tests"||module==="all-tests"||module==="aakash"||module==="memoneet"||module==="pw"||module==="all-batches"||module==="simulations"||module==="qbank"||module==="cbt"||module==="cbt-history")fitPyqPanel();
+  if(module==="pyq"||module==="neetprep"||module==="pwx"||module==="aiguru"||module==="infinite"||module==="kit"||module==="batch-tests"||module==="all-tests"||module==="aakash"||module==="memoneet"||module==="notebooks"||module==="pw"||module==="all-batches"||module==="simulations"||module==="qbank"||module==="cbt"||module==="cbt-history")fitPyqPanel();
   if(module==="abhyas"){
     if(state.test&&(state.test.isMistakeBook||state.test.isFavoritesBook||state.test.isStylusView))state.test=null;
     if(Array.isArray(state.catalog)&&state.catalog.length){
@@ -7224,6 +7236,7 @@ function fitPyqPanel(){
   $("#allTestsPanel").style.height=h;
   $("#aakashPanel").style.height=h;
   $("#memoneetPanel").style.height=h;
+  $("#notebooksPanel").style.height=h;
   $("#pwPanel").style.height=h;
   $("#allBatchesPanel").style.height=h;
   $("#simulationsPanel").style.height=h;

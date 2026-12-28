@@ -1,0 +1,431 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Notes Canvas — Q-Hub</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;700;800&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/stylus-ink.css">
+<style>
+:root{--bg:#f5ebd7;--card:#fffaf0;--tan:#f4eddc;--ink:#1e1a17;--muted:#6b6254;--gold:#e0b24a;--shade:#dcc58f;--red:#b3261e;--blue:#2563eb}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{margin:0;min-height:100dvh;color:var(--ink);font:12px/1.45 "Space Mono","Courier New",monospace;background-color:var(--bg);background-image:linear-gradient(rgba(30,26,23,.045) 1px,transparent 1px),linear-gradient(90deg,rgba(30,26,23,.045) 1px,transparent 1px);background-size:16px 16px;display:flex;flex-direction:column}
+button,input,select{font:inherit}
+/* Slim Header */
+.nb-bar{position:sticky;top:0;z-index:40;display:flex;align-items:center;gap:8px;min-height:38px;padding:4px 10px;background:#27201c;color:#e0b24a;border-bottom:2px solid #e0b24a;box-shadow:2px 2px 0 #1e1a17;flex-wrap:wrap}
+.nb-bar>b{font:800 12px "Inter",sans-serif;letter-spacing:.04em;flex:1;min-width:120px}
+.nb-badge{display:inline-flex;align-items:center;justify-content:center;min-width:26px;height:26px;padding:0 7px;border:1.5px solid #e0b24a;background:#27201c;color:#e0b24a;font:800 10.5px/1 "Space Mono",monospace}
+.nb-icon-btn{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;padding:3px;border:1.5px solid #e0b24a;background:#27201c;color:#e0b24a;cursor:pointer;flex:none}
+.nb-icon-btn svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2.2}
+.nb-icon-btn:hover{background:#e0b24a;color:#1e1a17}
+.nb-btn{appearance:none;border:2px solid #1e1a17;padding:4px 9px;font:800 9.5px "Space Mono",monospace;cursor:pointer;box-shadow:2px 2px 0 #000;background:#fffaf0;color:#1e1a17;white-space:nowrap}
+.nb-btn.gold{background:#e0b24a;color:#1e1a17}
+.nb-btn.dark{background:#27201c;color:#e0b24a;border-color:#e0b24a}
+.nb-btn.red{background:#fff5f3;color:#b3261e;border-color:#b3261e}
+.nb-btn:disabled{opacity:.45;cursor:not-allowed}
+/* Filter & Search Row */
+.nb-toolbar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:7px 10px;background:#f4eddc;border-bottom:2px solid #1e1a17;flex:none}
+.nb-search{display:flex;align-items:center;gap:6px;flex:1;min-width:170px;height:32px;padding:0 9px;border:2px solid #1e1a17;background:#fffaf0;box-shadow:2px 2px 0 #dcc58f}
+.nb-search input{flex:1;min-width:0;border:0;background:transparent;color:#1e1a17;font:700 11px "Space Mono",monospace;outline:none}
+.nb-chips{display:flex;gap:5px;overflow-x:auto;white-space:nowrap;scrollbar-width:thin}
+.nb-chip{flex:none;height:32px;padding:0 10px;border:2px solid #1e1a17;background:#fffaf0;color:#1e1a17;font:800 10px "Space Mono",monospace;cursor:pointer;box-shadow:2px 2px 0 #dcc58f}
+.nb-chip.on{background:#e0b24a;box-shadow:2px 2px 0 #1e1a17}
+/* 3-Column Notebook Grid */
+.nb-wrap{width:100%;max-width:1200px;margin:0 auto;padding:12px 12px 36px;flex:1}
+.nb-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+@media(max-width:740px){.nb-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:440px){.nb-grid{grid-template-columns:1fr}}
+.nb-card{border:2px solid #1e1a17;background:#fffaf0;box-shadow:4px 4px 0 #dcc58f;display:flex;flex-direction:column;overflow:hidden;cursor:pointer;transition:transform .1s,box-shadow .1s}
+.nb-card:hover{transform:translate(-1px,-1px);box-shadow:5px 5px 0 #1e1a17}
+.nb-card-prev{position:relative;height:126px;border-bottom:2px solid #1e1a17;overflow:hidden}
+.nb-card-tag{position:absolute;top:7px;left:7px;padding:2px 6px;border:1.5px solid #1e1a17;background:#27201c;color:#e0b24a;font:800 8.5px "Space Mono",monospace;text-transform:uppercase}
+.nb-card-acts{position:absolute;top:6px;right:6px;display:flex;gap:4px}
+.nb-card-act{width:24px;height:24px;padding:0;display:grid;place-items:center;border:1.5px solid #1e1a17;background:rgba(255,250,240,.92);color:#1e1a17;font-size:11px;cursor:pointer}
+.nb-card-act.del{color:#b3261e;border-color:#b3261e;background:#fff5f3}
+.nb-card-body{padding:8px 10px;display:flex;flex-direction:column;gap:3px}
+.nb-card-title{font:800 13px/1.25 "Inter",sans-serif;color:#1e1a17;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nb-card-meta{font:700 9.5px "Space Mono",monospace;color:#6b6254;display:flex;justify-content:space-between;gap:6px}
+/* + New Canvas Tile */
+.nb-add-card{min-height:186px;border:2.5px dashed #8a6418;background:rgba(255,250,240,.72);box-shadow:4px 4px 0 #dcc58f;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;cursor:pointer;color:#6b4b08;transition:background .12s,transform .12s}
+.nb-add-card:hover{background:#fcf1cf;transform:translate(-1px,-1px);border-color:#1e1a17}
+.nb-add-plus{width:46px;height:46px;border-radius:50%;border:2.5px solid #1e1a17;background:#e0b24a;color:#1e1a17;display:grid;place-items:center;font:800 26px/1 "Space Mono",monospace;box-shadow:2px 2px 0 #1e1a17}
+/* Full-Screen Canvas Editor */
+.nb-editor{display:flex;flex-direction:column;flex:1;min-height:0}
+.nb-ed-sub{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:5px 10px;background:#f4eddc;border-bottom:2px solid #1e1a17;font-size:10px}
+.nb-ed-sub select{height:26px;padding:0 6px;border:1.5px solid #1e1a17;background:#fffaf0;color:#1e1a17;font:700 10px "Space Mono",monospace}
+.nb-ed-title{background:transparent;border:0;border-bottom:1.5px dashed rgba(224,178,74,.65);color:#f5ebd7;font:800 13px "Inter",sans-serif;padding:2px 4px;flex:1;min-width:120px;outline:none}
+.nb-stage{flex:1;overflow:auto;padding:14px 12px 96px;display:flex;justify-content:center;align-items:flex-start}
+.nb-page-shell{width:100%;max-width:920px;border:2px solid #1e1a17;box-shadow:6px 6px 0 rgba(30,26,23,.25);position:relative;overflow:hidden}
+.nb-page-shell.size-wide{max-width:1260px}
+.nb-page-shell .sh-ink-zone{width:100%;min-height:1120px;margin:0;padding:0;border:0;position:relative;display:block}
+.nb-page-shell.size-a4 .sh-ink-zone{min-height:1120px}
+.nb-page-shell.size-tall .sh-ink-zone{min-height:2200px}
+.nb-page-shell.size-wide .sh-ink-zone{min-height:760px}
+/* Crisp Pure-CSS Paper Textures */
+.tex-cream{background-color:#fffaf0}
+.tex-white{background-color:#ffffff}
+.tex-ruled{background-color:#fffdf8;background-image:linear-gradient(90deg,transparent 64px,#e07a70 64px,#e07a70 66px,transparent 66px),repeating-linear-gradient(180deg,transparent 0 31px,#cbd5e1 31px,#cbd5e1 32px)}
+.tex-grid{background-color:#ffffff;background-image:linear-gradient(to right,rgba(37,99,235,.14) 1px,transparent 1px),linear-gradient(to bottom,rgba(37,99,235,.14) 1px,transparent 1px);background-size:28px 28px}
+.tex-dot{background-color:#fffdf8;background-image:radial-gradient(rgba(30,26,23,.26) 1.3px,transparent 1.3px);background-size:24px 24px}
+.tex-cornell{background-color:#fffdf6;background-image:linear-gradient(180deg,rgba(224,178,74,.16) 0 64px,transparent 64px),linear-gradient(180deg,transparent calc(100% - 130px),rgba(30,64,175,.10) calc(100% - 130px)),linear-gradient(90deg,transparent 24%,rgba(179,38,30,.55) 24%,rgba(179,38,30,.55) calc(24% + 2px),transparent calc(24% + 2px)),repeating-linear-gradient(180deg,transparent 0 31px,rgba(148,163,184,.36) 31px,rgba(148,163,184,.36) 32px)}
+.tex-dark{background-color:#15120f;background-image:linear-gradient(to right,rgba(224,178,74,.08) 1px,transparent 1px),linear-gradient(to bottom,rgba(224,178,74,.08) 1px,transparent 1px);background-size:32px 32px}
+/* New Notebook Modal */
+.nb-modal-ov{position:fixed;inset:0;z-index:200;display:grid;place-items:center;padding:14px;background:rgba(12,10,8,.76);backdrop-filter:blur(6px)}
+.nb-modal{width:100%;max-width:460px;background:#18140f;border:2px solid #e0b24a;color:#f5ebd7;box-shadow:0 24px 60px rgba(0,0,0,.85);overflow:hidden}
+.nb-modal-hd{padding:11px 14px;border-bottom:1px solid rgba(224,178,74,.35);font:800 12px "Space Mono",monospace;color:#e0b24a;display:flex;justify-content:space-between;align-items:center}
+.nb-modal-bd{padding:14px;display:flex;flex-direction:column;gap:12px}
+.nb-modal-bd input{width:100%;padding:8px 10px;border:1.5px solid #e0b24a;background:#221d18;color:#f5ebd7;font:700 12px "Space Mono",monospace;outline:none}
+.nb-tex-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px}
+.nb-tex-opt{border:2px solid rgba(224,178,74,.35);border-radius:6px;overflow:hidden;cursor:pointer;background:#221d18;color:#f5ebd7;padding:0;text-align:center}
+.nb-tex-opt.on{border-color:#f5c35e;box-shadow:0 0 0 2px rgba(224,178,74,.45)}
+.nb-tex-opt i{display:block;height:46px;width:100%}
+.nb-tex-opt span{display:block;padding:4px 2px;font:700 9.5px "Space Mono",monospace}
+.nb-toast{position:fixed;left:50%;bottom:74px;transform:translateX(-50%);z-index:250;padding:7px 14px;background:#27201c;color:#e0b24a;border:2px solid #e0b24a;font:700 10.5px "Space Mono",monospace;box-shadow:0 8px 24px rgba(0,0,0,.45)}
+</style>
+</head>
+<body>
+<div id="nbRoot" style="display:flex;flex-direction:column;flex:1;min-height:0"></div>
+<script src="/stylus-ink.js"></script>
+<script>
+(() => {
+  "use strict";
+  const NB_KEY = "qhubNotebooksV1";
+  const TEXTURES = [
+    { id: "cream", label: "Cream", cls: "tex-cream", pdfBg: "#fffaf0" },
+    { id: "white", label: "White", cls: "tex-white", pdfBg: "#ffffff" },
+    { id: "ruled", label: "Ruled", cls: "tex-ruled", pdfBg: "#fffdf8" },
+    { id: "grid", label: "Grid", cls: "tex-grid", pdfBg: "#ffffff" },
+    { id: "dot", label: "Dotted", cls: "tex-dot", pdfBg: "#fffdf8" },
+    { id: "cornell", label: "Cornell", cls: "tex-cornell", pdfBg: "#fffdf6" },
+    { id: "dark", label: "Dark", cls: "tex-dark", pdfBg: "#15120f" }
+  ];
+  const texById = id => TEXTURES.find(t => t.id === id) || TEXTURES[0];
+  const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const toast = msg => {
+    document.querySelector(".nb-toast")?.remove();
+    const el = document.createElement("div");
+    el.className = "nb-toast";
+    el.textContent = msg;
+    document.body.appendChild(el);
+    setTimeout(() => el.remove(), 2200);
+  };
+
+  function loadBooks() {
+    try { const a = JSON.parse(localStorage.getItem(NB_KEY) || "[]"); return Array.isArray(a) ? a : []; } catch { return []; }
+  }
+  function saveBooks(list) {
+    try {
+      localStorage.setItem(NB_KEY, JSON.stringify(list));
+      try { parent.CloudSync?.schedulePush?.(NB_KEY); } catch {}
+      try { parent.BackupManager?.markDirty?.(); } catch {}
+    } catch {}
+  }
+
+  let state = {
+    view: "grid", // "grid" | "editor"
+    filterTex: "all",
+    search: "",
+    activeId: "",
+    pageIdx: 0,
+    maximized: false
+  };
+
+  function getActive() { return loadBooks().find(b => b.id === state.activeId) || null; }
+  function updateActive(patch) {
+    const list = loadBooks();
+    const idx = list.findIndex(b => b.id === state.activeId);
+    if (idx < 0) return null;
+    list[idx] = { ...list[idx], ...patch, updatedAt: Date.now() };
+    saveBooks(list);
+    return list[idx];
+  }
+  function deleteBook(id) {
+    const list = loadBooks().filter(b => b.id !== id);
+    saveBooks(list);
+    try { parent.CloudSync?.scheduleDeleteStylusSnap?.(`nb_${id}`); } catch {}
+    try { indexedDB.open("shStylusSnapsV1").onsuccess = e => { try { const tx = e.target.result.transaction("snaps", "readwrite"); tx.objectStore("snaps").delete(`nb_${id}`); tx.objectStore("snaps").delete(`qhubStylusHubSnapV1:nb_${id}`); } catch {} }; } catch {}
+    toast("Notebook deleted.");
+    renderGrid();
+  }
+
+  function openCreateModal() {
+    document.getElementById("nbCreateModal")?.remove();
+    let selTex = "ruled";
+    let selSize = "a4";
+    const ov = document.createElement("div");
+    ov.id = "nbCreateModal";
+    ov.className = "nb-modal-ov";
+    const draw = () => {
+      ov.innerHTML = `<div class="nb-modal" role="dialog" aria-modal="true">
+        <div class="nb-modal-hd"><span>＋ NEW CANVAS NOTEBOOK</span><button type="button" class="nb-btn red" id="nbcClose" style="padding:2px 7px">×</button></div>
+        <div class="nb-modal-bd">
+          <div>
+            <div style="font-size:9.5px;color:#e0b24a;margin-bottom:5px;font-weight:700">TITLE</div>
+            <input type="text" id="nbcTitle" placeholder="e.g. Organic Mechanisms / Physics Graphs" value="">
+          </div>
+          <div>
+            <div style="font-size:9.5px;color:#e0b24a;margin-bottom:6px;font-weight:700">PAPER TEXTURE</div>
+            <div class="nb-tex-grid">
+              ${TEXTURES.map(t => `<button type="button" class="nb-tex-opt${selTex === t.id ? " on" : ""}" data-nbc-tex="${t.id}"><i class="${t.cls}"></i><span>${t.label}</span></button>`).join("")}
+            </div>
+          </div>
+          <div>
+            <div style="font-size:9.5px;color:#e0b24a;margin-bottom:6px;font-weight:700">PAGE SIZE</div>
+            <div style="display:flex;gap:6px">
+              <button type="button" class="nb-btn ${selSize === "a4" ? "gold" : "dark"}" data-nbc-sz="a4" style="flex:1">A4 Page</button>
+              <button type="button" class="nb-btn ${selSize === "tall" ? "gold" : "dark"}" data-nbc-sz="tall" style="flex:1">Tall Scroll</button>
+              <button type="button" class="nb-btn ${selSize === "wide" ? "gold" : "dark"}" data-nbc-sz="wide" style="flex:1">Wide</button>
+            </div>
+          </div>
+          <button type="button" class="nb-btn gold" id="nbcGo" style="padding:9px;font-size:11px">Create &amp; Open Canvas →</button>
+        </div>
+      </div>`;
+      ov.querySelector("#nbcClose").onclick = () => ov.remove();
+      ov.onclick = e => { if (e.target === ov) ov.remove(); };
+      ov.querySelectorAll("[data-nbc-tex]").forEach(b => b.onclick = () => {
+        const cur = ov.querySelector("#nbcTitle").value;
+        selTex = b.dataset.nbcTex;
+        draw();
+        ov.querySelector("#nbcTitle").value = cur;
+      });
+      ov.querySelectorAll("[data-nbc-sz]").forEach(b => b.onclick = () => {
+        const cur = ov.querySelector("#nbcTitle").value;
+        selSize = b.dataset.nbcSz;
+        draw();
+        ov.querySelector("#nbcTitle").value = cur;
+      });
+      ov.querySelector("#nbcGo").onclick = () => {
+        const title = ov.querySelector("#nbcTitle").value.trim() || `Canvas ${loadBooks().length + 1}`;
+        const nb = {
+          id: `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          title,
+          texture: selTex,
+          size: selSize,
+          pages: 1,
+          createdAt: Date.now(),
+          updatedAt: Date.now()
+        };
+        const list = loadBooks();
+        list.unshift(nb);
+        saveBooks(list);
+        ov.remove();
+        state.activeId = nb.id;
+        state.pageIdx = 0;
+        state.view = "editor";
+        renderEditor();
+      };
+    };
+    document.body.appendChild(ov);
+    draw();
+    setTimeout(() => ov.querySelector("#nbcTitle")?.focus(), 40);
+  }
+
+  function renderGrid() {
+    try { window.QHubStylusInk?.unmount?.(); } catch {}
+    state.view = "grid";
+    const root = document.getElementById("nbRoot");
+    const books = loadBooks();
+    const q = state.search.trim().toLowerCase();
+    const filtered = books.filter(b => {
+      if (state.filterTex !== "all" && b.texture !== state.filterTex) return false;
+      if (q && !String(b.title || "").toLowerCase().includes(q)) return false;
+      return true;
+    });
+    const chips = [
+      `<button type="button" class="nb-chip${state.filterTex === "all" ? " on" : ""}" data-nb-f="all">All (${books.length})</button>`,
+      ...TEXTURES.map(t => `<button type="button" class="nb-chip${state.filterTex === t.id ? " on" : ""}" data-nb-f="${t.id}">${t.label}</button>`)
+    ].join("");
+    const cardsHtml = filtered.map(b => {
+      const tx = texById(b.texture);
+      const dt = new Date(b.updatedAt || b.createdAt || Date.now()).toLocaleDateString();
+      return `<article class="nb-card" data-nb-open="${esc(b.id)}">
+        <div class="nb-card-prev ${tx.cls}">
+          <span class="nb-card-tag">${esc(tx.label)}</span>
+          <div class="nb-card-acts" onclick="event.stopPropagation()">
+            <button type="button" class="nb-card-act" data-nb-ren="${esc(b.id)}" title="Rename">✎</button>
+            <button type="button" class="nb-card-act del" data-nb-del="${esc(b.id)}" title="Delete">×</button>
+          </div>
+        </div>
+        <div class="nb-card-body">
+          <div class="nb-card-title">${esc(b.title)}</div>
+          <div class="nb-card-meta"><span>${b.pages || 1} pg${(b.pages || 1) === 1 ? "" : "s"} · ${esc((b.size || "a4").toUpperCase())}</span><span>${esc(dt)}</span></div>
+        </div>
+      </article>`;
+    }).join("");
+    const addTile = `<button type="button" class="nb-add-card" id="nbAddTile">
+      <span class="nb-add-plus">+</span>
+      <b style="font:800 12px 'Inter',sans-serif">New Canvas</b>
+      <small style="font-size:9.5px;opacity:.75">Blank textured notebook</small>
+    </button>`;
+
+    root.innerHTML = `
+      <header class="nb-bar">
+        <b>📓 MY NOTEBOOKS</b>
+        <span class="nb-badge">${books.length}</span>
+        <button type="button" class="nb-icon-btn" id="nbMaxBtn" title="Maximize"><svg viewBox="0 0 24 24"><path d="M8 3H3v5M16 3h5v5M3 16v5h5M21 16v5h-5"/></svg></button>
+      </header>
+      <div class="nb-toolbar">
+        <div class="nb-search"><span>🔍</span><input type="search" id="nbSearch" placeholder="Search notebooks…" value="${esc(state.search)}"></div>
+        <div class="nb-chips">${chips}</div>
+      </div>
+      <main class="nb-wrap">
+        <div class="nb-grid">${cardsHtml}${addTile}</div>
+      </main>
+    `;
+    root.querySelector("#nbAddTile").onclick = openCreateModal;
+    root.querySelector("#nbMaxBtn").onclick = toggleMax;
+    root.querySelectorAll("[data-nb-f]").forEach(b => b.onclick = () => { state.filterTex = b.dataset.nbF; renderGrid(); });
+    const si = root.querySelector("#nbSearch");
+    if (si) si.oninput = () => { const p = si.selectionStart || 0; state.search = si.value; renderGrid(); const n = document.getElementById("nbSearch"); if (n) { n.focus(); try { n.setSelectionRange(p, p); } catch {} } };
+    root.querySelectorAll("[data-nb-open]").forEach(el => el.onclick = () => {
+      state.activeId = el.dataset.nbOpen;
+      state.pageIdx = 0;
+      state.view = "editor";
+      renderEditor();
+    });
+    root.querySelectorAll("[data-nb-ren]").forEach(b => b.onclick = () => {
+      const list = loadBooks();
+      const hit = list.find(x => x.id === b.dataset.nbRen);
+      if (!hit) return;
+      const next = prompt("Rename notebook:", hit.title);
+      if (next && next.trim()) { hit.title = next.trim(); hit.updatedAt = Date.now(); saveBooks(list); renderGrid(); }
+    });
+    root.querySelectorAll("[data-nb-del]").forEach(b => b.onclick = () => {
+      if (confirm("Delete this notebook and all its pages?")) deleteBook(b.dataset.nbDel);
+    });
+  }
+
+  async function ensureJsPdf() {
+    if (window.jspdf?.jsPDF) return window.jspdf.jsPDF;
+    try { if (parent?.jspdf?.jsPDF) return parent.jspdf.jsPDF; } catch {}
+    await new Promise((resolve, reject) => {
+      const s = document.createElement("script");
+      s.src = "https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js";
+      s.async = true;
+      s.onload = () => resolve();
+      s.onerror = () => reject(new Error("Could not load jsPDF"));
+      document.head.appendChild(s);
+    });
+    return window.jspdf.jsPDF;
+  }
+
+  async function exportNotebookPdf(nb, btn) {
+    const old = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = "PDF…";
+    try {
+      const JsPDF = await ensureJsPdf();
+      const cv = document.querySelector(".sh-ink-zone .sh-ink-canvas");
+      const tx = texById(nb.texture);
+      const zone = document.querySelector(".sh-ink-zone");
+      const w = zone?.clientWidth || 900;
+      const h = zone?.clientHeight || 1120;
+      const flat = document.createElement("canvas");
+      flat.width = w; flat.height = h;
+      const ctx = flat.getContext("2d");
+      ctx.fillStyle = tx.pdfBg || "#fffaf0";
+      ctx.fillRect(0, 0, w, h);
+      if (cv && cv.width > 0 && cv.height > 0) ctx.drawImage(cv, 0, 0, w, h);
+      const orient = w > h * 1.1 ? "landscape" : "portrait";
+      const doc = new JsPDF({ orientation, unit: "mm", format: "a4" });
+      const pw = doc.internal.pageSize.getWidth(), ph = doc.internal.pageSize.getHeight();
+      const ratio = Math.min((pw - 8) / w, (ph - 12) / h);
+      doc.setFontSize(9);
+      doc.text(`${nb.title} · Page ${state.pageIdx + 1}/${nb.pages || 1}`, 6, 6);
+      doc.addImage(flat.toDataURL("image/png"), "PNG", (pw - w * ratio) / 2, 8, w * ratio, h * ratio);
+      doc.save(`${nb.title.replace(/[^a-z0-9_-]+/gi, "_").slice(0, 48)}_p${state.pageIdx + 1}.pdf`);
+      toast("✓ Exported current page as PDF!");
+    } catch (e) { toast(e?.message || "PDF export failed."); }
+    finally { btn.disabled = false; btn.textContent = old; }
+  }
+
+  function renderEditor() {
+    try { window.QHubStylusInk?.unmount?.(); } catch {}
+    const nb = getActive();
+    if (!nb) { renderGrid(); return; }
+    const totalPages = Math.max(1, Number(nb.pages) || 1);
+    state.pageIdx = Math.max(0, Math.min(totalPages - 1, state.pageIdx));
+    const tx = texById(nb.texture);
+    const sz = nb.size || "a4";
+    const root = document.getElementById("nbRoot");
+
+    root.innerHTML = `<div class="nb-editor">
+      <header class="nb-bar">
+        <button type="button" class="nb-btn gold" id="nbBackBtn">← Grid</button>
+        <input type="text" class="nb-ed-title" id="nbEdTitle" value="${esc(nb.title)}" aria-label="Notebook title">
+        <button type="button" class="nb-btn dark" id="nbPdfBtn" title="Export current page as PDF">⬇ PDF</button>
+        <button type="button" class="nb-icon-btn" id="nbMaxBtn" title="Maximize"><svg viewBox="0 0 24 24"><path d="M8 3H3v5M16 3h5v5M3 16v5h5M21 16v5h-5"/></svg></button>
+      </header>
+      <div class="nb-ed-sub">
+        <button type="button" class="nb-btn" id="nbPrevPg" ${state.pageIdx <= 0 ? "disabled" : ""}>◀</button>
+        <b style="min-width:64px;text-align:center">Pg ${state.pageIdx + 1} / ${totalPages}</b>
+        <button type="button" class="nb-btn" id="nbNextPg" ${state.pageIdx >= totalPages - 1 ? "disabled" : ""}>▶</button>
+        <button type="button" class="nb-btn gold" id="nbAddPg">＋ Page</button>
+        <select id="nbTexSel" title="Paper Texture">
+          ${TEXTURES.map(t => `<option value="${t.id}"${t.id === nb.texture ? " selected" : ""}>${t.label}</option>`).join("")}
+        </select>
+        <select id="nbSzSel" title="Page Size">
+          <option value="a4"${sz === "a4" ? " selected" : ""}>A4</option>
+          <option value="tall"${sz === "tall" ? " selected" : ""}>Tall</option>
+          <option value="wide"${sz === "wide" ? " selected" : ""}>Wide</option>
+        </select>
+      </div>
+      <div class="nb-stage">
+        <div class="nb-page-shell size-${esc(sz)} ${tx.cls}" id="nbPageShell">
+          <div class="sh-ink-zone" data-ink-qidx="nb_p_${state.pageIdx}"></div>
+        </div>
+      </div>
+    </div>`;
+
+    root.querySelector("#nbBackBtn").onclick = () => { try { window.QHubStylusInk?.unmount?.(); } catch {} renderGrid(); };
+    root.querySelector("#nbMaxBtn").onclick = toggleMax;
+    root.querySelector("#nbPdfBtn").onclick = e => exportNotebookPdf(nb, e.currentTarget);
+    root.querySelector("#nbEdTitle").onchange = e => {
+      const val = e.target.value.trim();
+      if (val) updateActive({ title: val });
+    };
+    root.querySelector("#nbPrevPg").onclick = () => { if (state.pageIdx > 0) { state.pageIdx--; renderEditor(); } };
+    root.querySelector("#nbNextPg").onclick = () => { if (state.pageIdx < totalPages - 1) { state.pageIdx++; renderEditor(); } };
+    root.querySelector("#nbAddPg").onclick = () => {
+      const nextPages = totalPages + 1;
+      updateActive({ pages: nextPages });
+      state.pageIdx = nextPages - 1;
+      renderEditor();
+      toast(`Added Page ${nextPages}`);
+    };
+    root.querySelector("#nbTexSel").onchange = e => {
+      const nextTex = e.target.value;
+      updateActive({ texture: nextTex });
+      const sh = root.querySelector("#nbPageShell");
+      TEXTURES.forEach(t => sh.classList.remove(t.cls));
+      sh.classList.add(texById(nextTex).cls);
+    };
+    root.querySelector("#nbSzSel").onchange = e => {
+      const nextSz = e.target.value;
+      updateActive({ size: nextSz });
+      const sh = root.querySelector("#nbPageShell");
+      sh.classList.remove("size-a4", "size-tall", "size-wide");
+      sh.classList.add(`size-${nextSz}`);
+    };
+
+    // Mount the 100% identical QHubStylusInk toolbar & engine (never touches StylusHub cards list!)
+    requestAnimationFrame(() => {
+      try {
+        window.QHubStylusInk?.mount?.(`nb_${nb.id}`);
+      } catch (err) {
+        console.error("StylusInk mount failed:", err);
+      }
+    });
+  }
+
+  function toggleMax() {
+    state.maximized = !state.maximized;
+    try { parent.postMessage({ type: "NOTEBOOKS_SET_MAXIMIZED", maximized: state.maximized }, location.origin); } catch {}
+  }
+
+  renderGrid();
+})();
+</script>
+</body>
+</html>
