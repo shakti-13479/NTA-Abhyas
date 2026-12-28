@@ -459,7 +459,7 @@ export default async function handler(req, res) {
         if (s.includes("meme")) return "meme";
         return s || "notes";
       };
-      const counts = { crossword: 0, gridlock: 0, podcast: 0, notes: 0, meme: 0, video: 0, pyq_video: 0, lecture: 0 };
+      const counts = { crossword: 0, gridlock: 0, podcast: 0, notes: 0, meme: 0, video: 0, pyq_video: 0 };
       const items = rows.map(r => {
         const t = normNpcmType(r.quiz_type);
         counts[t] = (counts[t] || 0) + 1;
@@ -508,16 +508,13 @@ export default async function handler(req, res) {
           a: stripHtml(vr.answer).slice(0, 140)
         });
       }
-      // Add real PYQ Video Solution & Basic Video Lectures topic entries
+      // Add real PYQ topic entries (renamed to PYQ — no video required)
       for (const ch of (e.tree.chapters || [])) {
         for (const tp of (ch.topics || [])) {
           const nm = String(tp.name || "").toLowerCase();
           if (nm.includes("pyq") && nm.includes("video")) {
             counts.pyq_video++;
-            items.push({ id: `${subj}:pyqvid:${tp.uid}`, t: "pyq_video", ch: ch.name, ti: tp.name, tpUid: tp.uid, c: tp.count });
-          } else if (nm.includes("basic video lecture")) {
-            counts.lecture++;
-            items.push({ id: `${subj}:lec:${tp.uid}`, t: "lecture", ch: ch.name, ti: tp.name, tpUid: tp.uid, c: tp.count });
+            items.push({ id: `${subj}:pyq:${tp.uid}`, t: "pyq_video", ch: ch.name, ti: tp.name, tpUid: tp.uid, c: tp.count });
           }
         }
       }

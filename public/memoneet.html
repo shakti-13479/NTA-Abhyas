@@ -189,7 +189,6 @@ button,input,select{font:inherit}
 .mn-hang-chip.crossword{background:#ffedd5;border-color:#c2410c;color:#7c2d12}
 .mn-hang-chip.video{background:#fee2e2;border-color:#b91c1c;color:#7f1d1d}
 .mn-hang-chip.pyq_video{background:#cffafe;border-color:#0e7490;color:#164e63}
-.mn-hang-chip.lecture{background:#e0e7ff;border-color:#4338ca;color:#312e81}
 .mn-vid-stage{flex:1;min-height:0;overflow:auto;padding:12px;background:#14110e;display:flex;flex-direction:column;align-items:center;gap:12px}
 .mn-vid-card{width:100%;max-width:860px;background:#1f1a15;border:2px solid #e0b24a;border-radius:10px;overflow:hidden;color:#f5ebd7}
 .mn-vid-card video{display:block;width:100%;max-height:56vh;background:#000}
@@ -517,8 +516,8 @@ button,input,select{font:inherit}
           <div class="mn-vid-card">
             <video controls autoplay playsinline preload="metadata" src="${esc(it.u)}"></video>
             <div class="mn-vid-body">
-              <div style="font-weight:700;color:#fde68a;margin-bottom:4px">Question Stem</div>
-              <div>${esc(it.q || it.ti || "Video Solution")}</div>
+              <div style="font-weight:700;color:#fde68a;margin-bottom:4px">Topic / Question</div>
+              <div>${esc((it.q && !/^[A-Za-z0-9_-]{11}$/.test(it.q.trim())) ? it.q : (it.ti || "Video Solution"))}</div>
               ${it.a ? `<div style="margin-top:8px"><button type="button" class="mn-btn gold" id="vpAnsBtn">${showAns ? "Hide Answer" : "Show Answer"}</button></div>${showAns ? `<div class="mn-vid-ans">Answer: ${esc(it.a)}</div>` : ""}` : ""}
             </div>
           </div>
@@ -1048,7 +1047,7 @@ button,input,select{font:inherit}
         const k = normChKey(it.ch);
         return k && key && (k === key || k.includes(key) || key.includes(k));
       });
-      const byType = { notes: [], gridlock: [], meme: [], podcast: [], crossword: [], video: [], pyq_video: [], lecture: [] };
+      const byType = { notes: [], gridlock: [], meme: [], podcast: [], crossword: [], video: [], pyq_video: [] };
       hubItems.forEach(it => { if (byType[it.t]) byType[it.t].push(it); });
       if (byType.notes.length) {
         const slides = byType.notes.reduce((s, it) => s + (Array.isArray(it.codes) ? it.codes.length : (it.c || 0)), 0);
@@ -1072,11 +1071,7 @@ button,input,select{font:inherit}
       }
       if (byType.pyq_video.length) {
         const qCnt = byType.pyq_video.reduce((s, it) => s + (Number(it.c) || 0), 0);
-        items.push({ kind: "pyq_video", icon: "🎯", label: "PYQ Videos", sub: `${qCnt || byType.pyq_video.length} Qs`, entries: byType.pyq_video, dot: dotStateForEntries(byType.pyq_video) });
-      }
-      if (byType.lecture.length) {
-        const lCnt = byType.lecture.reduce((s, it) => s + (Number(it.c) || 0), 0);
-        items.push({ kind: "lecture", icon: "📺", label: "Lectures", sub: `${lCnt || byType.lecture.length} items`, entries: byType.lecture, dot: dotStateForEntries(byType.lecture) });
+        items.push({ kind: "pyq_video", icon: "🎯", label: "PYQ", sub: `${qCnt || byType.pyq_video.length} Qs`, entries: byType.pyq_video, dot: dotStateForEntries(byType.pyq_video) });
       }
       return items;
     };
@@ -1221,7 +1216,7 @@ button,input,select{font:inherit}
         openVideoPlaylistModal(entries, 0, tree.label);
         return;
       }
-      if ((kind === "pyq_video" || kind === "lecture") && entries[0]?.tpUid) {
+      if (kind === "pyq_video" && entries[0]?.tpUid) {
         const tp = entries[0];
         runAndLaunch("test", { subject: state.subject, topicUids: [tp.tpUid], limit: 200 }, tp.ti, [tree.label, chName, tp.ti], slugKey(`${tree.label}/${chName}/${tp.ti}`));
         return;
@@ -1781,8 +1776,7 @@ button,input,select{font:inherit}
       { id: "notes", icon: "📝", label: "Notes", count: counts.notes || 0 },
       { id: "meme", icon: "😂", label: "Memes", count: counts.meme || 0 },
       { id: "video", icon: "🎬", label: "Videos", count: counts.video || 0 },
-      { id: "pyq_video", icon: "🎯", label: "PYQ Videos", count: counts.pyq_video || 0 },
-      { id: "lecture", icon: "📺", label: "Lectures", count: counts.lecture || 0 }
+      { id: "pyq_video", icon: "🎯", label: "PYQ", count: counts.pyq_video || 0 }
     ].filter(c => c.count > 0);
     if (!CATS.some(c => c.id === state.npcmType)) state.npcmType = CATS[0]?.id || "crossword";
 
@@ -1891,9 +1885,10 @@ button,input,select{font:inherit}
         }
         if (it.t === "video") {
           const vIdx = playableVideos.findIndex(x => x.id === it.id);
+          const cleanStem = (it.q && !/^[A-Za-z0-9_-]{11}$/.test(it.q.trim())) ? it.q : it.ti;
           return `<div class="npcm-item${isDone ? " done" : ""}">
             <div class="npcm-item-main">
-              <div class="npcm-item-title">${isDone ? "✅ " : "🎬 "}${esc(it.q || it.ti || "Video Solution")}</div>
+              <div class="npcm-item-title">${isDone ? "✅ " : "🎬 "}${esc(cleanStem || "Video Solution")}</div>
               <div class="npcm-item-meta">
                 <span class="mn-pill red">Video Solution</span>
                 <span class="mn-pill">${esc(it.ti)}</span>
@@ -1906,14 +1901,13 @@ button,input,select{font:inherit}
             </div>
           </div>`;
         }
-        if (it.t === "pyq_video" || it.t === "lecture") {
-          const isPyq = it.t === "pyq_video";
+        if (it.t === "pyq_video") {
           return `<div class="npcm-item${isDone ? " done" : ""}">
             <div class="npcm-item-main">
-              <div class="npcm-item-title">${isDone ? "✅ " : (isPyq ? "🎯 " : "📺 ")}${esc(it.ti)}</div>
+              <div class="npcm-item-title">${isDone ? "✅ " : "🎯 "}${esc(it.ti)}</div>
               <div class="npcm-item-meta">
-                <span class="mn-pill ${isPyq ? "blue" : "ok"}">${it.c || 0} Qs</span>
-                <span class="mn-pill">${isPyq ? "PYQ Video Topic" : "Basic Video Lectures"}</span>
+                <span class="mn-pill blue">${it.c || 0} Qs</span>
+                <span class="mn-pill">PYQ</span>
               </div>
             </div>
             <div class="npcm-item-acts">
