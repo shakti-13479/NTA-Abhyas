@@ -95,13 +95,16 @@ button,input,select{font:inherit}
 .nb-page-shell.size-wide .sh-ink-zone{min-height:760px}
 /* Pages Overview Modal (Apple Notes / GoodNotes style) */
 .nb-ov-modal{width:100%;max-width:860px;max-height:86dvh;display:flex;flex-direction:column;background:#18140f;border:2px solid #e0b24a;color:#f5ebd7;box-shadow:0 24px 60px rgba(0,0,0,.85);overflow:hidden}
-.nb-ov-grid{padding:14px;display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:12px;overflow:auto;flex:1;-webkit-overflow-scrolling:touch;position:relative}
-.nb-ov-card{border:2px solid rgba(224,178,74,.38);background:#221d18;overflow:hidden;cursor:pointer;display:flex;flex-direction:column;transition:transform .18s cubic-bezier(.22,1,.36,1),border-color .15s,box-shadow .18s,opacity .15s;user-select:none;-webkit-user-select:none;touch-action:manipulation;position:relative}
+.nb-ov-grid{padding:14px;display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:12px;overflow:auto;flex:1;-webkit-overflow-scrolling:touch;position:relative;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.nb-ov-card{border:2px solid rgba(224,178,74,.38);background:#221d18;overflow:hidden;cursor:grab;display:flex;flex-direction:column;transition:transform .18s cubic-bezier(.22,1,.36,1),border-color .15s,box-shadow .18s,opacity .15s;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-user-drag:none;touch-action:pan-y;position:relative}
+.nb-ov-card *{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-user-drag:none}
 .nb-ov-card:hover{transform:translateY(-2px);border-color:#e0b24a}
 .nb-ov-card.cur{border-color:#f5c35e;box-shadow:0 0 0 2px rgba(224,178,74,.55)}
-.nb-ov-card.dragging-src{opacity:.28;transform:scale(.94);border-style:dashed;border-color:#e0b24a}
-.nb-ov-card.drag-over{border-color:#f5c35e;box-shadow:0 0 0 3px rgba(245,195,94,.75),0 8px 24px rgba(0,0,0,.45);transform:scale(1.03)}
-.nb-ov-ghost{position:fixed;z-index:400;pointer-events:none;border:2.5px solid #f5c35e;background:#221d18;box-shadow:0 18px 42px rgba(0,0,0,.72),0 0 0 2px rgba(245,195,94,.4);transform:scale(1.06) rotate(1.5deg);overflow:hidden;opacity:.96}
+.nb-ov-card.is-picked{display:none!important}
+@keyframes nbSlotPulse{0%,100%{background:rgba(224,178,74,.08);box-shadow:inset 0 0 0 0 rgba(245,195,94,.2)}50%{background:rgba(224,178,74,.16);box-shadow:inset 0 0 18px rgba(245,195,94,.18)}}
+.nb-ov-placeholder{border:2.5px dashed #f5c35e;border-radius:4px;min-height:196px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:rgba(245,195,94,.85);font:800 9.5px "Space Mono",monospace;animation:nbSlotPulse 1.1s ease-in-out infinite;pointer-events:none;box-sizing:border-box}
+.nb-ov-ghost{position:fixed;z-index:400;pointer-events:none;border:2.5px solid #f5c35e;background:#221d18;box-shadow:0 22px 50px rgba(0,0,0,.78),0 0 0 2px rgba(245,195,94,.45);transform:scale(1.06) rotate(1.5deg);overflow:hidden;opacity:.97;will-change:left,top,transform}
+.nb-ov-ghost.settling{transition:left .18s cubic-bezier(.22,1,.36,1),top .18s cubic-bezier(.22,1,.36,1),transform .18s cubic-bezier(.22,1,.36,1),opacity .18s ease}
 .nb-ov-prev{position:relative;aspect-ratio:3/4;overflow:hidden;border-bottom:1.5px solid rgba(224,178,74,.3)}
 .nb-ov-prev img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:top;display:block;pointer-events:none;z-index:1}
 .nb-ov-num{position:absolute;top:5px;left:5px;z-index:2;padding:1px 6px;background:rgba(24,20,15,.88);color:#e0b24a;border:1px solid #e0b24a;font:800 9.5px "Space Mono",monospace}
@@ -708,9 +711,9 @@ button,input,select{font:inherit}
       const pTex = texById(getPageTex(nb, i));
       const pad = getPagePad(nb, i);
       const isCur = i === state.pageIdx;
-      return `<div class="nb-ov-card${isCur ? " cur" : ""}" data-ov-go="${i}">
+      return `<div class="nb-ov-card${isCur ? " cur" : ""}" data-ov-go="${i}" draggable="false">
         <div class="nb-ov-prev ${pTex.cls}">
-          <img data-ov-thumb="${i}" alt="" hidden>
+          <img data-ov-thumb="${i}" alt="" draggable="false" hidden>
           <span class="nb-ov-num">${i + 1}</span>
           ${pad ? `<span class="nb-ov-pad-dot">PAD</span>` : ""}
           <div class="nb-ov-acts">
@@ -765,100 +768,237 @@ button,input,select{font:inherit}
       });
     });
 
-    // Hold-and-drag reorder with smooth animated ghost & live target highlight
+    // Hold-and-drag reorder with FULL browser menu/selection blocking, FLIP animated placeholder slot, & forced edge auto-scroll
     let dragJustHappened = false;
     const gridEl = ov.querySelector("#nbOvGrid");
+    const addBtnEl = ov.querySelector("#nbOvAdd");
+
+    // Block long-press context menu, native drag & text selection across entire modal grid
+    gridEl.addEventListener("contextmenu", e => { e.preventDefault(); e.stopPropagation(); }, { capture: true });
+    gridEl.addEventListener("selectstart", e => { e.preventDefault(); }, { capture: true });
+    gridEl.addEventListener("dragstart", e => { e.preventDefault(); }, { capture: true });
+
+    let dragState = null; // shared active drag state so touchmove + rAF auto-scroll work seamlessly
+
+    const onDocTouchMove = e => {
+      if (dragState && dragState.active && e.cancelable) e.preventDefault();
+    };
+    const onDocContext = e => {
+      if (dragState) { e.preventDefault(); e.stopPropagation(); }
+    };
+    document.addEventListener("touchmove", onDocTouchMove, { passive: false, capture: true });
+    document.addEventListener("contextmenu", onDocContext, { capture: true });
+    const origOvRemove = ov.remove.bind(ov);
+    ov.remove = () => {
+      document.removeEventListener("touchmove", onDocTouchMove, { capture: true });
+      document.removeEventListener("contextmenu", onDocContext, { capture: true });
+      if (dragState) {
+        if (dragState.holdTimer) clearTimeout(dragState.holdTimer);
+        if (dragState.scrollRaf) cancelAnimationFrame(dragState.scrollRaf);
+        dragState.ghost?.remove();
+        dragState.placeholder?.remove();
+        dragState = null;
+      }
+      origOvRemove();
+    };
+
+    function getVisibleCards() {
+      return [...gridEl.querySelectorAll(".nb-ov-card:not(.is-picked)")];
+    }
+
+    // Smooth FLIP animation when inserting/moving the empty drop placeholder
+    function movePlaceholderTo(placeholder, beforeNode) {
+      if (placeholder.nextElementSibling === beforeNode) return;
+      const siblings = getVisibleCards();
+      const firstRects = new Map();
+      for (const el of siblings) firstRects.set(el, el.getBoundingClientRect());
+      if (beforeNode) gridEl.insertBefore(placeholder, beforeNode);
+      else gridEl.insertBefore(placeholder, addBtnEl || null);
+      for (const el of siblings) {
+        const f = firstRects.get(el);
+        const l = el.getBoundingClientRect();
+        const dx = f.left - l.left;
+        const dy = f.top - l.top;
+        if (Math.abs(dx) > 1 || Math.abs(dy) > 1) {
+          el.style.transition = "none";
+          el.style.transform = `translate3d(${dx}px,${dy}px,0)`;
+          requestAnimationFrame(() => {
+            el.style.transition = "transform .22s cubic-bezier(.22,1,.36,1)";
+            el.style.transform = "";
+          });
+        }
+      }
+    }
+
+    function updateDropSlot(clientX, clientY) {
+      if (!dragState || !dragState.active) return;
+      const cardsNow = getVisibleCards();
+      let beforeNode = addBtnEl || null;
+      let chosenSlot = cardsNow.length;
+      for (let k = 0; k < cardsNow.length; k++) {
+        const r = cardsNow[k].getBoundingClientRect();
+        const sameRow = clientY >= r.top - 10 && clientY <= r.bottom + 10;
+        if (clientY < r.top - 10) {
+          beforeNode = cardsNow[k];
+          chosenSlot = k;
+          break;
+        }
+        if (sameRow && clientX < r.left + r.width / 2) {
+          beforeNode = cardsNow[k];
+          chosenSlot = k;
+          break;
+        }
+      }
+      if (chosenSlot !== dragState.targetIdx) {
+        dragState.targetIdx = chosenSlot;
+        movePlaceholderTo(dragState.placeholder, beforeNode);
+        const lbl = dragState.placeholder.querySelector("span");
+        if (lbl) lbl.textContent = `DROP · PG ${chosenSlot + 1}`;
+        try { navigator.vibrate?.(8); } catch {}
+      }
+    }
+
+    function startAutoScrollLoop() {
+      const tick = () => {
+        if (!dragState || !dragState.active) return;
+        const gr = gridEl.getBoundingClientRect();
+        const edge = 88;
+        const y = dragState.lastY;
+        let speed = 0;
+        if (y < gr.top + edge) {
+          const ratio = Math.min(1, Math.max(0, (gr.top + edge - y) / edge));
+          speed = -Math.ceil(ratio * ratio * 22 + 3);
+        } else if (y > gr.bottom - edge) {
+          const ratio = Math.min(1, Math.max(0, (y - (gr.bottom - edge)) / edge));
+          speed = Math.ceil(ratio * ratio * 22 + 3);
+        }
+        if (speed !== 0) {
+          const prev = gridEl.scrollTop;
+          gridEl.scrollTop += speed;
+          if (gridEl.scrollTop !== prev) {
+            updateDropSlot(dragState.lastX, dragState.lastY);
+          }
+        }
+        dragState.scrollRaf = requestAnimationFrame(tick);
+      };
+      dragState.scrollRaf = requestAnimationFrame(tick);
+    }
+
     ov.querySelectorAll(".nb-ov-card").forEach(card => {
       const fromIdx = Number(card.dataset.ovGo);
-      let holdTimer = null;
-      let startX = 0, startY = 0;
-      let ghost = null;
-      let offsetX = 0, offsetY = 0;
-      let targetIdx = fromIdx;
-      let activeDrag = false;
-      let pid = null;
-
-      const cleanup = () => {
-        if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; }
-        if (ghost) { ghost.remove(); ghost = null; }
-        card.classList.remove("dragging-src");
-        ov.querySelectorAll(".nb-ov-card.drag-over").forEach(el => el.classList.remove("drag-over"));
-        activeDrag = false;
-        pid = null;
-      };
-
-      const startDrag = (clientX, clientY) => {
-        activeDrag = true;
-        dragJustHappened = true;
-        const r = card.getBoundingClientRect();
-        offsetX = clientX - r.left;
-        offsetY = clientY - r.top;
-        ghost = card.cloneNode(true);
-        ghost.className = "nb-ov-ghost";
-        ghost.style.width = r.width + "px";
-        ghost.style.height = r.height + "px";
-        ghost.style.left = r.left + "px";
-        ghost.style.top = r.top + "px";
-        document.body.appendChild(ghost);
-        card.classList.add("dragging-src");
-        try { navigator.vibrate?.(18); } catch {}
-      };
 
       card.addEventListener("pointerdown", e => {
         if (e.target.closest("button")) return;
-        startX = e.clientX;
-        startY = e.clientY;
-        pid = e.pointerId;
-        targetIdx = fromIdx;
+        if (e.button !== undefined && e.button !== 0 && e.pointerType === "mouse") return;
+        try { window.getSelection?.()?.removeAllRanges?.(); } catch {}
+        if (dragState) {
+          if (dragState.holdTimer) clearTimeout(dragState.holdTimer);
+          dragState = null;
+        }
+        const st = {
+          card,
+          fromIdx,
+          targetIdx: fromIdx,
+          pid: e.pointerId,
+          startX: e.clientX,
+          startY: e.clientY,
+          lastX: e.clientX,
+          lastY: e.clientY,
+          offsetX: 0,
+          offsetY: 0,
+          active: false,
+          holdTimer: null,
+          scrollRaf: 0,
+          ghost: null,
+          placeholder: null
+        };
+        dragState = st;
         dragJustHappened = false;
-        holdTimer = setTimeout(() => {
-          holdTimer = null;
-          startDrag(startX, startY);
-          try { card.setPointerCapture(pid); } catch {}
-        }, 165);
+
+        st.holdTimer = setTimeout(() => {
+          if (dragState !== st) return;
+          st.holdTimer = null;
+          st.active = true;
+          dragJustHappened = true;
+          try { window.getSelection?.()?.removeAllRanges?.(); } catch {}
+          const r = card.getBoundingClientRect();
+          st.offsetX = st.lastX - r.left;
+          st.offsetY = st.lastY - r.top;
+
+          // Build floating ghost
+          const ghost = card.cloneNode(true);
+          ghost.className = "nb-ov-ghost";
+          ghost.style.width = r.width + "px";
+          ghost.style.height = r.height + "px";
+          ghost.style.left = r.left + "px";
+          ghost.style.top = r.top + "px";
+          document.body.appendChild(ghost);
+          st.ghost = ghost;
+
+          // Build pulsing animated empty drop slot placeholder
+          const ph = document.createElement("div");
+          ph.className = "nb-ov-placeholder";
+          ph.style.minHeight = Math.max(160, Math.round(r.height)) + "px";
+          ph.innerHTML = `<span style="letter-spacing:.04em">DROP · PG ${fromIdx + 1}</span>`;
+          st.placeholder = ph;
+          gridEl.insertBefore(ph, card);
+          card.classList.add("is-picked");
+
+          try { card.setPointerCapture(st.pid); } catch {}
+          try { navigator.vibrate?.(20); } catch {}
+          startAutoScrollLoop();
+        }, 160);
       });
 
       card.addEventListener("pointermove", e => {
-        if (pid === null || e.pointerId !== pid) return;
-        if (!activeDrag) {
-          if (Math.hypot(e.clientX - startX, e.clientY - startY) > 10) {
-            if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; }
+        const st = dragState;
+        if (!st || st.card !== card || e.pointerId !== st.pid) return;
+        st.lastX = e.clientX;
+        st.lastY = e.clientY;
+        if (!st.active) {
+          if (Math.hypot(e.clientX - st.startX, e.clientY - st.startY) > 10) {
+            if (st.holdTimer) { clearTimeout(st.holdTimer); st.holdTimer = null; }
+            dragState = null;
           }
           return;
         }
         e.preventDefault();
-        if (ghost) {
-          ghost.style.left = (e.clientX - offsetX) + "px";
-          ghost.style.top = (e.clientY - offsetY) + "px";
+        e.stopPropagation();
+        if (st.ghost) {
+          st.ghost.style.left = (e.clientX - st.offsetX) + "px";
+          st.ghost.style.top = (e.clientY - st.offsetY) + "px";
         }
-        // Hit-test target card beneath pointer
-        let found = fromIdx;
-        ov.querySelectorAll(".nb-ov-card").forEach(other => {
-          other.classList.remove("drag-over");
-          if (other === card) return;
-          const rr = other.getBoundingClientRect();
-          if (e.clientX >= rr.left && e.clientX <= rr.right && e.clientY >= rr.top && e.clientY <= rr.bottom) {
-            found = Number(other.dataset.ovGo);
-            other.classList.add("drag-over");
-          }
-        });
-        targetIdx = found;
-        // Auto-scroll grid near top/bottom edges
-        if (gridEl) {
-          const gr = gridEl.getBoundingClientRect();
-          if (e.clientY < gr.top + 44) gridEl.scrollTop -= 12;
-          else if (e.clientY > gr.bottom - 44) gridEl.scrollTop += 12;
-        }
+        updateDropSlot(e.clientX, e.clientY);
       });
 
-      const endDrag = async e => {
-        if (pid === null || e.pointerId !== pid) return;
-        const wasDragging = activeDrag;
-        const toIdx = targetIdx;
-        cleanup();
-        if (!wasDragging) return;
-        setTimeout(() => { dragJustHappened = false; }, 120);
-        if (toIdx === fromIdx) return;
+      const finishDrag = async (e, cancelled) => {
+        const st = dragState;
+        if (!st || st.card !== card || (e && e.pointerId !== st.pid)) return;
+        if (st.holdTimer) { clearTimeout(st.holdTimer); st.holdTimer = null; }
+        if (st.scrollRaf) { cancelAnimationFrame(st.scrollRaf); st.scrollRaf = 0; }
+        if (!st.active) { dragState = null; return; }
+
+        const toIdx = st.targetIdx;
+        const ghost = st.ghost;
+        const ph = st.placeholder;
+        dragState = null;
+
+        // Smooth settle animation: glide ghost right into the placeholder slot!
+        if (ghost && ph) {
+          const pr = ph.getBoundingClientRect();
+          ghost.classList.add("settling");
+          ghost.style.left = pr.left + "px";
+          ghost.style.top = pr.top + "px";
+          ghost.style.transform = "scale(1) rotate(0deg)";
+          await new Promise(res => setTimeout(res, 190));
+        }
+        ghost?.remove();
+        ph?.remove();
+        card.classList.remove("is-picked");
+        setTimeout(() => { dragJustHappened = false; }, 140);
+
+        if (cancelled || toIdx === fromIdx) return;
+
         // Commit reorder (textures, extra pads & IndexedDB ink!)
         const cur = getActive();
         if (!cur) return;
@@ -883,8 +1023,8 @@ button,input,select{font:inherit}
         toast(`Moved Page ${fromIdx + 1} → Page ${toIdx + 1}`);
       };
 
-      card.addEventListener("pointerup", endDrag);
-      card.addEventListener("pointercancel", () => cleanup());
+      card.addEventListener("pointerup", e => finishDrag(e, false));
+      card.addEventListener("pointercancel", e => finishDrag(e, true));
 
       card.onclick = () => {
         if (dragJustHappened) return;
