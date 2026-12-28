@@ -345,12 +345,36 @@
   }
 
   function sanitizeMermaidCode(raw) {
-    return String(raw || "")
+    let s = String(raw || "")
+      .replace(/\r\n?/g, "\n")
       .replace(/-->\|([^|\n]+)\|>/g, "-->|$1|")
       .replace(/-\.->\|([^|\n]+)\|>/g, "-.->|$1|")
       .replace(/==>\|([^|\n]+)\|>/g, "==>|$1|")
       .replace(/^\s*note\s+"[^"]*"\s*$/gim, "")
       .trim();
+    // Sanitize every |edge label| (literal -> / --> / => / parentheses inside |...| break Mermaid v10!)
+    s = s.replace(/\|([^|\n]+)\|/g, (_, lbl) => {
+      let clean = lbl.trim()
+        .replace(/-->|->/g, " → ")
+        .replace(/<--/g, " ← ")
+        .replace(/==>|=>/g, " ⇒ ")
+        .replace(/"/g, "'")
+        .replace(/\s+/g, " ")
+        .trim();
+      if (clean && /[()[\]{}+,;:/<>]/.test(clean) && !(/^".*"$/.test(clean))) {
+        clean = `"${clean}"`;
+      }
+      return `|${clean}|`;
+    });
+    // Auto-quote rectangular node labels ID[...] containing special chars like (6C), (PEP), +, ,, :, /
+    s = s.replace(/(\b[A-Za-z0-9_]+)\[(?!")([^\]\n]+)\]/g, (full, id, label) => {
+      if (/[()+\-,:;/=&%<>→↔]/.test(label)) {
+        const clean = label.replace(/"/g, "'").replace(/\s+/g, " ").trim();
+        return `${id}["${clean}"]`;
+      }
+      return full;
+    });
+    return s;
   }
 
   async function renderMermaidCard(card, mermaid) {
