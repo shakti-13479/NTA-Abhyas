@@ -53,8 +53,9 @@
       .qhub-rich-btn{border:1px solid #b89a64;background:rgba(212,155,53,0.14);color:inherit;font:700 9px "Space Mono",ui-monospace,monospace;padding:3px 7px;border-radius:5px;cursor:pointer}
       .qhub-rich-btn:hover{background:rgba(212,155,53,0.28)}
       .qhub-rich-btn.on{background:#d49b35;color:#18140f;border-color:#d49b35}
-      .qhub-mermaid-stage{display:flex;justify-content:center;align-items:center;overflow-x:auto;padding:4px 0}
-      .qhub-mermaid-stage svg{max-width:100%;height:auto;display:block}
+      .qhub-mermaid-stage{display:block;width:100%;text-align:center;overflow-x:auto;padding:6px 0}
+      .qhub-mermaid-stage svg{max-width:100%!important;width:auto!important;height:auto!important;display:inline-block;margin:0 auto}
+      mjx-container[display="true"]{display:block!important;max-width:100%!important;overflow-x:auto!important;overflow-y:hidden!important}
       .qhub-plot-stage{position:relative;width:100%;overflow-x:auto;touch-action:pan-y}
       .qhub-plot-stage svg{width:100%;max-width:520px;height:auto;display:block;margin:0 auto;user-select:none;-webkit-user-select:none}
       .qhub-plot-legend{display:flex;flex-wrap:wrap;gap:6px 12px;justify-content:center;margin-top:6px;font-size:10px;font-weight:700}
@@ -418,6 +419,20 @@
           </span>
         </div>
         <div class="qhub-mermaid-stage">${svg}</div>`;
+      const svgEl = card.querySelector(".qhub-mermaid-stage svg");
+      if (svgEl) {
+        const vb = (svgEl.getAttribute("viewBox") || "").trim().split(/[\s,]+/).map(Number);
+        if (vb.length === 4 && vb[2] > 0 && vb[3] > 0) {
+          svgEl.setAttribute("width", String(Math.round(vb[2])));
+          svgEl.setAttribute("height", String(Math.round(vb[3])));
+          svgEl.style.maxWidth = "100%";
+          svgEl.style.width = "100%";
+          svgEl.style.height = "auto";
+          svgEl.style.aspectRatio = `${vb[2]} / ${vb[3]}`;
+        } else {
+          svgEl.style.minHeight = "120px";
+        }
+      }
       card.querySelector("[data-mmd-copy]")?.addEventListener("click", (e) => {
         try { navigator.clipboard.writeText(code); e.target.textContent = "Copied!"; setTimeout(() => { e.target.textContent = "Copy Code"; }, 1200); } catch {}
       });
