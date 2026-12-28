@@ -24,6 +24,13 @@
 .sh-ink-zone.sh-ink-active {
   user-select: none;
   -webkit-user-select: none;
+  touch-action: none !important;
+}
+
+/* Active stylus proximity lock: switches ink zones to touch-action:none the instant
+   the pen hovers or touches, while finger scrolling remains 100% native pan-y pinch-zoom. */
+html.sh-pen-hover .sh-ink-zone {
+  touch-action: none !important;
 }
 
 /* Keep question header action buttons crisp and clickable */

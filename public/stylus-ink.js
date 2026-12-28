@@ -171,6 +171,25 @@
   // Active stylus pointer tracking for synchronous touchstart/touchmove scroll blocking
   let activePenDown = false;
   let activePenPointerId = null;
+  let penHoverTimer = null;
+  function setPenHoverLock(on) {
+    try {
+      if (on) {
+        if (penHoverTimer) { clearTimeout(penHoverTimer); penHoverTimer = null; }
+        if (prefs.visible) document.documentElement.classList.add("sh-pen-hover");
+      } else {
+        if (penHoverTimer) { clearTimeout(penHoverTimer); penHoverTimer = null; }
+        document.documentElement.classList.remove("sh-pen-hover");
+      }
+    } catch {}
+  }
+  function schedulePenHoverRelease(ms = 450) {
+    if (penHoverTimer) clearTimeout(penHoverTimer);
+    penHoverTimer = setTimeout(() => {
+      penHoverTimer = null;
+      if (!activePenDown) setPenHoverLock(false);
+    }, ms);
+  }
   // Temporary press-and-hold "Peek" state on Eye button
   let isPeeking = false;
 
@@ -200,6 +219,7 @@
     activePenDown = false;
     activePenPointerId = null;
     isPeeking = false;
+    setPenHoverLock(false);
     if (laserRafId) { cancelAnimationFrame(laserRafId); laserRafId = null; }
     laserTrails = [];
     if (activeSession) {
@@ -265,9 +285,22 @@
       if (prefs.visible) {
         activePenDown = true;
         activePenPointerId = e.pointerId;
+        setPenHoverLock(true);
       }
     } else if (e.pointerType === "touch") {
       lastFingerTouchAt = Date.now();
+      if (!activePenDown) setPenHoverLock(false);
+    }
+  }
+
+  function onDocPointerHoverTrack(e) {
+    if (!prefs.visible) return;
+    if (e.pointerType === "pen") {
+      setPenHoverLock(true);
+      if (!activePenDown) schedulePenHoverRelease(500);
+    } else if (e.pointerType === "touch" && !activePenDown) {
+      lastFingerTouchAt = Date.now();
+      setPenHoverLock(false);
     }
   }
 
@@ -275,6 +308,7 @@
     if (e.pointerType === "pen" && (activePenPointerId === null || e.pointerId === activePenPointerId)) {
       activePenDown = false;
       activePenPointerId = null;
+      schedulePenHoverRelease(400);
     }
   }
 
@@ -3684,6 +3718,8 @@
       document.addEventListener("visibilitychange", onVisibilityOrFocusChange);
       document.addEventListener("pointerdown", onDocPointerDown);
       document.addEventListener("pointerdown", onDocPointerDownTrack, true);
+      document.addEventListener("pointermove", onDocPointerHoverTrack, true);
+      document.addEventListener("pointerover", onDocPointerHoverTrack, true);
       document.addEventListener("pointerup", onDocPointerEndTrack, true);
       document.addEventListener("pointercancel", onDocPointerEndTrack, true);
       document.addEventListener("touchstart", onDocTouchStart, { capture: true, passive: false });
@@ -3726,6 +3762,7 @@
       }
     }
     buildToolbar();
+    resetStuckPointers();
     if (prefs.collapsed || !prefs.visible) collapseToolbar();
     syncZones(activeCardId);
   }
@@ -3744,7 +3781,13 @@
     }
     document.querySelectorAll(".sh-ink-zone[data-sh-qkey]").forEach((zone) => {
       const key = zone.dataset.shQkey;
-      const isNew = !zoneEls.has(key);
+      const prevZone = zoneEls.get(key);
+      const isNew = prevZone !== zone;
+      if (prevZone && prevZone !== zone) {
+        zoneVisObs?.unobserve(prevZone);
+        resizeObs?.unobserve(prevZone);
+        visibleZones.delete(prevZone);
+      }
       zoneEls.set(key, zone);
       bindZone(zone);
       if (zoneVisObs) {
@@ -3792,6 +3835,8 @@
       document.removeEventListener("visibilitychange", onVisibilityOrFocusChange);
       document.removeEventListener("pointerdown", onDocPointerDown);
       document.removeEventListener("pointerdown", onDocPointerDownTrack, true);
+      document.removeEventListener("pointermove", onDocPointerHoverTrack, true);
+      document.removeEventListener("pointerover", onDocPointerHoverTrack, true);
       document.removeEventListener("pointerup", onDocPointerEndTrack, true);
       document.removeEventListener("pointercancel", onDocPointerEndTrack, true);
       document.removeEventListener("touchstart", onDocTouchStart, true);
@@ -3799,6 +3844,7 @@
       document.removeEventListener("touchend", onDocTouchEnd, true);
       activePenDown = false;
       activePenPointerId = null;
+      setPenHoverLock(false);
     }
   }
 
