@@ -1805,8 +1805,8 @@ button,input,select{font:inherit}
         btn.disabled = false;
         btn.textContent = oldTxt;
         const prompt = clueBlock
-          ? `Solve this NEET crossword ("${it.ti}" — ${it.ch}).\nRULES:\n- Reply with ONLY the numbered clue answers grouped under **Across** and **Down**.\n- STRICTLY ONE WORD per answer (UPPERCASE, no spaces, no explanation, no extra sentences).\n- Put EVERY answer inside its own inline code block like: 1. \`PEPSIN\`${clueBlock}`
-          : `Give the one-word answers for NEET crossword "${it.ti}" (${it.ch}, ${it.u}). Put EVERY answer strictly as ONE UPPERCASE WORD inside its own inline code block (e.g. 1. \`PEPSIN\`) grouped under Across and Down with zero explanation.`;
+          ? `Solve this NEET crossword ("${it.ti}" — ${it.ch}).\nRULES:\n- Reply with ONLY the clue answers grouped under **Across** and **Down**.\n- KEEP THE EXACT ORIGINAL CLUE NUMBER from each clue below (do NOT renumber sequentially from 1, 2, 3...; e.g. if clues are 1, 4, 6, 7, reply with 1., 4., 6., 7.).\n- STRICTLY ONE WORD per answer (UPPERCASE, no spaces, no explanation, no extra sentences).\n- Put EVERY answer inside its own inline code block like: 4. \`PEPSIN\`${clueBlock}`
+          : `Give the one-word answers for NEET crossword "${it.ti}" (${it.ch}, ${it.u}). KEEP the exact original clue numbers (do NOT renumber). Put EVERY answer strictly as ONE UPPERCASE WORD inside its own inline code block (e.g. 4. \`PEPSIN\`) grouped under Across and Down with zero explanation.`;
         try {
           if (parent && typeof parent.openAskAiFloat === "function") {
             parent.openAskAiFloat({ question: prompt });
