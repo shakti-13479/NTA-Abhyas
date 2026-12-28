@@ -6,6 +6,7 @@
 <title>Notes Canvas — Q-Hub</title>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;700;800&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/stylus-ink.css">
+<link rel="stylesheet" href="/stylus-color-picker.css">
 <style>
 :root{--bg:#f5ebd7;--card:#fffaf0;--tan:#f4eddc;--ink:#1e1a17;--muted:#6b6254;--gold:#e0b24a;--shade:#dcc58f;--red:#b3261e;--blue:#2563eb}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -55,13 +56,17 @@ button,input,select{font:inherit}
 .nb-ed-sub{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:5px 10px;background:#f4eddc;border-bottom:2px solid #1e1a17;font-size:10px}
 .nb-ed-sub select{height:26px;padding:0 6px;border:1.5px solid #1e1a17;background:#fffaf0;color:#1e1a17;font:700 10px "Space Mono",monospace}
 .nb-ed-title{background:transparent;border:0;border-bottom:1.5px dashed rgba(224,178,74,.65);color:#f5ebd7;font:800 13px "Inter",sans-serif;padding:2px 4px;flex:1;min-width:120px;outline:none}
-.nb-stage{flex:1;overflow:auto;padding:14px 12px 96px;display:flex;justify-content:center;align-items:flex-start}
-.nb-page-shell{width:100%;max-width:920px;border:2px solid #1e1a17;box-shadow:6px 6px 0 rgba(30,26,23,.25);position:relative;overflow:hidden}
-.nb-page-shell.size-wide{max-width:1260px}
+.nb-stage{flex:1;overflow:auto;padding:14px 12px 110px;display:flex;flex-direction:column;align-items:center;gap:18px;-webkit-overflow-scrolling:touch}
+.nb-page-block{width:100%;max-width:920px;display:flex;flex-direction:column;gap:0}
+.nb-page-block.size-wide{max-width:1260px}
+.nb-page-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 9px;background:#27201c;color:#e0b24a;border:2px solid #1e1a17;border-bottom:0;font:800 9.5px "Space Mono",monospace}
+.nb-page-shell{width:100%;border:2px solid #1e1a17;box-shadow:6px 6px 0 rgba(30,26,23,.25);position:relative;overflow:hidden}
 .nb-page-shell .sh-ink-zone{width:100%;min-height:1120px;margin:0;padding:0;border:0;position:relative;display:block}
 .nb-page-shell.size-a4 .sh-ink-zone{min-height:1120px}
 .nb-page-shell.size-tall .sh-ink-zone{min-height:2200px}
 .nb-page-shell.size-wide .sh-ink-zone{min-height:760px}
+.nb-add-page-bar{width:100%;max-width:920px;display:flex;align-items:center;justify-content:center;gap:8px;padding:12px;border:2.5px dashed #8a6418;background:rgba(255,250,240,.85);color:#6b4b08;font:800 11.5px "Space Mono",monospace;cursor:pointer;box-shadow:3px 3px 0 #dcc58f;flex:none}
+.nb-add-page-bar:hover{background:#fcf1cf;border-color:#1e1a17}
 /* Crisp Pure-CSS Paper Textures */
 .tex-cream{background-color:#fffaf0}
 .tex-white{background-color:#ffffff}
@@ -86,6 +91,10 @@ button,input,select{font:inherit}
 </head>
 <body>
 <div id="nbRoot" style="display:flex;flex-direction:column;flex:1;min-height:0"></div>
+<script src="/vendor/perfect-freehand.js"></script>
+<script src="/vendor/perfect-arrows.js"></script>
+<script src="/stylus-icons.js"></script>
+<script src="/stylus-color-picker.js"></script>
 <script src="/stylus-ink.js"></script>
 <script>
 (() => {
@@ -128,6 +137,8 @@ button,input,select{font:inherit}
     search: "",
     activeId: "",
     pageIdx: 0,
+    scrollMode: true, // default ON: vertical continuous scroll
+    nextPageTex: "ruled",
     maximized: false
   };
 
@@ -222,7 +233,7 @@ button,input,select{font:inherit}
   }
 
   function renderGrid() {
-    try { window.QHubStylusInk?.unmount?.(); } catch {}
+    try { window.StylusInk?.unmount?.(); } catch {}
     state.view = "grid";
     const root = document.getElementById("nbRoot");
     const books = loadBooks();
@@ -280,6 +291,8 @@ button,input,select{font:inherit}
     if (si) si.oninput = () => { const p = si.selectionStart || 0; state.search = si.value; renderGrid(); const n = document.getElementById("nbSearch"); if (n) { n.focus(); try { n.setSelectionRange(p, p); } catch {} } };
     root.querySelectorAll("[data-nb-open]").forEach(el => el.onclick = () => {
       state.activeId = el.dataset.nbOpen;
+      const hit = loadBooks().find(x => x.id === state.activeId);
+      state.nextPageTex = hit?.nextPageTex || hit?.texture || "ruled";
       state.pageIdx = 0;
       state.view = "editor";
       renderEditor();
@@ -340,79 +353,147 @@ button,input,select{font:inherit}
     finally { btn.disabled = false; btn.textContent = old; }
   }
 
+  function getPageTex(nb, i) {
+    if (Array.isArray(nb.pageTextures) && nb.pageTextures[i]) return nb.pageTextures[i];
+    return nb.texture || "ruled";
+  }
+
   function renderEditor() {
-    try { window.QHubStylusInk?.unmount?.(); } catch {}
+    try { window.StylusInk?.unmount?.(); } catch {}
     const nb = getActive();
     if (!nb) { renderGrid(); return; }
     const totalPages = Math.max(1, Number(nb.pages) || 1);
     state.pageIdx = Math.max(0, Math.min(totalPages - 1, state.pageIdx));
-    const tx = texById(nb.texture);
     const sz = nb.size || "a4";
+    const nextTex = state.nextPageTex || nb.nextPageTex || nb.texture || "ruled";
+    const nextTexObj = texById(nextTex);
     const root = document.getElementById("nbRoot");
+
+    const indices = state.scrollMode
+      ? Array.from({ length: totalPages }, (_, i) => i)
+      : [state.pageIdx];
+
+    const pagesHtml = indices.map(i => {
+      const pTex = texById(getPageTex(nb, i));
+      return `<section class="nb-page-block size-${esc(sz)}" id="nbPgBlock_${i}">
+        <div class="nb-page-hd">
+          <span>Page ${i + 1} / ${totalPages} · ${esc(pTex.label)}</span>
+          <span style="display:inline-flex;gap:5px;align-items:center">
+            <select class="nb-pg-tex-sel" data-pg-tex="${i}" title="Change this page's background" style="height:20px;font-size:9px;padding:0 4px;border:1px solid #e0b24a;background:#18140f;color:#e0b24a">
+              ${TEXTURES.map(t => `<option value="${t.id}"${t.id === pTex.id ? " selected" : ""}>${t.label}</option>`).join("")}
+            </select>
+            ${totalPages > 1 ? `<button type="button" class="nb-btn red" data-pg-del="${i}" style="padding:1px 6px;font-size:9px">🗑</button>` : ""}
+          </span>
+        </div>
+        <div class="nb-page-shell size-${esc(sz)} ${pTex.cls}" id="nbPageShell_${i}">
+          <div class="sh-ink-zone" data-sh-qkey="nb_p_${i}"></div>
+        </div>
+      </section>`;
+    }).join("");
 
     root.innerHTML = `<div class="nb-editor">
       <header class="nb-bar">
         <button type="button" class="nb-btn gold" id="nbBackBtn">← Grid</button>
         <input type="text" class="nb-ed-title" id="nbEdTitle" value="${esc(nb.title)}" aria-label="Notebook title">
-        <button type="button" class="nb-btn dark" id="nbPdfBtn" title="Export current page as PDF">⬇ PDF</button>
+        <button type="button" class="nb-btn ${state.scrollMode ? "gold" : "dark"}" id="nbScrollToggle" title="Toggle vertical scroll vs single page">${state.scrollMode ? "↕ Scroll" : "⇄ Page"}</button>
+        <button type="button" class="nb-btn dark" id="nbPdfBtn" title="Export active page as PDF">⬇ PDF</button>
         <button type="button" class="nb-icon-btn" id="nbMaxBtn" title="Maximize"><svg viewBox="0 0 24 24"><path d="M8 3H3v5M16 3h5v5M3 16v5h5M21 16v5h-5"/></svg></button>
       </header>
       <div class="nb-ed-sub">
-        <button type="button" class="nb-btn" id="nbPrevPg" ${state.pageIdx <= 0 ? "disabled" : ""}>◀</button>
-        <b style="min-width:64px;text-align:center">Pg ${state.pageIdx + 1} / ${totalPages}</b>
-        <button type="button" class="nb-btn" id="nbNextPg" ${state.pageIdx >= totalPages - 1 ? "disabled" : ""}>▶</button>
-        <button type="button" class="nb-btn gold" id="nbAddPg">＋ Page</button>
-        <select id="nbTexSel" title="Paper Texture">
-          ${TEXTURES.map(t => `<option value="${t.id}"${t.id === nb.texture ? " selected" : ""}>${t.label}</option>`).join("")}
-        </select>
+        ${!state.scrollMode ? `<button type="button" class="nb-btn" id="nbPrevPg" ${state.pageIdx <= 0 ? "disabled" : ""}>◀</button>
+        <b style="min-width:60px;text-align:center">Pg ${state.pageIdx + 1}/${totalPages}</b>
+        <button type="button" class="nb-btn" id="nbNextPg" ${state.pageIdx >= totalPages - 1 ? "disabled" : ""}>▶</button>` : `<b style="color:#6b4b08">${totalPages} pg${totalPages === 1 ? "" : "s"}</b>`}
+        <label style="display:inline-flex;align-items:center;gap:4px;font-weight:700">Next Page BG:
+          <select id="nbTexSel" title="Background for newly added pages">
+            ${TEXTURES.map(t => `<option value="${t.id}"${t.id === nextTex ? " selected" : ""}>${t.label}</option>`).join("")}
+          </select>
+        </label>
         <select id="nbSzSel" title="Page Size">
           <option value="a4"${sz === "a4" ? " selected" : ""}>A4</option>
           <option value="tall"${sz === "tall" ? " selected" : ""}>Tall</option>
           <option value="wide"${sz === "wide" ? " selected" : ""}>Wide</option>
         </select>
       </div>
-      <div class="nb-stage">
-        <div class="nb-page-shell size-${esc(sz)} ${tx.cls}" id="nbPageShell">
-          <div class="sh-ink-zone" data-ink-qidx="nb_p_${state.pageIdx}"></div>
-        </div>
+      <div class="nb-stage" id="nbStage">
+        ${pagesHtml}
+        <button type="button" class="nb-add-page-bar" id="nbAddPgBottom">＋ Add Page (${esc(nextTexObj.label)})</button>
       </div>
     </div>`;
 
-    root.querySelector("#nbBackBtn").onclick = () => { try { window.QHubStylusInk?.unmount?.(); } catch {} renderGrid(); };
+    const addNewPage = () => {
+      const cur = getActive();
+      const curTotal = Math.max(1, Number(cur.pages) || 1);
+      const pts = Array.isArray(cur.pageTextures) ? [...cur.pageTextures] : Array.from({ length: curTotal }, () => cur.texture || "ruled");
+      while (pts.length < curTotal) pts.push(cur.texture || "ruled");
+      const chosenTex = state.nextPageTex || cur.nextPageTex || cur.texture || "ruled";
+      pts.push(chosenTex);
+      updateActive({ pages: curTotal + 1, pageTextures: pts, nextPageTex: chosenTex });
+      state.pageIdx = curTotal;
+      renderEditor();
+      requestAnimationFrame(() => document.getElementById(`nbPgBlock_${curTotal}`)?.scrollIntoView({ behavior: "smooth", block: "start" }));
+      toast(`Added Page ${curTotal + 1} (${texById(chosenTex).label})`);
+    };
+
+    root.querySelector("#nbBackBtn").onclick = () => { try { window.StylusInk?.unmount?.(); } catch {} renderGrid(); };
     root.querySelector("#nbMaxBtn").onclick = toggleMax;
     root.querySelector("#nbPdfBtn").onclick = e => exportNotebookPdf(nb, e.currentTarget);
+    root.querySelector("#nbScrollToggle").onclick = () => { state.scrollMode = !state.scrollMode; renderEditor(); };
     root.querySelector("#nbEdTitle").onchange = e => {
       const val = e.target.value.trim();
       if (val) updateActive({ title: val });
     };
-    root.querySelector("#nbPrevPg").onclick = () => { if (state.pageIdx > 0) { state.pageIdx--; renderEditor(); } };
-    root.querySelector("#nbNextPg").onclick = () => { if (state.pageIdx < totalPages - 1) { state.pageIdx++; renderEditor(); } };
-    root.querySelector("#nbAddPg").onclick = () => {
-      const nextPages = totalPages + 1;
-      updateActive({ pages: nextPages });
-      state.pageIdx = nextPages - 1;
-      renderEditor();
-      toast(`Added Page ${nextPages}`);
-    };
+    root.querySelector("#nbPrevPg")?.addEventListener("click", () => { if (state.pageIdx > 0) { state.pageIdx--; renderEditor(); } });
+    root.querySelector("#nbNextPg")?.addEventListener("click", () => { if (state.pageIdx < totalPages - 1) { state.pageIdx++; renderEditor(); } });
+    root.querySelector("#nbAddPgBottom").onclick = addNewPage;
     root.querySelector("#nbTexSel").onchange = e => {
-      const nextTex = e.target.value;
-      updateActive({ texture: nextTex });
-      const sh = root.querySelector("#nbPageShell");
-      TEXTURES.forEach(t => sh.classList.remove(t.cls));
-      sh.classList.add(texById(nextTex).cls);
+      state.nextPageTex = e.target.value;
+      updateActive({ nextPageTex: state.nextPageTex });
+      const ab = root.querySelector("#nbAddPgBottom");
+      if (ab) ab.textContent = `＋ Add Page (${texById(state.nextPageTex).label})`;
     };
     root.querySelector("#nbSzSel").onchange = e => {
       const nextSz = e.target.value;
       updateActive({ size: nextSz });
-      const sh = root.querySelector("#nbPageShell");
-      sh.classList.remove("size-a4", "size-tall", "size-wide");
-      sh.classList.add(`size-${nextSz}`);
+      root.querySelectorAll(".nb-page-block,.nb-page-shell").forEach(sh => {
+        sh.classList.remove("size-a4", "size-tall", "size-wide");
+        sh.classList.add(`size-${nextSz}`);
+      });
     };
+    root.querySelectorAll("[data-pg-tex]").forEach(sel => sel.onchange = e => {
+      const pi = Number(sel.dataset.pgTex);
+      const val = e.target.value;
+      const cur = getActive();
+      const pts = Array.isArray(cur.pageTextures) ? [...cur.pageTextures] : Array.from({ length: totalPages }, () => cur.texture || "ruled");
+      pts[pi] = val;
+      updateActive({ pageTextures: pts });
+      const sh = document.getElementById(`nbPageShell_${pi}`);
+      if (sh) {
+        TEXTURES.forEach(t => sh.classList.remove(t.cls));
+        sh.classList.add(texById(val).cls);
+      }
+      const hdSpan = document.querySelector(`#nbPgBlock_${pi} .nb-page-hd > span`);
+      if (hdSpan) hdSpan.textContent = `Page ${pi + 1} / ${totalPages} · ${texById(val).label}`;
+    });
+    root.querySelectorAll("[data-pg-del]").forEach(btn => btn.onclick = () => {
+      const pi = Number(btn.dataset.pgDel);
+      if (totalPages <= 1) return;
+      if (!confirm(`Delete Page ${pi + 1}?`)) return;
+      const cur = getActive();
+      const pts = Array.isArray(cur.pageTextures) ? [...cur.pageTextures] : Array.from({ length: totalPages }, () => cur.texture || "ruled");
+      pts.splice(pi, 1);
+      updateActive({ pages: totalPages - 1, pageTextures: pts });
+      state.pageIdx = Math.max(0, Math.min(totalPages - 2, state.pageIdx));
+      renderEditor();
+    });
 
     // Mount the 100% identical QHubStylusInk toolbar & engine (never touches StylusHub cards list!)
     requestAnimationFrame(() => {
       try {
-        window.QHubStylusInk?.mount?.(`nb_${nb.id}`);
+        window.StylusInk?.mount?.(`nb_${nb.id}`);
+        // Ensure toolbar is visible when opening a canvas
+        const bar = document.querySelector(".sh-ink-bar");
+        const fab = document.querySelector(".sh-ink-fab");
+        if (!bar && fab) fab.click();
       } catch (err) {
         console.error("StylusInk mount failed:", err);
       }
