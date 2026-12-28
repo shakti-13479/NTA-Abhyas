@@ -488,7 +488,7 @@ export default async function handler(req, res) {
         };
       });
       // Add real local video solutions from questions table (q_video / e_video)
-      const vidRows = e.db.prepare(`SELECT unique_id, question, answer, topic_name, q_video, e_video FROM questions WHERE (q_video IS NOT NULL AND TRIM(q_video) != '') OR (e_video IS NOT NULL AND TRIM(e_video) != '') ORDER BY topic_name, unique_id`).all();
+      const vidRows = e.db.prepare(`SELECT unique_id, question, option_a, option_b, option_c, option_d, answer, explanation, topic_name, q_video, e_video, q_image FROM questions WHERE (q_video IS NOT NULL AND TRIM(q_video) != '') OR (e_video IS NOT NULL AND TRIM(e_video) != '') ORDER BY topic_name, unique_id`).all();
       const stripHtml = s => String(s || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
       for (const vr of vidRows) {
         const uid = String(vr.unique_id);
@@ -497,12 +497,18 @@ export default async function handler(req, res) {
         const ch = meta.chapterName || rawTopic.split(">>")[0].trim() || "General";
         const ti = meta.topicName || rawTopic.split(">>").pop().trim() || ch;
         const vUrl = String(vr.q_video || vr.e_video || "").trim();
-        const stem = stripHtml(vr.question).slice(0, 220);
+        const stem = stripHtml(vr.question);
+        const isBareYt = /^[A-Za-z0-9_-]{11}$/.test(stem.trim());
         // Filter out MemoNEET developer test junk rows (#test, Test(for testing Purpose), "test", "null", "fasdf")
         const isJunk = /^(#?test\b|test\s*\(for testing)/i.test(ch)
           || /^(#?test\b|test\s*\(for testing)/i.test(rawTopic)
           || /^(test|null|q|m|fasdf|dasd|asdsad|faerfsd|dasfds|fadsfadsf)$/i.test(stem.trim());
         if (!vUrl || isJunk) continue;
+        const rawOpts = [vr.option_a, vr.option_b, vr.option_c, vr.option_d].map(stripHtml);
+        const opts = rawOpts.filter(o => o && o.toLowerCase() !== "null");
+        const rawAns = stripHtml(vr.answer);
+        let ansIdx = opts.findIndex(o => o.toLowerCase() === rawAns.toLowerCase());
+        if (ansIdx < 0 && /^[a-d]$/i.test(rawAns)) ansIdx = rawAns.toUpperCase().charCodeAt(0) - 65;
         counts.video++;
         items.push({
           id: `${subj}:vid:${uid}`,
@@ -510,8 +516,11 @@ export default async function handler(req, res) {
           ch,
           ti,
           u: vUrl,
-          q: stem,
-          a: stripHtml(vr.answer).slice(0, 140)
+          q: isBareYt ? "" : stem.slice(0, 600),
+          a: rawAns.slice(0, 180),
+          ...(opts.length >= 2 ? { opts, ai: ansIdx } : {}),
+          ...(vr.q_image ? { qi: String(vr.q_image).trim() } : {}),
+          ...(stripHtml(vr.explanation) ? { ex: stripHtml(vr.explanation).slice(0, 600) } : {})
         });
       }
       // Add real PYQ topic entries (renamed to PYQ — no video required)

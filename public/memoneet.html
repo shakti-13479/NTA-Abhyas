@@ -192,8 +192,18 @@ button,input,select{font:inherit}
 .mn-vid-stage{flex:1;min-height:0;overflow:auto;padding:12px;background:#14110e;display:flex;flex-direction:column;align-items:center;gap:12px}
 .mn-vid-card{width:100%;max-width:860px;background:#1f1a15;border:2px solid #e0b24a;border-radius:10px;overflow:hidden;color:#f5ebd7}
 .mn-vid-card video{display:block;width:100%;max-height:56vh;background:#000}
-.mn-vid-body{padding:12px;font-size:12px;line-height:1.45}
-.mn-vid-ans{margin-top:8px;padding:8px 10px;border:1.5px solid #2e8b4a;background:#14532d;color:#dcfce7;border-radius:6px;font-weight:700}
+.mn-vid-body{padding:14px;font-size:12.5px;line-height:1.5}
+.mn-vid-stem{font:700 13.5px/1.45 "Inter",sans-serif;color:#f5ebd7;margin-bottom:10px}
+.mn-vid-opts{display:flex;flex-direction:column;gap:7px;margin-bottom:10px}
+.mn-vid-opt{display:flex;align-items:flex-start;gap:9px;width:100%;text-align:left;padding:9px 11px;border:1.5px solid rgba(224,178,74,.4);border-radius:7px;background:#26201a;color:#f5ebd7;font:600 12.5px/1.35 "Inter",sans-serif;cursor:pointer;transition:background .12s,border-color .12s}
+.mn-vid-opt:hover:not(:disabled){border-color:#f5c35e;background:#332a1e}
+.mn-vid-opt:disabled{cursor:default}
+.mn-vid-opt b{flex:none;width:22px;height:22px;border-radius:4px;border:1.5px solid currentColor;display:grid;place-items:center;font:800 10.5px "Space Mono",monospace}
+.mn-vid-opt.ok{border-color:#4ade80;background:rgba(22,163,74,.24);color:#dcfce7}
+.mn-vid-opt.bad{border-color:#f87171;background:rgba(220,38,38,.24);color:#fee2e2}
+.mn-vid-ans{margin-top:8px;padding:9px 11px;border:1.5px solid #2e8b4a;background:#14532d;color:#dcfce7;border-radius:6px;font-size:12px;line-height:1.45}
+.mn-vid-ans.err{border-color:#dc2626;background:#450a0a;color:#fecaca}
+.mn-vid-player-wrap{margin-top:12px;border-top:1px dashed rgba(224,178,74,.4);padding-top:10px}
 .mn-hang-empty{padding:10px;text-align:center;font-size:10px;color:#6b6254;width:100%}
 .mn-ret-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 10px;margin-bottom:8px;background:#27201c;color:#f5ebd7;border:2px solid #e0b24a;box-shadow:3px 3px 0 #dcc58f;font:700 10.5px "Space Mono",monospace}
 </style>
@@ -494,7 +504,9 @@ button,input,select{font:inherit}
   }
   function openVideoPlaylistModal(list, startIdx, subjLabel) {
     let idx = Math.max(0, Math.min(list.length - 1, startIdx));
-    let showAns = false;
+    let pickedIdx = -1;
+    let revealed = false;
+    let showVideo = false;
     document.getElementById("mnVideoModal")?.remove();
     const ov = document.createElement("div");
     ov.id = "mnVideoModal";
@@ -502,6 +514,32 @@ button,input,select{font:inherit}
     const draw = () => {
       const it = list[idx];
       const done = Boolean(loadNpcmDone()[it.id]);
+      const opts = Array.isArray(it.opts) ? it.opts : [];
+      const hasOpts = opts.length >= 2;
+      const ansIdx = typeof it.ai === "number" ? it.ai : -1;
+      const answered = pickedIdx >= 0 || revealed || !hasOpts;
+      const isRight = pickedIdx >= 0 && ansIdx >= 0 && pickedIdx === ansIdx;
+      const letters = ["A", "B", "C", "D"];
+      const optsHtml = hasOpts ? `<div class="mn-vid-opts">${opts.map((o, i) => {
+        let cls = "";
+        if (answered) {
+          if (i === ansIdx) cls = " ok";
+          else if (i === pickedIdx && i !== ansIdx) cls = " bad";
+        }
+        return `<button type="button" class="mn-vid-opt${cls}" data-vq-opt="${i}" ${answered ? "disabled" : ""}><b>${letters[i] || i + 1}</b><span>${esc(o)}</span></button>`;
+      }).join("")}</div>` : "";
+      const feedbackHtml = answered ? `
+        <div class="mn-vid-ans${pickedIdx >= 0 && !isRight ? " err" : ""}">
+          ${pickedIdx >= 0 ? (isRight ? "<b>✓ Correct!</b>" : `<b>✕ Wrong!</b> Correct option: <b>${letters[ansIdx] || ""}</b>`) : (it.a ? `<b>Answer:</b> ${esc(it.a)}` : "<b>Ready to watch solution!</b>")}
+          ${it.ex ? `<div style="margin-top:6px;font-weight:400;opacity:.92">${esc(it.ex)}</div>` : ""}
+        </div>
+        <div style="margin-top:10px;display:flex;gap:6px;flex-wrap:wrap">
+          <button type="button" class="mn-btn gold" id="vpToggleVid">${showVideo ? "Hide Video Solution" : "▶ Watch Video Solution"}</button>
+        </div>
+        ${showVideo ? `<div class="mn-vid-player-wrap"><video controls autoplay playsinline preload="metadata" src="${esc(it.u)}"></video></div>` : ""}
+      ` : `<div style="display:flex;gap:6px;flex-wrap:wrap">
+        <button type="button" class="mn-btn dark" id="vpRevealBtn">Reveal Answer & Video</button>
+      </div>`;
       ov.innerHTML = `
         <div class="npcm-player-hd">
           <b>🎬 ${esc(it.ch)} <small style="color:#d6cbb8;font-weight:500">· ${esc(it.ti)} (${idx + 1}/${list.length})</small></b>
@@ -514,21 +552,29 @@ button,input,select{font:inherit}
         </div>
         <div class="mn-vid-stage">
           <div class="mn-vid-card">
-            <video controls autoplay playsinline preload="metadata" src="${esc(it.u)}"></video>
             <div class="mn-vid-body">
-              <div style="font-weight:700;color:#fde68a;margin-bottom:4px">Topic / Question</div>
-              <div>${esc((it.q && !/^[A-Za-z0-9_-]{11}$/.test(it.q.trim())) ? it.q : (it.ti || "Video Solution"))}</div>
-              ${it.a ? `<div style="margin-top:8px"><button type="button" class="mn-btn gold" id="vpAnsBtn">${showAns ? "Hide Answer" : "Show Answer"}</button></div>${showAns ? `<div class="mn-vid-ans">Answer: ${esc(it.a)}</div>` : ""}` : ""}
+              <div class="mn-vid-stem">${esc(it.q || it.ti || "Video Solution")}</div>
+              ${it.qi ? `<div style="margin-bottom:10px;text-align:center"><img src="${esc(it.qi)}" alt="Question diagram" style="max-width:100%;max-height:240px;border-radius:6px;background:#fff;padding:4px"></div>` : ""}
+              ${optsHtml}
+              ${feedbackHtml}
             </div>
           </div>
         </div>
       `;
-      ov.querySelector("#vpPrev")?.addEventListener("click", () => { if (idx > 0) { idx--; showAns = false; draw(); } });
-      ov.querySelector("#vpNext")?.addEventListener("click", () => { if (idx < list.length - 1) { idx++; showAns = false; draw(); } });
-      ov.querySelector("#vpAnsBtn")?.addEventListener("click", () => { showAns = !showAns; draw(); });
+      ov.querySelectorAll("[data-vq-opt]").forEach(btn => {
+        btn.onclick = () => {
+          pickedIdx = Number(btn.dataset.vqOpt);
+          revealed = true;
+          draw();
+        };
+      });
+      ov.querySelector("#vpRevealBtn")?.addEventListener("click", () => { revealed = true; draw(); });
+      ov.querySelector("#vpToggleVid")?.addEventListener("click", () => { showVideo = !showVideo; draw(); });
+      ov.querySelector("#vpPrev")?.addEventListener("click", () => { if (idx > 0) { idx--; pickedIdx = -1; revealed = false; showVideo = false; draw(); } });
+      ov.querySelector("#vpNext")?.addEventListener("click", () => { if (idx < list.length - 1) { idx++; pickedIdx = -1; revealed = false; showVideo = false; draw(); } });
       ov.querySelector("#vpDone")?.addEventListener("click", () => {
         const now = toggleNpcmDone(it.id);
-        toast(now ? "✓ Video marked Done!" : "Unmarked video");
+        toast(now ? "✓ Marked Done!" : "Unmarked");
         draw();
       });
       ov.querySelector("#vpClose")?.addEventListener("click", () => {
@@ -1065,9 +1111,6 @@ button,input,select{font:inherit}
       }
       if (byType.crossword.length) {
         items.push({ kind: "crossword", icon: "🧩", label: "Crossword", sub: `${byType.crossword.length} play`, entries: byType.crossword, dot: dotStateForEntries(byType.crossword) });
-      }
-      if (byType.video.length) {
-        items.push({ kind: "video", icon: "🎬", label: "Videos", sub: `${byType.video.length} vids`, entries: byType.video, dot: dotStateForEntries(byType.video) });
       }
       if (byType.pyq_video.length) {
         const qCnt = byType.pyq_video.reduce((s, it) => s + (Number(it.c) || 0), 0);
