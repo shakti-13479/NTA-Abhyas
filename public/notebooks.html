@@ -12,9 +12,10 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
 html,body{margin:0;min-height:100dvh;color:var(--ink);font:12px/1.45 "Space Mono","Courier New",monospace;background-color:var(--bg);background-image:linear-gradient(rgba(30,26,23,.045) 1px,transparent 1px),linear-gradient(90deg,rgba(30,26,23,.045) 1px,transparent 1px);background-size:16px 16px;display:flex;flex-direction:column}
+body.nb-in-editor{height:100dvh;overflow:hidden}
 button,input,select{font:inherit}
 /* Slim Header */
-.nb-bar{position:sticky;top:0;z-index:40;display:flex;align-items:center;gap:8px;min-height:38px;padding:4px 10px;background:#27201c;color:#e0b24a;border-bottom:2px solid #e0b24a;box-shadow:2px 2px 0 #1e1a17;flex-wrap:wrap}
+.nb-bar{position:sticky;top:0;z-index:40;display:flex;align-items:center;gap:8px;min-height:38px;padding:4px 10px;background:#27201c;color:#e0b24a;border-bottom:2px solid #e0b24a;box-shadow:2px 2px 0 #1e1a17;flex-wrap:wrap;flex:none}
 .nb-bar>b{font:800 12px "Inter",sans-serif;letter-spacing:.04em;flex:1;min-width:120px}
 .nb-badge{display:inline-flex;align-items:center;justify-content:center;min-width:26px;height:26px;padding:0 7px;border:1.5px solid #e0b24a;background:#27201c;color:#e0b24a;font:800 10.5px/1 "Space Mono",monospace}
 .nb-icon-btn{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;padding:3px;border:1.5px solid #e0b24a;background:#27201c;color:#e0b24a;cursor:pointer;flex:none}
@@ -39,9 +40,10 @@ button,input,select{font:inherit}
 @media(max-width:440px){.nb-grid{grid-template-columns:1fr}}
 .nb-card{border:2px solid #1e1a17;background:#fffaf0;box-shadow:4px 4px 0 #dcc58f;display:flex;flex-direction:column;overflow:hidden;cursor:pointer;transition:transform .1s,box-shadow .1s}
 .nb-card:hover{transform:translate(-1px,-1px);box-shadow:5px 5px 0 #1e1a17}
-.nb-card-prev{position:relative;height:126px;border-bottom:2px solid #1e1a17;overflow:hidden}
-.nb-card-tag{position:absolute;top:7px;left:7px;padding:2px 6px;border:1.5px solid #1e1a17;background:#27201c;color:#e0b24a;font:800 8.5px "Space Mono",monospace;text-transform:uppercase}
-.nb-card-acts{position:absolute;top:6px;right:6px;display:flex;gap:4px}
+.nb-card-prev{position:relative;height:132px;border-bottom:2px solid #1e1a17;overflow:hidden}
+.nb-card-thumb-cv{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none;z-index:1;transform:translateZ(0)}
+.nb-card-tag{position:absolute;top:7px;left:7px;z-index:2;padding:2px 6px;border:1.5px solid #1e1a17;background:#27201c;color:#e0b24a;font:800 8.5px "Space Mono",monospace;text-transform:uppercase}
+.nb-card-acts{position:absolute;top:6px;right:6px;z-index:2;display:flex;gap:4px}
 .nb-card-act{width:24px;height:24px;padding:0;display:grid;place-items:center;border:1.5px solid #1e1a17;background:rgba(255,250,240,.92);color:#1e1a17;font-size:11px;cursor:pointer}
 .nb-card-act.del{color:#b3261e;border-color:#b3261e;background:#fff5f3}
 .nb-card-body{padding:8px 10px;display:flex;flex-direction:column;gap:3px}
@@ -52,19 +54,59 @@ button,input,select{font:inherit}
 .nb-add-card:hover{background:#fcf1cf;transform:translate(-1px,-1px);border-color:#1e1a17}
 .nb-add-plus{width:46px;height:46px;border-radius:50%;border:2.5px solid #1e1a17;background:#e0b24a;color:#1e1a17;display:grid;place-items:center;font:800 26px/1 "Space Mono",monospace;box-shadow:2px 2px 0 #1e1a17}
 /* Full-Screen Canvas Editor */
-.nb-editor{display:flex;flex-direction:column;flex:1;min-height:0}
-.nb-ed-sub{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:5px 10px;background:#f4eddc;border-bottom:2px solid #1e1a17;font-size:10px}
+.nb-editor{display:flex;flex-direction:column;flex:1;min-height:0;height:100dvh;overflow:hidden}
+.nb-ed-sub{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:5px 10px;background:#f4eddc;border-bottom:2px solid #1e1a17;font-size:10px;flex:none;z-index:35;box-shadow:0 2px 6px rgba(30,26,23,.12)}
 .nb-ed-sub select{height:26px;padding:0 6px;border:1.5px solid #1e1a17;background:#fffaf0;color:#1e1a17;font:700 10px "Space Mono",monospace}
+.nb-ed-sub-r{margin-left:auto;display:inline-flex;align-items:center;gap:6px}
+.nb-pg-grid-btn{display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 9px;border:2px solid #1e1a17;background:#fffaf0;color:#1e1a17;font:800 10px "Space Mono",monospace;cursor:pointer;box-shadow:2px 2px 0 #1e1a17}
+.nb-pg-grid-btn:hover{background:#e0b24a}
+.nb-pg-grid-btn svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2.2}
 .nb-ed-title{background:transparent;border:0;border-bottom:1.5px dashed rgba(224,178,74,.65);color:#f5ebd7;font:800 13px "Inter",sans-serif;padding:2px 4px;flex:1;min-width:120px;outline:none}
-.nb-stage{flex:1;overflow:auto;padding:14px 12px 110px;display:flex;flex-direction:column;align-items:center;gap:18px;-webkit-overflow-scrolling:touch}
-.nb-page-block{width:100%;max-width:920px;display:flex;flex-direction:column;gap:0}
+.nb-stage{flex:1;min-height:0;overflow:auto;padding:14px 12px 110px;display:flex;flex-direction:column;align-items:center;gap:18px;-webkit-overflow-scrolling:touch}
+.nb-page-block{width:100%;max-width:920px;display:flex;flex-direction:column;gap:0;border:2px solid #1e1a17;box-shadow:6px 6px 0 rgba(30,26,23,.25);background:#fffaf0}
 .nb-page-block.size-wide{max-width:1260px}
-.nb-page-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 9px;background:#27201c;color:#e0b24a;border:2px solid #1e1a17;border-bottom:0;font:800 9.5px "Space Mono",monospace}
-.nb-page-shell{width:100%;border:2px solid #1e1a17;box-shadow:6px 6px 0 rgba(30,26,23,.25);position:relative;overflow:hidden}
-.nb-page-shell .sh-ink-zone{width:100%;min-height:1120px;margin:0;padding:0;border:0;position:relative;display:block}
+.nb-page-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 9px;background:#27201c;color:#e0b24a;border-bottom:2px solid #1e1a17;font:800 9.5px "Space Mono",monospace}
+/* Independent Extra Pad Row (completely separate canvas from page below!) */
+.nb-xpad-wrap{width:100%;background:#f7f2e5;border-bottom:2px solid #1e1a17;position:relative;overflow:hidden;flex:none}
+.nb-xpad-launcher{display:flex;align-items:center;gap:7px;padding:6px 10px;font:800 10px "Space Mono",monospace;color:#5c4b2c}
+.nb-xpad-pill{border:1.5px solid #1e1a17;background:#fffaf0;color:#1e1a17;padding:2px 10px;border-radius:999px;font:800 9.5px "Space Mono",monospace;cursor:pointer}
+.nb-xpad-pill:hover{background:#e0b24a}
+.nb-xpad-collapsed{width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 10px;border:0;background:linear-gradient(90deg,#f6ecd2,#efe0b8);color:#27201c;font:800 10px "Space Mono",monospace;cursor:pointer}
+.nb-xpad-collapsed:hover{background:#e0b24a}
+.nb-xpad-badge{padding:1px 6px;border:1px solid #1e1a17;background:#27201c;color:#e0b24a;font:800 8.5px "Space Mono",monospace;border-radius:4px}
+.nb-xpad-open{position:relative;width:100%;overflow:hidden;border-top:0}
+.nb-xpad-open.pat-ruled{background-color:#fffdf6;background-image:linear-gradient(90deg,transparent 48px,#e07a70 48px,#e07a70 49.5px,transparent 49.5px),repeating-linear-gradient(180deg,transparent 0 27px,#cbd5e1 27px,#cbd5e1 28px)}
+.nb-xpad-open.pat-unruled{background-color:#fffdf6}
+.nb-xpad-open .sh-ink-zone{width:100%;height:100%;min-height:100%;margin:0;padding:0;border:0;position:relative;display:block;overflow:hidden}
+.nb-xpad-tag{position:absolute;top:5px;left:8px;z-index:8;pointer-events:none;padding:1px 6px;border:1px solid rgba(30,26,23,.25);background:rgba(39,32,28,.82);color:#e0b24a;font:800 8.5px "Space Mono",monospace;border-radius:3px}
+.nb-xpad-acts{position:absolute;top:5px;right:6px;z-index:12;display:flex;gap:4px}
+.nb-xpad-ibtn{height:24px;padding:0 7px;border:1.5px solid #1e1a17;background:rgba(255,250,240,.94);color:#1e1a17;font:800 9.5px "Space Mono",monospace;cursor:pointer;display:inline-flex;align-items:center;gap:3px;box-shadow:1px 1px 0 #1e1a17}
+.nb-xpad-ibtn.del{color:#b3261e;border-color:#b3261e;background:#fff5f3}
+.nb-xpad-ibtn:hover{background:#e0b24a;color:#1e1a17}
+.nb-xpad-resize{width:100%;height:12px;background:#ebe1c8;border-top:1.5px dashed rgba(30,26,23,.35);display:grid;place-items:center;cursor:ns-resize;touch-action:none;user-select:none}
+.nb-xpad-resize::before{content:"";width:44px;height:3px;border-radius:2px;background:#8a6418;opacity:.75}
+/* Hide stylus-ink's built-in scratch pad inside Notes Canvas zones so Extra Pad & Page stay 100% separate */
+.nb-page-shell .sh-pad-launcher,.nb-page-shell .sh-pad-collapsed,.nb-page-shell .sh-scratch-pad,.nb-page-shell .sh-pad-resize-edge,
+.nb-xpad-open .sh-pad-launcher,.nb-xpad-open .sh-pad-collapsed,.nb-xpad-open .sh-scratch-pad,.nb-xpad-open .sh-pad-resize-edge{display:none!important}
+.nb-page-shell{width:100%;border:0;position:relative;overflow:hidden;isolation:isolate}
+.nb-page-shell .sh-ink-zone{width:100%;min-height:1120px;margin:0;padding:0;border:0;position:relative;display:block;overflow:hidden}
 .nb-page-shell.size-a4 .sh-ink-zone{min-height:1120px}
 .nb-page-shell.size-tall .sh-ink-zone{min-height:2200px}
 .nb-page-shell.size-wide .sh-ink-zone{min-height:760px}
+/* Pages Overview Modal (Apple Notes / GoodNotes style) */
+.nb-ov-modal{width:100%;max-width:860px;max-height:86dvh;display:flex;flex-direction:column;background:#18140f;border:2px solid #e0b24a;color:#f5ebd7;box-shadow:0 24px 60px rgba(0,0,0,.85);overflow:hidden}
+.nb-ov-grid{padding:14px;display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:12px;overflow:auto;flex:1;-webkit-overflow-scrolling:touch}
+.nb-ov-card{border:2px solid rgba(224,178,74,.38);background:#221d18;overflow:hidden;cursor:pointer;display:flex;flex-direction:column;transition:transform .1s,border-color .1s}
+.nb-ov-card:hover{transform:translateY(-2px);border-color:#e0b24a}
+.nb-ov-card.cur{border-color:#f5c35e;box-shadow:0 0 0 2px rgba(224,178,74,.55)}
+.nb-ov-prev{position:relative;aspect-ratio:3/4;overflow:hidden;border-bottom:1.5px solid rgba(224,178,74,.3)}
+.nb-ov-prev img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:top;display:block;pointer-events:none;z-index:1}
+.nb-ov-num{position:absolute;top:5px;left:5px;z-index:2;padding:1px 6px;background:rgba(24,20,15,.88);color:#e0b24a;border:1px solid #e0b24a;font:800 9.5px "Space Mono",monospace}
+.nb-ov-pad-dot{position:absolute;bottom:5px;left:5px;z-index:2;padding:1px 5px;background:rgba(37,99,235,.9);color:#fff;font:800 8px "Space Mono",monospace;border-radius:3px}
+.nb-ov-del{position:absolute;top:5px;right:5px;z-index:2;width:22px;height:22px;border:1px solid #b3261e;background:#fff5f3;color:#b3261e;font:800 11px/1 "Space Mono",monospace;cursor:pointer;display:grid;place-items:center}
+.nb-ov-ft{padding:5px 7px;display:flex;align-items:center;justify-content:space-between;font:700 9px "Space Mono",monospace;color:#e8dcc2}
+.nb-ov-add{border:2px dashed #e0b24a;background:rgba(224,178,74,.08);color:#e0b24a;min-height:190px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;cursor:pointer;font:800 11px "Space Mono",monospace}
+.nb-ov-add:hover{background:rgba(224,178,74,.18)}
 .nb-add-page-bar{width:100%;max-width:920px;display:flex;align-items:center;justify-content:center;gap:8px;padding:12px;border:2.5px dashed #8a6418;background:rgba(255,250,240,.85);color:#6b4b08;font:800 11.5px "Space Mono",monospace;cursor:pointer;box-shadow:3px 3px 0 #dcc58f;flex:none}
 .nb-add-page-bar:hover{background:#fcf1cf;border-color:#1e1a17}
 /* Crisp Pure-CSS Paper Textures */
@@ -154,10 +196,165 @@ button,input,select{font:inherit}
   function deleteBook(id) {
     const list = loadBooks().filter(b => b.id !== id);
     saveBooks(list);
+    try { window.StylusInk?.clearCardInk?.(`nb_${id}`); } catch {}
     try { parent.CloudSync?.scheduleDeleteStylusSnap?.(`nb_${id}`); } catch {}
-    try { indexedDB.open("shStylusSnapsV1").onsuccess = e => { try { const tx = e.target.result.transaction("snaps", "readwrite"); tx.objectStore("snaps").delete(`nb_${id}`); tx.objectStore("snaps").delete(`qhubStylusHubSnapV1:nb_${id}`); } catch {} }; } catch {}
+    try {
+      const req = indexedDB.open("shStylusInkV1", 1);
+      req.onsuccess = e => {
+        try {
+          const db = e.target.result;
+          if (!db.objectStoreNames.contains("questions")) return;
+          const tx = db.transaction("questions", "readwrite");
+          const st = tx.objectStore("questions");
+          const c = st.openCursor();
+          const pref = `nb_${id}::`;
+          c.onsuccess = ev => {
+            const cur = ev.target.result;
+            if (!cur) return;
+            if (String(cur.key || "").startsWith(pref)) st.delete(cur.key);
+            cur.continue();
+          };
+        } catch {}
+      };
+    } catch {}
     toast("Notebook deleted.");
     renderGrid();
+  }
+
+  // ===== Lightweight Thumbnail Reader (reads shStylusInkV1 directly) =====
+  let _inkDbP = null;
+  function openInkDb() {
+    if (_inkDbP) return _inkDbP;
+    _inkDbP = new Promise(resolve => {
+      if (!window.indexedDB) return resolve(null);
+      try {
+        const req = indexedDB.open("shStylusInkV1", 1);
+        req.onupgradeneeded = () => {
+          const db = req.result;
+          if (!db.objectStoreNames.contains("questions")) db.createObjectStore("questions", { keyPath: "key" });
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => resolve(null);
+      } catch { resolve(null); }
+    });
+    return _inkDbP;
+  }
+  async function readInkRow(key) {
+    const db = await openInkDb();
+    if (!db || !db.objectStoreNames.contains("questions")) return null;
+    return new Promise(resolve => {
+      try {
+        const tx = db.transaction("questions", "readonly");
+        const r = tx.objectStore("questions").get(key);
+        r.onsuccess = () => resolve(r.result || null);
+        r.onerror = () => resolve(null);
+      } catch { resolve(null); }
+    });
+  }
+  async function deleteInkKey(key) {
+    const db = await openInkDb();
+    if (!db || !db.objectStoreNames.contains("questions")) return;
+    try {
+      const tx = db.transaction("questions", "readwrite");
+      tx.objectStore("questions").delete(key);
+    } catch {}
+    try { parent.CloudSync?.markInkDirty?.(key, null, true); } catch {}
+  }
+  function drawStrokesToImg(imgEl, strokes, wCss, hCss, srcWRef) {
+    if (!imgEl || !Array.isArray(strokes) || !strokes.length) return;
+    const cw = Math.max(120, Math.round(wCss || 240));
+    const ch = Math.max(90, Math.round(hCss || 140));
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const cv = document.createElement("canvas");
+    cv.width = Math.round(cw * dpr);
+    cv.height = Math.round(ch * dpr);
+    const ctx = cv.getContext("2d");
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, cw, ch);
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    const scale = cw / (srcWRef || 1);
+    for (const s of strokes) {
+      if (!s) continue;
+      const color = s.color || "#1d4ed8";
+      ctx.save();
+      if ((s.type === "pen" || s.type === "highlighter" || s.type === "stroke") && Array.isArray(s.pts) && s.pts.length) {
+        ctx.strokeStyle = color;
+        ctx.globalAlpha = s.type === "highlighter" || s.kind === "highlighter" ? (Number(s.opacity) || 0.36) : 1;
+        ctx.lineWidth = Math.max(1.2, (Number(s.size) || 3) * (cw / (Number(s.refW) || 820)));
+        ctx.beginPath();
+        const p0 = s.pts[0];
+        const x0 = (Array.isArray(p0) ? p0[0] : p0.x) * scale;
+        const y0 = (Array.isArray(p0) ? p0[1] : p0.y) * scale;
+        ctx.moveTo(x0, y0);
+        for (let k = 1; k < s.pts.length; k++) {
+          const pk = s.pts[k];
+          ctx.lineTo((Array.isArray(pk) ? pk[0] : pk.x) * scale, (Array.isArray(pk) ? pk[1] : pk.y) * scale);
+        }
+        if (s.pts.length === 1) ctx.lineTo(x0 + 0.5, y0 + 0.5);
+        ctx.stroke();
+      } else if (s.type === "shape") {
+        const sk = s.kind || s.shape || "line";
+        const x1 = (Number(s.x1) || 0) * scale, y1 = (Number(s.y1) || 0) * scale;
+        const x2 = (Number(s.x2) || 0) * scale, y2 = (Number(s.y2) || 0) * scale;
+        ctx.strokeStyle = color;
+        ctx.lineWidth = Math.max(1.1, (Number(s.size) || 2.5) * (cw / (Number(s.refW) || 820)));
+        if (sk === "rect") ctx.strokeRect(Math.min(x1, x2), Math.min(y1, y2), Math.abs(x2 - x1), Math.abs(y2 - y1));
+        else if (sk === "circle") {
+          ctx.beginPath();
+          ctx.ellipse((x1 + x2) / 2, (y1 + y2) / 2, Math.abs(x2 - x1) / 2, Math.abs(y2 - y1) / 2, 0, 0, Math.PI * 2);
+          ctx.stroke();
+        } else {
+          ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+        }
+      } else if (s.type === "text" && s.text) {
+        const x = (Number(s.x) || 0) * scale, y = (Number(s.y) || 0) * scale;
+        ctx.fillStyle = color;
+        ctx.font = `700 ${Math.max(6, Math.round((Number(s.size) || 12) * (cw / (Number(s.refW) || 820))))}px sans-serif`;
+        ctx.fillText(String(s.text).slice(0, 28), x, y + 8);
+      } else if (s.type === "tape") {
+        ctx.strokeStyle = s.color || "#eab308";
+        ctx.lineWidth = Math.max(2, (Number(s.height) || 22) * (cw / (Number(s.refW) || 820)));
+        if (Array.isArray(s.pts) && s.pts.length >= 2) {
+          ctx.beginPath();
+          ctx.moveTo(s.pts[0][0] * scale, s.pts[0][1] * scale);
+          for (let k = 1; k < s.pts.length; k++) ctx.lineTo(s.pts[k][0] * scale, s.pts[k][1] * scale);
+          ctx.stroke();
+        } else {
+          const x1 = (Number(s.x1) || 0) * scale, y1 = (Number(s.y1) || 0) * scale;
+          const x2 = (Number(s.x2) || 0) * scale, y2 = (Number(s.y2) || 0) * scale;
+          ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+        }
+      }
+      ctx.restore();
+    }
+    try {
+      imgEl.src = cv.toDataURL("image/png");
+      imgEl.hidden = false;
+    } catch {}
+  }
+  function hydrateGridThumbs(root) {
+    root.querySelectorAll("img[data-nb-thumb]").forEach(async img => {
+      const id = img.dataset.nbThumb;
+      const row = await readInkRow(`nb_${id}::p_0`);
+      if (row && Array.isArray(row.strokes) && row.strokes.length) {
+        const r = img.parentElement?.getBoundingClientRect?.();
+        drawStrokesToImg(img, row.strokes, r?.width || 250, r?.height || 132, 1);
+      }
+    });
+  }
+  function getPagePad(nb, i) {
+    if (nb && Array.isArray(nb.pagePads) && nb.pagePads[i] && typeof nb.pagePads[i] === "object") {
+      return nb.pagePads[i];
+    }
+    return null;
+  }
+  function setPagePad(nb, i, val) {
+    const total = Math.max(1, Number(nb.pages) || 1);
+    const pads = Array.isArray(nb.pagePads) ? [...nb.pagePads] : Array.from({ length: total }, () => null);
+    while (pads.length < total) pads.push(null);
+    pads[i] = val;
+    return updateActive({ pagePads: pads });
   }
 
   function openCreateModal() {
@@ -233,13 +430,14 @@ button,input,select{font:inherit}
   }
 
   function renderGrid() {
+    document.body.classList.remove("nb-in-editor");
     try { window.StylusInk?.unmount?.(); } catch {}
     state.view = "grid";
     const root = document.getElementById("nbRoot");
     const books = loadBooks();
     const q = state.search.trim().toLowerCase();
     const filtered = books.filter(b => {
-      if (state.filterTex !== "all" && b.texture !== state.filterTex) return false;
+      if (state.filterTex !== "all" && getPageTex(b, 0) !== state.filterTex && b.texture !== state.filterTex) return false;
       if (q && !String(b.title || "").toLowerCase().includes(q)) return false;
       return true;
     });
@@ -248,10 +446,11 @@ button,input,select{font:inherit}
       ...TEXTURES.map(t => `<button type="button" class="nb-chip${state.filterTex === t.id ? " on" : ""}" data-nb-f="${t.id}">${t.label}</button>`)
     ].join("");
     const cardsHtml = filtered.map(b => {
-      const tx = texById(b.texture);
+      const tx = texById(getPageTex(b, 0));
       const dt = new Date(b.updatedAt || b.createdAt || Date.now()).toLocaleDateString();
       return `<article class="nb-card" data-nb-open="${esc(b.id)}">
         <div class="nb-card-prev ${tx.cls}">
+          <img class="nb-card-thumb-cv" data-nb-thumb="${esc(b.id)}" alt="" hidden>
           <span class="nb-card-tag">${esc(tx.label)}</span>
           <div class="nb-card-acts" onclick="event.stopPropagation()">
             <button type="button" class="nb-card-act" data-nb-ren="${esc(b.id)}" title="Rename">✎</button>
@@ -307,6 +506,7 @@ button,input,select{font:inherit}
     root.querySelectorAll("[data-nb-del]").forEach(b => b.onclick = () => {
       if (confirm("Delete this notebook and all its pages?")) deleteBook(b.dataset.nbDel);
     });
+    hydrateGridThumbs(root);
   }
 
   async function ensureJsPdf() {
@@ -329,9 +529,10 @@ button,input,select{font:inherit}
     btn.textContent = "PDF…";
     try {
       const JsPDF = await ensureJsPdf();
-      const cv = document.querySelector(".sh-ink-zone .sh-ink-canvas");
-      const tx = texById(nb.texture);
-      const zone = document.querySelector(".sh-ink-zone");
+      const shell = document.getElementById(`nbPageShell_${state.pageIdx}`) || document.querySelector(".nb-page-shell");
+      const cv = shell?.querySelector(".sh-ink-canvas");
+      const tx = texById(getPageTex(nb, state.pageIdx));
+      const zone = shell?.querySelector(".sh-ink-zone");
       const w = zone?.clientWidth || 900;
       const h = zone?.clientHeight || 1120;
       const flat = document.createElement("canvas");
@@ -358,7 +559,94 @@ button,input,select{font:inherit}
     return nb.texture || "ruled";
   }
 
+  function openPagesOverview() {
+    document.getElementById("nbPagesOvModal")?.remove();
+    const nb = getActive();
+    if (!nb) return;
+    const totalPages = Math.max(1, Number(nb.pages) || 1);
+    const nextTex = state.nextPageTex || nb.nextPageTex || nb.texture || "ruled";
+    const ov = document.createElement("div");
+    ov.id = "nbPagesOvModal";
+    ov.className = "nb-modal-ov";
+    const cards = Array.from({ length: totalPages }, (_, i) => {
+      const pTex = texById(getPageTex(nb, i));
+      const pad = getPagePad(nb, i);
+      const isCur = i === state.pageIdx;
+      return `<div class="nb-ov-card${isCur ? " cur" : ""}" data-ov-go="${i}">
+        <div class="nb-ov-prev ${pTex.cls}">
+          <img data-ov-thumb="${i}" alt="" hidden>
+          <span class="nb-ov-num">${i + 1}</span>
+          ${pad ? `<span class="nb-ov-pad-dot">PAD</span>` : ""}
+          ${totalPages > 1 ? `<button type="button" class="nb-ov-del" data-ov-del="${i}" title="Delete page ${i + 1}">×</button>` : ""}
+        </div>
+        <div class="nb-ov-ft"><span>Page ${i + 1}</span><span style="color:#e0b24a">${esc(pTex.label)}</span></div>
+      </div>`;
+    }).join("");
+    ov.innerHTML = `<div class="nb-ov-modal" role="dialog" aria-modal="true" aria-label="All pages overview">
+      <div class="nb-modal-hd">
+        <span>⊞ ALL PAGES · ${esc(nb.title)} (${totalPages})</span>
+        <button type="button" class="nb-btn red" id="nbOvClose" style="padding:2px 8px">×</button>
+      </div>
+      <div class="nb-ov-grid">
+        ${cards}
+        <button type="button" class="nb-ov-add" id="nbOvAdd">
+          <span style="font-size:26px;line-height:1">＋</span>
+          <span>Add Page</span>
+          <small style="opacity:.75">${esc(texById(nextTex).label)}</small>
+        </button>
+      </div>
+    </div>`;
+    document.body.appendChild(ov);
+    ov.onclick = e => { if (e.target === ov) ov.remove(); };
+    ov.querySelector("#nbOvClose").onclick = () => ov.remove();
+    ov.querySelector("#nbOvAdd").onclick = () => {
+      ov.remove();
+      document.getElementById("nbAddPgBottom")?.click();
+    };
+    ov.querySelectorAll("[data-ov-del]").forEach(btn => btn.onclick = e => {
+      e.stopPropagation();
+      const pi = Number(btn.dataset.ovDel);
+      if (totalPages <= 1) return;
+      if (!confirm(`Delete Page ${pi + 1}?`)) return;
+      const cur = getActive();
+      const pts = Array.isArray(cur.pageTextures) ? [...cur.pageTextures] : Array.from({ length: totalPages }, () => cur.texture || "ruled");
+      const pads = Array.isArray(cur.pagePads) ? [...cur.pagePads] : Array.from({ length: totalPages }, () => null);
+      pts.splice(pi, 1);
+      pads.splice(pi, 1);
+      updateActive({ pages: totalPages - 1, pageTextures: pts, pagePads: pads });
+      state.pageIdx = Math.max(0, Math.min(totalPages - 2, state.pageIdx));
+      ov.remove();
+      renderEditor();
+    });
+    ov.querySelectorAll("[data-ov-go]").forEach(card => card.onclick = () => {
+      const pi = Number(card.dataset.ovGo);
+      state.pageIdx = pi;
+      ov.remove();
+      if (state.scrollMode) {
+        const target = document.getElementById(`nbPgBlock_${pi}`);
+        if (target) target.scrollIntoView({ behavior: "smooth", block: "start" });
+      } else {
+        renderEditor();
+      }
+    });
+    // Render live page thumbnails into lightweight <img> (always renders sharply on WebView & mobile)
+    ov.querySelectorAll("img[data-ov-thumb]").forEach(async img => {
+      const i = Number(img.dataset.ovThumb);
+      const row = await readInkRow(`nb_${nb.id}::p_${i}`);
+      if (row && Array.isArray(row.strokes) && row.strokes.length) {
+        const r = img.parentElement?.getBoundingClientRect?.();
+        drawStrokesToImg(img, row.strokes, r?.width || 160, r?.height || 214, 1);
+        return;
+      }
+      const liveCv = document.querySelector(`#nbPageShell_${i} .sh-ink-canvas`);
+      if (liveCv && liveCv.width > 0 && liveCv.height > 0) {
+        try { img.src = liveCv.toDataURL("image/png"); img.hidden = false; } catch {}
+      }
+    });
+  }
+
   function renderEditor() {
+    document.body.classList.add("nb-in-editor");
     try { window.StylusInk?.unmount?.(); } catch {}
     const nb = getActive();
     if (!nb) { renderGrid(); return; }
@@ -375,6 +663,41 @@ button,input,select{font:inherit}
 
     const pagesHtml = indices.map(i => {
       const pTex = texById(getPageTex(nb, i));
+      const pad = getPagePad(nb, i);
+      const padKey = `nb_${nb.id}::pad_${i}`;
+      const pageKey = `nb_${nb.id}::p_${i}`;
+      let xpadHtml = "";
+      if (!pad) {
+        xpadHtml = `<div class="nb-xpad-wrap" data-xpad-idx="${i}">
+          <div class="nb-xpad-launcher">
+            <span>Pads :</span>
+            <button type="button" class="nb-xpad-pill" data-xpad-open="${i}" data-xpad-pat="ruled">Ruled</button>
+            <button type="button" class="nb-xpad-pill" data-xpad-open="${i}" data-xpad-pat="unruled">Unruled</button>
+          </div>
+        </div>`;
+      } else if (pad.collapsed) {
+        xpadHtml = `<div class="nb-xpad-wrap" data-xpad-idx="${i}">
+          <button type="button" class="nb-xpad-collapsed" data-xpad-expand="${i}" title="Expand independent extra pad">
+            <span>▾ extra Pad <span style="opacity:.65;font-weight:700">· independent canvas</span></span>
+            <span class="nb-xpad-badge">${esc((pad.pattern || "ruled").toUpperCase())}</span>
+          </button>
+        </div>`;
+      } else {
+        const ph = Math.max(120, Math.min(900, Number(pad.h) || 260));
+        const pPat = pad.pattern === "unruled" ? "unruled" : "ruled";
+        xpadHtml = `<div class="nb-xpad-wrap" data-xpad-idx="${i}">
+          <div class="nb-xpad-open pat-${pPat}" id="nbXpadOpen_${i}" style="height:${ph}px">
+            <span class="nb-xpad-tag">EXTRA PAD · ${pPat.toUpperCase()}</span>
+            <div class="nb-xpad-acts">
+              <button type="button" class="nb-xpad-ibtn" data-xpad-clear="${i}" title="Clear only this extra pad">Clear</button>
+              <button type="button" class="nb-xpad-ibtn" data-xpad-collapse="${i}" title="Collapse extra pad">▲</button>
+              <button type="button" class="nb-xpad-ibtn del" data-xpad-del="${i}" title="Delete extra pad">🗑</button>
+            </div>
+            <div class="sh-ink-zone" data-sh-qkey="${esc(padKey)}"></div>
+          </div>
+          <div class="nb-xpad-resize" data-xpad-resize="${i}" title="Drag up/down to resize extra pad"></div>
+        </div>`;
+      }
       return `<section class="nb-page-block size-${esc(sz)}" id="nbPgBlock_${i}">
         <div class="nb-page-hd">
           <span>Page ${i + 1} / ${totalPages} · ${esc(pTex.label)}</span>
@@ -385,8 +708,9 @@ button,input,select{font:inherit}
             ${totalPages > 1 ? `<button type="button" class="nb-btn red" data-pg-del="${i}" style="padding:1px 6px;font-size:9px">🗑</button>` : ""}
           </span>
         </div>
+        ${xpadHtml}
         <div class="nb-page-shell size-${esc(sz)} ${pTex.cls}" id="nbPageShell_${i}">
-          <div class="sh-ink-zone" data-sh-qkey="nb_p_${i}"></div>
+          <div class="sh-ink-zone" data-sh-qkey="${esc(pageKey)}"></div>
         </div>
       </section>`;
     }).join("");
@@ -403,7 +727,7 @@ button,input,select{font:inherit}
         ${!state.scrollMode ? `<button type="button" class="nb-btn" id="nbPrevPg" ${state.pageIdx <= 0 ? "disabled" : ""}>◀</button>
         <b style="min-width:60px;text-align:center">Pg ${state.pageIdx + 1}/${totalPages}</b>
         <button type="button" class="nb-btn" id="nbNextPg" ${state.pageIdx >= totalPages - 1 ? "disabled" : ""}>▶</button>` : `<b style="color:#6b4b08">${totalPages} pg${totalPages === 1 ? "" : "s"}</b>`}
-        <label style="display:inline-flex;align-items:center;gap:4px;font-weight:700">Next Page BG:
+        <label style="display:inline-flex;align-items:center;gap:5px;font-weight:700">Next Page BG:
           <select id="nbTexSel" title="Background for newly added pages">
             ${TEXTURES.map(t => `<option value="${t.id}"${t.id === nextTex ? " selected" : ""}>${t.label}</option>`).join("")}
           </select>
@@ -413,6 +737,12 @@ button,input,select{font:inherit}
           <option value="tall"${sz === "tall" ? " selected" : ""}>Tall</option>
           <option value="wide"${sz === "wide" ? " selected" : ""}>Wide</option>
         </select>
+        <div class="nb-ed-sub-r">
+          <button type="button" class="nb-pg-grid-btn" id="nbPagesOverviewBtn" title="View all pages grid">
+            <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+            <span>${totalPages}</span>
+          </button>
+        </div>
       </div>
       <div class="nb-stage" id="nbStage">
         ${pagesHtml}
@@ -424,10 +754,13 @@ button,input,select{font:inherit}
       const cur = getActive();
       const curTotal = Math.max(1, Number(cur.pages) || 1);
       const pts = Array.isArray(cur.pageTextures) ? [...cur.pageTextures] : Array.from({ length: curTotal }, () => cur.texture || "ruled");
+      const pads = Array.isArray(cur.pagePads) ? [...cur.pagePads] : Array.from({ length: curTotal }, () => null);
       while (pts.length < curTotal) pts.push(cur.texture || "ruled");
+      while (pads.length < curTotal) pads.push(null);
       const chosenTex = state.nextPageTex || cur.nextPageTex || cur.texture || "ruled";
       pts.push(chosenTex);
-      updateActive({ pages: curTotal + 1, pageTextures: pts, nextPageTex: chosenTex });
+      pads.push(null);
+      updateActive({ pages: curTotal + 1, pageTextures: pts, pagePads: pads, nextPageTex: chosenTex });
       state.pageIdx = curTotal;
       renderEditor();
       requestAnimationFrame(() => document.getElementById(`nbPgBlock_${curTotal}`)?.scrollIntoView({ behavior: "smooth", block: "start" }));
@@ -438,6 +771,7 @@ button,input,select{font:inherit}
     root.querySelector("#nbMaxBtn").onclick = toggleMax;
     root.querySelector("#nbPdfBtn").onclick = e => exportNotebookPdf(nb, e.currentTarget);
     root.querySelector("#nbScrollToggle").onclick = () => { state.scrollMode = !state.scrollMode; renderEditor(); };
+    root.querySelector("#nbPagesOverviewBtn").onclick = openPagesOverview;
     root.querySelector("#nbEdTitle").onchange = e => {
       const val = e.target.value.trim();
       if (val) updateActive({ title: val });
@@ -480,11 +814,99 @@ button,input,select{font:inherit}
       if (!confirm(`Delete Page ${pi + 1}?`)) return;
       const cur = getActive();
       const pts = Array.isArray(cur.pageTextures) ? [...cur.pageTextures] : Array.from({ length: totalPages }, () => cur.texture || "ruled");
+      const pads = Array.isArray(cur.pagePads) ? [...cur.pagePads] : Array.from({ length: totalPages }, () => null);
       pts.splice(pi, 1);
-      updateActive({ pages: totalPages - 1, pageTextures: pts });
+      pads.splice(pi, 1);
+      updateActive({ pages: totalPages - 1, pageTextures: pts, pagePads: pads });
       state.pageIdx = Math.max(0, Math.min(totalPages - 2, state.pageIdx));
       renderEditor();
     });
+
+    // Independent Extra Pad wiring (100% separate canvas & storage key from the page!)
+    root.querySelectorAll("[data-xpad-open]").forEach(btn => btn.onclick = () => {
+      const pi = Number(btn.dataset.xpadOpen);
+      const pat = btn.dataset.xpadPat === "unruled" ? "unruled" : "ruled";
+      setPagePad(getActive(), pi, { pattern: pat, h: 260, collapsed: false });
+      renderEditor();
+    });
+    root.querySelectorAll("[data-xpad-expand]").forEach(btn => btn.onclick = () => {
+      const pi = Number(btn.dataset.xpadExpand);
+      const cur = getActive();
+      const p = getPagePad(cur, pi) || { pattern: "ruled", h: 260, collapsed: false };
+      setPagePad(cur, pi, { ...p, collapsed: false });
+      renderEditor();
+    });
+    root.querySelectorAll("[data-xpad-collapse]").forEach(btn => btn.onclick = () => {
+      const pi = Number(btn.dataset.xpadCollapse);
+      const cur = getActive();
+      const p = getPagePad(cur, pi) || { pattern: "ruled", h: 260, collapsed: true };
+      setPagePad(cur, pi, { ...p, collapsed: true });
+      renderEditor();
+    });
+    root.querySelectorAll("[data-xpad-clear]").forEach(btn => btn.onclick = async () => {
+      const pi = Number(btn.dataset.xpadClear);
+      const padKey = `nb_${nb.id}::pad_${pi}`;
+      await deleteInkKey(padKey);
+      renderEditor();
+      toast("Extra pad cleared.");
+    });
+    root.querySelectorAll("[data-xpad-del]").forEach(btn => btn.onclick = async () => {
+      const pi = Number(btn.dataset.xpadDel);
+      const padKey = `nb_${nb.id}::pad_${pi}`;
+      await deleteInkKey(padKey);
+      setPagePad(getActive(), pi, null);
+      renderEditor();
+      toast("Extra pad deleted.");
+    });
+    root.querySelectorAll("[data-xpad-resize]").forEach(handle => {
+      const pi = Number(handle.dataset.xpadResize);
+      let drag = null;
+      handle.addEventListener("pointerdown", ev => {
+        const openEl = document.getElementById(`nbXpadOpen_${pi}`);
+        if (!openEl) return;
+        ev.preventDefault();
+        ev.stopPropagation();
+        drag = { id: ev.pointerId, sy: ev.clientY, startH: openEl.offsetHeight || 260, el: openEl };
+        try { handle.setPointerCapture(ev.pointerId); } catch {}
+      });
+      handle.addEventListener("pointermove", ev => {
+        if (!drag || ev.pointerId !== drag.id) return;
+        ev.preventDefault();
+        const nh = Math.max(120, Math.min(900, Math.round(drag.startH + (ev.clientY - drag.sy))));
+        drag.el.style.height = nh + "px";
+      });
+      const end = ev => {
+        if (!drag || ev.pointerId !== drag.id) return;
+        const nh = Math.max(120, Math.min(900, Math.round(drag.el.offsetHeight || 260)));
+        drag = null;
+        try { handle.releasePointerCapture(ev.pointerId); } catch {}
+        const cur = getActive();
+        const p = getPagePad(cur, pi) || { pattern: "ruled", h: nh, collapsed: false };
+        setPagePad(cur, pi, { ...p, h: nh });
+        try { window.StylusInk?.syncZones?.(); } catch {}
+      };
+      handle.addEventListener("pointerup", end);
+      handle.addEventListener("pointercancel", end);
+    });
+
+    // Track active page while scrolling for the Pages Overview highlight
+    const stage = root.querySelector("#nbStage");
+    if (stage && state.scrollMode) {
+      let scrollRaf = 0;
+      stage.addEventListener("scroll", () => {
+        if (scrollRaf) return;
+        scrollRaf = requestAnimationFrame(() => {
+          scrollRaf = 0;
+          const mid = stage.getBoundingClientRect().top + 160;
+          for (let i = 0; i < totalPages; i++) {
+            const el = document.getElementById(`nbPgBlock_${i}`);
+            if (!el) continue;
+            const r = el.getBoundingClientRect();
+            if (r.top <= mid && r.bottom >= mid) { state.pageIdx = i; break; }
+          }
+        });
+      }, { passive: true });
+    }
 
     // Mount the 100% identical QHubStylusInk toolbar & engine (never touches StylusHub cards list!)
     requestAnimationFrame(() => {
