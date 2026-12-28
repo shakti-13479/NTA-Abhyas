@@ -74,6 +74,7 @@ button,input,select{font:inherit}
 .card-meta{grid-area:meta;display:flex;align-items:center;gap:5px 8px;flex-wrap:wrap;min-width:0;font-size:10px;line-height:1.35}
 .card-date{padding:1px 5px;border:1px solid #b8ab96;background:var(--tan);color:#51483d;white-space:nowrap;font-weight:700}
 .card-subjects{min-width:0;color:#3f362c;font-weight:700;overflow-wrap:anywhere}
+.cbt-subj-more{appearance:none;border:1px solid #8a6418;background:#fcf1cf;color:#6b4b08;padding:0 5px;margin-left:4px;font:700 8.5px/1.5 "Space Mono",monospace;cursor:pointer;white-space:nowrap}
 .card-counts{display:inline-flex;align-items:center;gap:4px;flex-wrap:wrap;margin-left:auto}
 .cnt{display:inline-flex;align-items:center;gap:3px;padding:1px 5px;border:1px solid var(--ink);font-size:9px;font-weight:700;white-space:nowrap}
 .cnt b{font-size:10px}
@@ -144,7 +145,9 @@ function renderIncomplete(){
   wrap.hidden=!rows.length;
   if(!rows.length){list.innerHTML="";return}
   list.innerHTML=rows.map(r=>{
-    const subjects=(r.subjects||[]).map(s=>`${esc(s.name)} ${s.count}`).join(" · ")||`General ${r.questionCount||0}`;
+    const subArr=Array.isArray(r.subjects)&&r.subjects.length?r.subjects:[];
+    const fullSubj=subArr.map(s=>`${esc(s.name)} ${s.count}`).join(" · ")||`General ${r.questionCount||0}`;
+    const subjects=subArr.length>2?`${subArr.slice(0,2).map(s=>`${esc(s.name)} ${s.count}`).join(" · ")} <button type="button" class="cbt-subj-more" data-cbt-smore="${esc(r.id)}" data-full="${esc(fullSubj)}" data-short="${esc(subArr.slice(0,2).map(s=>`${s.name} ${s.count}`).join(" · "))}">+${subArr.length-2} more ▾</button>`:fullSubj;
     const available=r.hasSnapshot!==false;
     const current=Math.min(Number(r.questionCount)||1,Math.max(1,Number(r.currentQuestion)||1));
     const cleanInc=formatCleanCardName(r.testName||"CBT Practice Test");
@@ -215,7 +218,9 @@ function render(){
   const list=document.querySelector("#list");
   if(!rows.length){list.innerHTML=`<div class="empty"><b>${records.length?"NO MATCHING ATTEMPTS":incomplete.length?"NO SUBMITTED ATTEMPTS YET":"NO CBT ATTEMPTS YET"}</b>${records.length?"Try another search or sort option.":"Complete and submit a CBT test and its full analysis will appear here."}</div>`;return}
   list.innerHTML=rows.map(r=>{
-    const subjects=(r.subjects||[]).map(s=>`${esc(s.name)} ${s.count}`).join(" · ")||`General ${r.questionCount||0}`;
+    const subArr=Array.isArray(r.subjects)&&r.subjects.length?r.subjects:[];
+    const fullSubj=subArr.map(s=>`${esc(s.name)} ${s.count}`).join(" · ")||`General ${r.questionCount||0}`;
+    const subjects=subArr.length>2?`${subArr.slice(0,2).map(s=>`${esc(s.name)} ${s.count}`).join(" · ")} <button type="button" class="cbt-subj-more" data-cbt-smore="${esc(r.id)}" data-full="${esc(fullSubj)}" data-short="${esc(subArr.slice(0,2).map(s=>`${s.name} ${s.count}`).join(" · "))}">+${subArr.length-2} more ▾</button>`:fullSubj;
     const available=r.hasSnapshot!==false;
     const displayName=formatCleanCardName(r.testName||"CBT Practice Test");
     const name=esc(displayName);
@@ -505,6 +510,18 @@ function openPremiumLocationModal(rec){
   document.body.appendChild(ov);
 }
 document.querySelector("#list").onclick=event=>{
+  const sm=event.target.closest("[data-cbt-smore]");
+  if(sm){
+    event.stopPropagation();
+    const sp=sm.closest(".card-subjects");
+    if(sp){
+      const isOpen=sm.dataset.open==="1";
+      sp.innerHTML=isOpen
+        ? `${sm.dataset.short} <button type="button" class="cbt-subj-more" data-cbt-smore="${esc(sm.dataset.cbtSmore)}" data-full="${esc(sm.dataset.full)}" data-short="${esc(sm.dataset.short)}">▾ more</button>`
+        : `${sm.dataset.full} <button type="button" class="cbt-subj-more" data-cbt-smore="${esc(sm.dataset.cbtSmore)}" data-open="1" data-full="${esc(sm.dataset.full)}" data-short="${esc(sm.dataset.short)}">▴ less</button>`;
+    }
+    return;
+  }
   const locBtn=event.target.closest("[data-history-loc]");
   if(locBtn){
     event.stopPropagation();

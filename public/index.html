@@ -276,6 +276,7 @@ body{font-family:"Space Mono","Courier New",monospace;background-color:var(--bg)
 .sh-card .card-meta{grid-area:meta;display:flex;align-items:center;gap:5px 8px;flex-wrap:wrap;min-width:0;font-size:10px;line-height:1.35}
 .sh-card .card-date{padding:1px 5px;border:1px solid #b8ab96;background:#f4eddc;color:#51483d;white-space:nowrap;font-weight:700}
 .sh-card .card-subjects{min-width:0;color:#3f362c;font-weight:700;overflow-wrap:anywhere}
+.sh-subj-more{appearance:none;border:1px solid #8a6418;background:#fcf1cf;color:#6b4b08;padding:0 5px;margin-left:4px;font:700 8.5px/1.5 "Space Mono",monospace;cursor:pointer;white-space:nowrap}
 .sh-card .card-counts{display:inline-flex;align-items:center;gap:4px;flex-wrap:wrap;margin-left:auto}
 .sh-card .cnt{display:inline-flex;align-items:center;gap:3px;padding:1px 5px;border:1px solid #1e1a17;font-size:9px;font-weight:700;white-space:nowrap}
 .sh-card .cnt.right{background:#d9f0de;color:#175f31;border-color:#2e8b4a}
@@ -1910,7 +1911,7 @@ function renderTestScreen(test,merged,xpath,initialFilter="all",opts={}){
     <button class="btn green" onclick="openPdfPreview()">🖨 Print / PDF</button>
     ${opts.isStylusView?"":'<button class="btn stylushub-btn" type="button" data-stylushub-btn title="Open StylusHub" aria-label="StylusHub">🖊 StylusHub</button>'}
   </div>
-  ${(opts.isMistakeBook||opts.isFavoritesBook)?"":`<p style="color:var(--muted);font-size:.85em;margin-bottom:16px;">${merged.length} Qs · ${test.maxMarks} marks · ${fmtMin(test.durationMinutes)} · ${summary}</p>`}
+  ${(opts.isMistakeBook||opts.isFavoritesBook||opts.isStylusView)?"":`<p style="color:var(--muted);font-size:.85em;margin-bottom:16px;">${merged.length} Qs · ${test.maxMarks} marks · ${fmtMin(test.durationMinutes)} · ${summary}</p>`}
   <div class="filters-collapse-wrap" id="filtersWrap">
     <div class="filters" id="filters">
       <button class="chip ${state.test.filter==='all'?'active':''}" data-f="all">All (${merged.length})</button>
@@ -1921,7 +1922,7 @@ function renderTestScreen(test,merged,xpath,initialFilter="all",opts={}){
   <div id="paperAnalysisMount"></div>
   <div class="qlist" id="qlist"></div>`;
   $("#app").innerHTML=html;
-  if(opts.isMistakeBook||opts.isFavoritesBook){
+  {
     const fEl=$("#filters"),eBtn=$("#filtersExpBtn");
     if(fEl&&eBtn){
       let exp=Boolean(state.test.filtersExpanded);
@@ -6392,7 +6393,10 @@ function renderStylusHub(){
         <div class="sh-tag-filter-row" id="shTagFilterRow">${SH_QUICK_TAGS.map(([val,lbl])=>`<button type="button" class="sh-tag-fchip${activeTagF===val.toLowerCase()?" on":""}" data-sh-tf="${esc(val.toLowerCase())}">${esc(lbl)}</button>`).join("")}</div>
       </div>`:""}
       <div id="shList">${shown.length?shown.map(r=>{
-      const subjects=(r.subjects||[]).map(s=>`${esc(s.name)} ${s.count}`).join(" · ")||`General ${r.questionCount||0}`;
+      const subArr=Array.isArray(r.subjects)&&r.subjects.length?r.subjects:[];
+      const fullSubj=subArr.map(s=>`${esc(s.name)} ${s.count}`).join(" · ")||`General ${r.questionCount||0}`;
+      const shortSubj=subArr.length>2?`${subArr.slice(0,2).map(s=>`${esc(s.name)} ${s.count}`).join(" · ")} <button type="button" class="sh-subj-more" data-sh-smore="${esc(r.id)}" data-full="${esc(fullSubj)}" data-short="${esc(subArr.slice(0,2).map(s=>`${s.name} ${s.count}`).join(" · "))}">+${subArr.length-2} more ▾</button>`:fullSubj;
+      const subjects=shortSubj;
       const displayName=formatCleanCardName(r.testName||"Practice Test");
       const name=esc(displayName);
       const tags=Array.isArray(r.tags)?r.tags.filter(Boolean):[];
@@ -6427,6 +6431,22 @@ function renderStylusHub(){
   }
   const shClr=$("#shSearchClr");
   if(shClr)shClr.onclick=()=>{stylusHubState.search="";renderStylusHub();$("#shSearchInput")?.focus()};
+  $("#shList")?.addEventListener("click",e=>{
+    const sm=e.target.closest("[data-sh-smore]");
+    if(sm){
+      e.stopPropagation();
+      const sp=sm.closest(".card-subjects");
+      if(sp){
+        const isOpen=sm.dataset.open==="1";
+        if(isOpen){
+          sp.innerHTML=`${sm.dataset.short} <button type="button" class="sh-subj-more" data-sh-smore="${esc(sm.dataset.shSmore)}" data-full="${esc(sm.dataset.full)}" data-short="${esc(sm.dataset.short)}">▾ more</button>`;
+        }else{
+          sp.innerHTML=`${sm.dataset.full} <button type="button" class="sh-subj-more" data-sh-smore="${esc(sm.dataset.shSmore)}" data-open="1" data-full="${esc(sm.dataset.full)}" data-short="${esc(sm.dataset.short)}">▴ less</button>`;
+        }
+      }
+      return;
+    }
+  });
   $("#shTagFilterRow")?.addEventListener("click",e=>{
     const b=e.target.closest("[data-sh-tf]");
     if(!b)return;
