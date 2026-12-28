@@ -379,6 +379,16 @@
       explanation_html: String(payload?.explanation_html ?? payload?.explanation ?? correctAns?.explanation_html ?? ''),
       mediaHtml: String(payload?.mediaHtml || ''),
       videoUrl: String(payload?.videoUrl || payload?.video_url || extractVideoFromMedia(String(payload?.mediaHtml || '')).url || ''),
+      quizType: String(payload?.quizType || ''),
+      subjectId: String(payload?.subjectId || ''),
+      ncert22: String(payload?.ncert22 || ''),
+      ncert23: String(payload?.ncert23 || ''),
+      answerText: String(payload?.answerText || ''),
+      flashAnswer: String(payload?.flashAnswer || ''),
+      qImage: String(payload?.qImage || ''),
+      eImage: String(payload?.eImage || ''),
+      ...(Array.isArray(payload?.matchPairs) ? { matchPairs: payload.matchPairs } : {}),
+      ...(Array.isArray(payload?.matchRight) ? { matchRight: payload.matchRight } : {}),
       answers,
       savedAt: Number(payload?.savedAt) || Date.now()
     };
