@@ -64,7 +64,7 @@
       .mn-mp-result .mn-mp-exp{margin-top:8px;padding-top:8px;border-top:1px dashed rgba(0,0,0,.2);color:#1e1a17;font-weight:500}
 
       /* ===== Clickable NCERT Page Badge + Textbook Modal ===== */
-      .mn-ncert-btn{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;margin-right:5px;margin-bottom:4px;background:#fef3c7;color:#92400e;border:1.5px solid #d97706;border-radius:4px;font:800 10px "Space Mono",monospace;cursor:pointer;box-shadow:1.5px 1.5px 0 #e5c07b;transition:transform .08s,background .12s;vertical-align:middle}
+      .mn-ncert-btn{position:relative;z-index:8;display:inline-flex;align-items:center;gap:4px;padding:2px 8px;margin-right:5px;margin-bottom:4px;background:#fef3c7;color:#92400e;border:1.5px solid #d97706;border-radius:4px;font:800 10px "Space Mono",monospace;cursor:pointer;box-shadow:1.5px 1.5px 0 #e5c07b;transition:transform .08s,background .12s;vertical-align:middle;touch-action:manipulation;pointer-events:auto}
       .mn-ncert-btn:hover{background:#e0b24a;color:#1e1a17;border-color:#1e1a17}
       .mn-ncert-btn:active{transform:translate(1px,1px);box-shadow:none}
       #mnNcertModalOv{position:fixed;inset:0;z-index:5200;display:grid;place-items:center;padding:12px;background:rgba(10,8,6,.78);backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px)}
@@ -426,7 +426,7 @@
       const spans = dir.querySelectorAll("span");
       for (const sp of spans) {
         const txt = (sp.textContent || "").trim();
-        if (!/NCERT\s*'(22|23)\s*:/i.test(txt)) continue;
+        if (!/NCERT\s*['’](22|23)\s*:/i.test(txt)) continue;
         // Infer subject from parent question card's MN-BIO/MN-CHE/MN-PHY code badge
         const qCard = dir.closest(".q, .exam-question-body, article");
         const codeText = qCard?.querySelector(".badge.code")?.textContent || "";
@@ -435,7 +435,7 @@
         const btnWrap = document.createDocumentFragment();
         let made = false;
         for (const part of parts) {
-          const m = part.match(/NCERT\s*'(22|23)\s*:\s*([0-9,\s-]+)/i);
+          const m = part.match(/NCERT\s*['’](22|23)\s*:\s*([0-9,\s-]+)/i);
           if (!m) continue;
           const ed = m[1];
           const pgRaw = m[2].trim();
@@ -466,7 +466,7 @@
       e.preventDefault();
       e.stopPropagation();
       openNcertPageModal(b.dataset.mnNcertSubj, b.dataset.mnNcertEd, b.dataset.mnNcertPg);
-    });
+    }, true);
   }
 
   function bind(root) {
