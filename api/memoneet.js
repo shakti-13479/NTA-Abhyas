@@ -446,6 +446,50 @@ export default async function handler(req, res) {
       return res.status(200).json({ ok: true, ...e.tree });
     }
 
+    if (action === "npcm_hub") {
+      const subj = String(q.subject || body.subject || "biology").toLowerCase();
+      const e = loadSubject(subj, DatabaseSync);
+      const rows = e.db.prepare(`SELECT unique_id, topic_name, question, option_a, option_b, option_c, option_d, quiz_type FROM npcm ORDER BY topic_name, unique_id`).all();
+      const normNpcmType = t => {
+        const s = String(t || "").trim().toLowerCase();
+        if (s.includes("cross")) return "crossword";
+        if (s.includes("grid")) return "gridlock";
+        if (s.includes("pod")) return "podcast";
+        if (s.includes("note")) return "notes";
+        if (s.includes("meme")) return "meme";
+        return s || "notes";
+      };
+      const counts = { crossword: 0, gridlock: 0, podcast: 0, notes: 0, meme: 0 };
+      const items = rows.map(r => {
+        const t = normNpcmType(r.quiz_type);
+        counts[t] = (counts[t] || 0) + 1;
+        const parts = String(r.topic_name || "").split(">>").map(x => x.trim()).filter(Boolean);
+        const ch = parts[0] || "General";
+        const ti = parts[parts.length - 1] || ch;
+        const rawQ = String(r.question || "").trim();
+        let url = "";
+        let codes = [];
+        let grid = null;
+        if (t === "crossword" && /^https?:\/\//i.test(rawQ)) {
+          url = rawQ.replace("crosswordlabs.com/view/", "crosswordlabs.com/embed/");
+        } else if (t === "gridlock") {
+          grid = [r.option_a, r.option_b, r.option_c, r.option_d].map(x => String(x || "").trim()).filter(Boolean);
+        } else if (t === "notes" || t === "meme" || t === "podcast") {
+          codes = rawQ.split(/[\s,]+/).map(x => x.trim()).filter(Boolean);
+        }
+        return {
+          id: `${subj}:npcm:${r.unique_id}`,
+          t,
+          ch,
+          ti,
+          ...(url ? { u: url } : {}),
+          ...(codes.length ? { c: codes.length, c0: codes[0], c1: codes[codes.length - 1], codes } : {}),
+          ...(grid && grid.length ? { g: grid } : {})
+        };
+      });
+      return res.status(200).json({ ok: true, subject: subj, label: SUBJECT_LABELS[subj], counts, total: items.length, items });
+    }
+
     if (action === "pages") {
       const subj = String(q.subject || body.subject || "biology").toLowerCase();
       const edition = String(q.edition || body.edition || "23") === "22" ? "22" : "23";

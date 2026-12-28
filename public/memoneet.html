@@ -105,6 +105,27 @@ button,input,select{font:inherit}
 .mn-pg-opt{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border:1.5px solid rgba(224,178,74,.35);background:#221d18;color:#f5ebd7;cursor:pointer;text-align:left;font-size:11px}
 .mn-pg-opt:hover,.mn-pg-opt.on{background:#e0b24a;color:#18140f;border-color:#18140f}
 .mn-toast{position:fixed;left:50%;bottom:66px;transform:translateX(-50%);z-index:150;padding:7px 14px;background:#27201c;color:#e0b24a;border:2px solid #e0b24a;font:700 10.5px "Space Mono",monospace;box-shadow:0 8px 24px rgba(0,0,0,.45)}
+/* NPCM Studio (Notes · Podcasts · Crosswords · Memes · Gridlock) */
+.npcm-banner{border:2px solid #1e1a17;border-left:6px solid #2563eb;background:linear-gradient(135deg,#fffaf0 0%,#eff6ff 100%);box-shadow:3px 3px 0 #bfdbfe;padding:10px 12px;margin-bottom:10px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.npcm-ch-group{margin-bottom:10px;border:2px solid #1e1a17;background:#fffaf0;box-shadow:3px 3px 0 #dcc58f;overflow:hidden}
+.npcm-ch-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 10px;background:#27201c;color:#f5ebd7;font:800 11.5px "Inter",sans-serif;cursor:pointer}
+.npcm-ch-hd small{color:#e0b24a;font:700 9.5px "Space Mono",monospace;white-space:nowrap}
+.npcm-list{display:flex;flex-direction:column;gap:6px;padding:8px}
+.npcm-item{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border:1.5px solid #c8b89a;background:#fcf7ea;flex-wrap:wrap}
+.npcm-item.done{border-color:#2e8b4a;background:#ecfdf3}
+.npcm-item-main{flex:1;min-width:160px}
+.npcm-item-title{font:700 12px/1.3 "Inter",sans-serif;color:#1e1a17}
+.npcm-item-meta{display:flex;gap:4px;flex-wrap:wrap;margin-top:4px;align-items:center}
+.npcm-item-acts{display:flex;gap:5px;flex-wrap:wrap;align-items:center;flex:none}
+.npcm-gridlock-cols{width:100%;display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:6px;margin-top:6px}
+.npcm-gl-col{border:1.5px solid #1e1a17;background:#fffdf6;padding:6px 8px;font-size:10.5px}
+.npcm-gl-col b{display:block;color:#1e40af;font:800 10.5px "Inter",sans-serif;margin-bottom:3px}
+.npcm-gl-chips{display:flex;flex-wrap:wrap;gap:4px}
+.npcm-gl-chip{padding:2px 6px;border:1px solid #8a6418;background:#fef3c7;color:#78350f;font:700 9.5px "Space Mono",monospace}
+.npcm-player-ov{position:fixed;inset:0;z-index:200;display:flex;flex-direction:column;background:#14110e;color:#f5ebd7}
+.npcm-player-hd{flex:none;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;background:#201b16;border-bottom:2px solid #e0b24a;flex-wrap:wrap}
+.npcm-player-hd b{font:800 12px "Inter",sans-serif;color:#e0b24a;flex:1;min-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.npcm-player-frame{flex:1;width:100%;border:0;background:#ffffff}
 </style>
 </head>
 <body>
@@ -115,6 +136,7 @@ button,input,select{font:inherit}
 </header>
 <nav class="mn-tabs" id="mnModeTabs">
   <button type="button" class="mn-chip on" data-mode="chapters">📚 Chapters</button>
+  <button type="button" class="mn-chip" data-mode="npcm">⭐ NPCM Hub</button>
   <button type="button" class="mn-chip" data-mode="ncert">📖 NCERT Pages</button>
   <button type="button" class="mn-chip" data-mode="builder">⚡ Custom Builder</button>
   <button type="button" class="mn-chip" data-mode="tracking">📊 Tracking</button>
@@ -125,6 +147,23 @@ button,input,select{font:inherit}
 (() => {
   "use strict";
   const TRACK_KEY = "qhubMemoNeetTrackV1";
+  const NPCM_DONE_KEY = "qhubMemoNeetNpcmDoneV1";
+  function loadNpcmDone() {
+    try { const d = JSON.parse(localStorage.getItem(NPCM_DONE_KEY) || "{}"); return d && typeof d === "object" ? d : {}; } catch { return {}; }
+  }
+  function saveNpcmDone(map) {
+    try {
+      localStorage.setItem(NPCM_DONE_KEY, JSON.stringify(map));
+      try { parent.CloudSync?.schedulePush?.(NPCM_DONE_KEY); } catch {}
+      try { parent.BackupManager?.markDirty?.(); } catch {}
+    } catch {}
+  }
+  function toggleNpcmDone(id) {
+    const m = loadNpcmDone();
+    if (m[id]) delete m[id]; else m[id] = Date.now();
+    saveNpcmDone(m);
+    return Boolean(m[id]);
+  }
   const SUBJECTS = [
     { id: "biology", label: "Biology", icon: "🧬" },
     { id: "chemistry", label: "Chemistry", icon: "⚗" },
@@ -237,7 +276,14 @@ button,input,select{font:inherit}
     bNoRepeat: true,
     bShuffle: true,
     bLimit: 45,
-    bSearch: ""
+    bSearch: "",
+    // NPCM Studio
+    npcmType: "crossword",
+    npcmChapter: "",
+    npcmSearch: "",
+    npcmHideDone: false,
+    npcmCache: new Map(),
+    npcmOpenCh: new Set()
   };
 
   // Automatic hybrid API: uses /api/memoneet SQLite when available, seamlessly falls back to /data/memoneet/*.json.gz
@@ -291,6 +337,10 @@ button,input,select{font:inherit}
     const action = String(p.action || "summary").toLowerCase();
     if (action === "summary") return fetchGzJson("/data/memoneet/summary.json.gz");
     if (action === "tree") return fetchGzJson(`/data/memoneet/tree-${String(p.subject || "biology").toLowerCase()}.json.gz`);
+    if (action === "npcm_hub") {
+      const subj = String(p.subject || "biology").toLowerCase();
+      return fetchGzJson(`/data/memoneet/${subj}/_npcm_hub.json.gz`);
+    }
     if (action === "pages") {
       const subj = String(p.subject || "biology").toLowerCase();
       const ed = String(p.edition || "23") === "22" ? "22" : "23";
@@ -521,23 +571,21 @@ button,input,select{font:inherit}
     });
 
     const subjBar = SUBJECTS.map(s => `<button type="button" class="mn-chip${state.subject === s.id ? " on" : ""}" data-mn-subj="${s.id}">${s.icon} ${s.label}</button>`).join("");
-    const npcmXp = slugKey(`${tree.label}/npcm`);
-    const npcmPerf = perfClassForXpath(npcmXp, idx);
-    const npcmChip = window.TestAttemptsStore ? window.TestAttemptsStore.chipHtml(npcmXp, `${tree.label} NPCM`, "MemoNEET") : "";
-    const npcmCard = `<div class="mn-card ${npcmPerf.cls}" style="${npcmPerf.cls ? "" : "border-left-color:#2563eb;"}margin-bottom:8px">
-      <div class="mn-card-head">
+    const npcmCard = `<div class="mn-card" style="border-color:#2563eb;border-left-color:#2563eb;background:linear-gradient(135deg,#fffaf0 0%,#eff6ff 100%);box-shadow:3px 3px 0 #bfdbfe;margin-bottom:8px">
+      <div class="mn-card-head" data-npcm-open="1">
         <div>
           <div class="mn-card-title">⭐ NPCM Special Bank (${tree.label})</div>
-          <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:4px;align-items:center">
-            <span class="mn-pill blue">${tree.npcmCount} Qs</span>
-            ${npcmPerf.label ? `<span class="mn-pill ${npcmPerf.pillCls}">${npcmPerf.label}</span>` : ""}
-            ${npcmChip}
+          <div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:4px;align-items:center">
+            <span class="mn-pill blue">${tree.npcmCount} Items</span>
+            <span class="mn-pill">🧩 Crosswords</span>
+            <span class="mn-pill">🎧 Podcasts</span>
+            <span class="mn-pill">📝 Notes</span>
+            <span class="mn-pill">😂 Memes</span>
+            ${state.subject === "chemistry" ? `<span class="mn-pill ok">🔲 Gridlock</span>` : ""}
           </div>
         </div>
         <div style="display:flex;gap:4px;flex:none">
-          <button type="button" class="mn-btn gold" data-npcm-go="test">Open</button>
-          <button type="button" class="mn-btn dark" data-npcm-go="cbt">CBT</button>
-          <button type="button" class="mn-btn blue" data-npcm-go="stylus">🖊</button>
+          <button type="button" class="mn-btn blue" data-npcm-open="1">Open NPCM Hub →</button>
         </div>
       </div>
     </div>`;
@@ -601,8 +649,9 @@ button,input,select{font:inherit}
       if (state.openChapters.has(uid)) state.openChapters.delete(uid); else state.openChapters.add(uid);
       renderChapters();
     });
-    root.querySelectorAll("[data-npcm-go]").forEach(b => b.onclick = () => {
-      runAndLaunch(b.dataset.npcmGo, { subject: state.subject, types: ["npcm"], includeNpcm: true, limit: 200 }, `${tree.label} NPCM`, [tree.label, "NPCM"], npcmXp);
+    root.querySelectorAll("[data-npcm-open]").forEach(b => b.onclick = () => {
+      state.mode = "npcm";
+      render();
     });
     root.querySelectorAll("[data-ch-go]").forEach(b => b.onclick = () => {
       const chName = b.dataset.name;
@@ -998,11 +1047,227 @@ button,input,select{font:inherit}
     });
   }
 
+  function openCrosswordModal(list, startIdx, subjLabel) {
+    let idx = Math.max(0, Math.min(list.length - 1, startIdx));
+    document.getElementById("mnCrosswordModal")?.remove();
+    const ov = document.createElement("div");
+    ov.id = "mnCrosswordModal";
+    ov.className = "npcm-player-ov";
+    const draw = () => {
+      const it = list[idx];
+      const done = Boolean(loadNpcmDone()[it.id]);
+      ov.innerHTML = `
+        <div class="npcm-player-hd">
+          <b>🧩 ${esc(it.ti)} <small style="color:#d6cbb8;font-weight:500">· ${esc(it.ch)} (${idx + 1}/${list.length})</small></b>
+          <div style="display:flex;gap:5px;flex-wrap:wrap">
+            <button type="button" class="mn-btn" id="cwPrev" ${idx <= 0 ? "disabled" : ""}>← Prev</button>
+            <button type="button" class="mn-btn" id="cwNext" ${idx >= list.length - 1 ? "disabled" : ""}>Next →</button>
+            <button type="button" class="mn-btn ${done ? "gold" : "blue"}" id="cwDone">${done ? "✓ Done" : "Mark Done"}</button>
+            <a class="mn-btn dark" href="${esc(it.u)}" target="_blank" rel="noopener" style="text-decoration:none">↗ Tab</a>
+            <button type="button" class="mn-btn red" id="cwClose">✕ Close</button>
+          </div>
+        </div>
+        <iframe class="npcm-player-frame" src="${esc(it.u)}" title="${esc(it.ti)}" allow="fullscreen"></iframe>
+      `;
+      ov.querySelector("#cwPrev")?.addEventListener("click", () => { if (idx > 0) { idx--; draw(); } });
+      ov.querySelector("#cwNext")?.addEventListener("click", () => { if (idx < list.length - 1) { idx++; draw(); } });
+      ov.querySelector("#cwDone")?.addEventListener("click", () => {
+        const nowDone = toggleNpcmDone(it.id);
+        toast(nowDone ? `✓ Marked "${it.ti}" Done!` : `Unmarked "${it.ti}"`);
+        draw();
+      });
+      ov.querySelector("#cwClose")?.addEventListener("click", () => { ov.remove(); renderNpcmHub(); });
+    };
+    document.body.appendChild(ov);
+    draw();
+  }
+
+  function parseGridlockCol(raw) {
+    const m = String(raw || "").match(/^([^\[]+)\[([^\]]+)\]/);
+    if (!m) return { head: "Items", items: [String(raw || "").trim()].filter(Boolean) };
+    return {
+      head: m[1].trim(),
+      items: m[2].split(",").map(s => s.trim()).filter(Boolean)
+    };
+  }
+
+  async function renderNpcmHub() {
+    const root = document.getElementById("mnRoot");
+    const subj = state.subject;
+    let hub = state.npcmCache.get(subj);
+    if (!hub) {
+      root.innerHTML = `<div class="mn-empty">Loading ${subj} NPCM Studio…</div>`;
+      hub = await api({ action: "npcm_hub", subject: subj });
+      state.npcmCache.set(subj, hub);
+    }
+    const counts = hub.counts || {};
+    const doneMap = loadNpcmDone();
+    const allItems = Array.isArray(hub.items) ? hub.items : [];
+    const totalDone = allItems.filter(it => doneMap[it.id]).length;
+    const pct = allItems.length ? Math.round((totalDone / allItems.length) * 100) : 0;
+
+    const CATS = [
+      { id: "crossword", icon: "🧩", label: "Crosswords", count: counts.crossword || 0 },
+      { id: "gridlock", icon: "🔲", label: "Gridlock", count: counts.gridlock || 0 },
+      { id: "podcast", icon: "🎧", label: "Podcasts", count: counts.podcast || 0 },
+      { id: "notes", icon: "📝", label: "Notes", count: counts.notes || 0 },
+      { id: "meme", icon: "😂", label: "Memes", count: counts.meme || 0 }
+    ].filter(c => c.count > 0);
+    if (!CATS.some(c => c.id === state.npcmType)) state.npcmType = CATS[0]?.id || "crossword";
+
+    const byType = allItems.filter(it => it.t === state.npcmType);
+    const chapters = [...new Set(byType.map(it => it.ch))].sort();
+    if (state.npcmChapter && !chapters.includes(state.npcmChapter)) state.npcmChapter = "";
+    const q = state.npcmSearch.trim().toLowerCase();
+    const filtered = byType.filter(it => {
+      if (state.npcmChapter && it.ch !== state.npcmChapter) return false;
+      if (state.npcmHideDone && doneMap[it.id]) return false;
+      if (q && !`${it.ch} ${it.ti}`.toLowerCase().includes(q)) return false;
+      return true;
+    });
+
+    const groups = new Map();
+    for (const it of filtered) {
+      if (!groups.has(it.ch)) groups.set(it.ch, []);
+      groups.get(it.ch).push(it);
+    }
+
+    const subjBar = SUBJECTS.map(s => `<button type="button" class="mn-chip${subj === s.id ? " on" : ""}" data-npcm-subj="${s.id}">${s.icon} ${s.label}</button>`).join("");
+    const catBar = CATS.map(c => `<button type="button" class="mn-chip${state.npcmType === c.id ? " on" : ""}" data-npcm-cat="${c.id}">${c.icon} ${c.label} (${c.count})</button>`).join("");
+    const chOpts = `<option value="">All Chapters (${chapters.length})</option>` + chapters.map(ch => `<option value="${esc(ch)}"${state.npcmChapter === ch ? " selected" : ""}>${esc(ch)}</option>`).join("");
+
+    const playableCrosswords = filtered.filter(it => it.t === "crossword" && it.u);
+    const groupsHtml = [...groups.entries()].map(([ch, list]) => {
+      const doneInCh = list.filter(it => doneMap[it.id]).length;
+      const itemsHtml = list.map(it => {
+        const isDone = Boolean(doneMap[it.id]);
+        if (it.t === "crossword") {
+          const playIdx = playableCrosswords.findIndex(x => x.id === it.id);
+          return `<div class="npcm-item${isDone ? " done" : ""}">
+            <div class="npcm-item-main">
+              <div class="npcm-item-title">${isDone ? "✅ " : "🧩 "}${esc(it.ti)}</div>
+              <div class="npcm-item-meta"><span class="mn-pill blue">Interactive Crossword</span>${isDone ? `<span class="mn-pill ok">Done</span>` : ""}</div>
+            </div>
+            <div class="npcm-item-acts">
+              ${it.u ? `<button type="button" class="mn-btn gold" data-cw-play="${playIdx}">▶ Play</button>` : ""}
+              ${it.u ? `<a class="mn-btn dark" href="${esc(it.u)}" target="_blank" rel="noopener" style="text-decoration:none">↗</a>` : ""}
+              <button type="button" class="mn-btn ${isDone ? "ok" : ""}" data-npcm-done="${esc(it.id)}">${isDone ? "✓" : "Done"}</button>
+            </div>
+          </div>`;
+        }
+        if (it.t === "gridlock") {
+          const colsHtml = (it.g || []).map(raw => {
+            const c = parseGridlockCol(raw);
+            return `<div class="npcm-gl-col"><b>${esc(c.head)}</b><div class="npcm-gl-chips">${c.items.map(x => `<span class="npcm-gl-chip">${esc(x)}</span>`).join("")}</div></div>`;
+          }).join("");
+          return `<div class="npcm-item${isDone ? " done" : ""}">
+            <div class="npcm-item-main" style="width:100%">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+                <div class="npcm-item-title">${isDone ? "✅ " : "🔲 "}${esc(it.ti)}</div>
+                <div class="npcm-item-acts">
+                  <button type="button" class="mn-btn" data-npcm-done="${esc(it.id)}">${isDone ? "✓ Done" : "Mark Done"}</button>
+                </div>
+              </div>
+              <div class="npcm-gridlock-cols">${colsHtml}</div>
+            </div>
+          </div>`;
+        }
+        if (it.t === "podcast") {
+          const codeList = Array.isArray(it.codes) && it.codes.length ? it.codes : (it.c0 ? [it.c0] : []);
+          return `<div class="npcm-item${isDone ? " done" : ""}">
+            <div class="npcm-item-main">
+              <div class="npcm-item-title">${isDone ? "✅ " : "🎧 "}${esc(it.ti)}</div>
+              <div class="npcm-item-meta">
+                ${codeList.map(c => `<span class="mn-pill blue">${esc(c)}</span>`).join("")}
+                <span class="mn-pill red">ID only in DB (no audio file)</span>
+              </div>
+            </div>
+            <div class="npcm-item-acts">
+              ${codeList.length ? `<button type="button" class="mn-btn" data-npcm-copy="${esc(codeList.join(", "))}">Copy ID</button>` : ""}
+              <button type="button" class="mn-btn" data-npcm-done="${esc(it.id)}">${isDone ? "✓" : "Done"}</button>
+            </div>
+          </div>`;
+        }
+        if (it.t === "notes") {
+          const codeList = Array.isArray(it.codes) && it.codes.length ? it.codes : (it.c0 ? [it.c0] : []);
+          return `<div class="npcm-item${isDone ? " done" : ""}">
+            <div class="npcm-item-main" style="width:100%">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+                <div class="npcm-item-title">${isDone ? "✅ " : "📝 "}${esc(it.ch)} — Notes (${codeList.length} IDs)</div>
+                <div class="npcm-item-acts">
+                  ${codeList.length ? `<button type="button" class="mn-btn" data-npcm-copy="${esc(codeList.join(", "))}">Copy IDs</button>` : ""}
+                  <button type="button" class="mn-btn blue" data-npcm-ncert="1">📖 NCERT</button>
+                  <button type="button" class="mn-btn" data-npcm-done="${esc(it.id)}">${isDone ? "✓" : "Done"}</button>
+                </div>
+              </div>
+              <div class="npcm-item-meta" style="margin-top:6px">
+                <span class="mn-pill red">No image/PDF file in DB — raw IDs:</span>
+                ${codeList.map(c => `<span class="mn-pill">${esc(c)}</span>`).join("")}
+              </div>
+            </div>
+          </div>`;
+        }
+        const memeCodes = Array.isArray(it.codes) && it.codes.length ? it.codes : (it.c0 ? [it.c0] : []);
+        return `<div class="npcm-item${isDone ? " done" : ""}">
+          <div class="npcm-item-main" style="width:100%">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+              <div class="npcm-item-title">${isDone ? "✅ " : "😂 "}${esc(it.ch)} — Memes (${memeCodes.length} IDs)</div>
+              <div class="npcm-item-acts">
+                ${memeCodes.length ? `<button type="button" class="mn-btn" data-npcm-copy="${esc(memeCodes.join(", "))}">Copy IDs</button>` : ""}
+                <button type="button" class="mn-btn" data-npcm-done="${esc(it.id)}">${isDone ? "✓" : "Done"}</button>
+              </div>
+            </div>
+            <div class="npcm-item-meta" style="margin-top:6px">
+              <span class="mn-pill red">No image file in DB — raw IDs:</span>
+              ${memeCodes.map(c => `<span class="mn-pill warn">${esc(c)}</span>`).join("")}
+            </div>
+          </div>
+        </div>`;
+      }).join("");
+      return `<section class="npcm-ch-group">
+        <div class="npcm-ch-hd"><span>${esc(ch)}</span><small>${doneInCh}/${list.length} done</small></div>
+        <div class="npcm-list">${itemsHtml}</div>
+      </section>`;
+    }).join("");
+
+    root.innerHTML = `
+      <div class="npcm-banner">
+        <div>
+          <div style="font:800 14px 'Inter',sans-serif;color:#1e1a17">⭐ NPCM Studio — ${esc(hub.label)}</div>
+          <div style="font-size:10.5px;color:#475569;margin-top:2px"><b>${totalDone}</b> / ${allItems.length} completed (${pct}%) · Showing 100% real data from your MemoNEET DB (Crosswords playable, Gridlock columns, raw IDs for Notes/Podcasts/Memes)</div>
+          <div class="mn-progress" style="margin-top:6px;max-width:340px"><i style="width:${pct}%"></i></div>
+        </div>
+        <button type="button" class="mn-btn dark" id="npcmBackBtn">← Back to Chapters</button>
+      </div>
+      <div class="mn-row">${subjBar}<div class="mn-vsep"></div>${catBar}</div>
+      <div class="mn-row">
+        <select id="npcmChSel" style="height:36px;padding:0 9px;border:2px solid #1e1a17;background:#fffaf0;font:700 10.5px 'Space Mono',monospace;box-shadow:3px 3px 0 #dcc58f;max-width:260px">${chOpts}</select>
+        <div class="mn-search"><span>🔍</span><input id="npcmSearch" type="search" placeholder="Search chapter or title…" value="${esc(state.npcmSearch)}"></div>
+        <button type="button" class="mn-chip${state.npcmHideDone ? " on" : ""}" id="npcmHideDoneBtn">${state.npcmHideDone ? "✓ Hiding Done" : "Hide Done"}</button>
+      </div>
+      ${groupsHtml || '<div class="mn-empty">No NPCM items match this filter.</div>'}
+    `;
+    root.querySelector("#npcmBackBtn")?.addEventListener("click", () => { state.mode = "chapters"; render(); });
+    root.querySelectorAll("[data-npcm-subj]").forEach(b => b.onclick = () => { state.subject = b.dataset.npcmSubj; state.npcmChapter = ""; renderNpcmHub(); });
+    root.querySelectorAll("[data-npcm-cat]").forEach(b => b.onclick = () => { state.npcmType = b.dataset.npcmCat; state.npcmChapter = ""; renderNpcmHub(); });
+    root.querySelector("#npcmChSel")?.addEventListener("change", e => { state.npcmChapter = e.target.value; renderNpcmHub(); });
+    root.querySelector("#npcmHideDoneBtn")?.addEventListener("click", () => { state.npcmHideDone = !state.npcmHideDone; renderNpcmHub(); });
+    const si = root.querySelector("#npcmSearch");
+    if (si) si.oninput = () => { const p = si.selectionStart || 0; state.npcmSearch = si.value; renderNpcmHub().then(() => { const n = root.querySelector("#npcmSearch"); if (n) { n.focus(); try { n.setSelectionRange(p, p); } catch {} } }); };
+    root.querySelectorAll("[data-cw-play]").forEach(b => b.onclick = () => openCrosswordModal(playableCrosswords, Number(b.dataset.cwPlay), hub.label));
+    root.querySelectorAll("[data-npcm-done]").forEach(b => b.onclick = () => { toggleNpcmDone(b.dataset.npcmDone); renderNpcmHub(); });
+    root.querySelectorAll("[data-npcm-copy]").forEach(b => b.onclick = () => {
+      try { navigator.clipboard?.writeText(b.dataset.npcmCopy || ""); toast("Copied IDs!"); } catch { toast("Copy failed"); }
+    });
+    root.querySelectorAll("[data-npcm-ncert]").forEach(b => b.onclick = () => { state.mode = "ncert"; render(); });
+  }
+
   async function render() {
     document.querySelectorAll("#mnModeTabs [data-mode]").forEach(b => b.classList.toggle("on", b.dataset.mode === state.mode));
     try {
       await ensureSummary();
       if (state.mode === "chapters") await renderChapters();
+      else if (state.mode === "npcm") await renderNpcmHub();
       else if (state.mode === "ncert") await renderNcert();
       else if (state.mode === "builder") await renderBuilder();
       else await renderTracking();

@@ -56,6 +56,7 @@
     "pwxExerciseProgressV1",
     "qhubVideoProgressV1",
     "qhubMemoNeetTrackV1",
+    "qhubMemoNeetNpcmDoneV1",
     "qhubTestAttemptsV1",
     // Group 6 — UI Preferences
     "qhubPinnedTabsV1",

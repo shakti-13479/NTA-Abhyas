@@ -107,7 +107,15 @@ for (const subj of SUBJECTS) {
     limit: 5000
   });
   totalBytes += writeGz(path.join(chDir, "_npcm.json.gz"), (npcm.questions || []).map(compactQuestion));
-  console.log(`Exported ${subj} (${tree.chapters.length} chapters + NPCM)`);
+  const npcmHub = await callApi("GET", { action: "npcm_hub", subject: subj });
+  totalBytes += writeGz(path.join(chDir, "_npcm_hub.json.gz"), {
+    subject: npcmHub.subject,
+    label: npcmHub.label,
+    counts: npcmHub.counts,
+    total: npcmHub.total,
+    items: npcmHub.items || []
+  });
+  console.log(`Exported ${subj} (${tree.chapters.length} chapters + ${npcmHub.total} NPCM hub items)`);
 }
 
 console.log(`Done! Total compact gzipped size: ${(totalBytes / 1024 / 1024).toFixed(2)} MB`);
