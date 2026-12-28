@@ -126,6 +126,17 @@ button,input,select{font:inherit}
 .npcm-player-hd{flex:none;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;background:#201b16;border-bottom:2px solid #e0b24a;flex-wrap:wrap}
 .npcm-player-hd b{font:800 12px "Inter",sans-serif;color:#e0b24a;flex:1;min-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .npcm-player-frame{flex:1;width:100%;border:0;background:#ffffff}
+/* Fullscreen Notes & Memes Slide Gallery */
+.npcm-gal-body{flex:1;overflow-y:auto;padding:12px;background:#14110e;display:flex;flex-direction:column;align-items:center;gap:12px;-webkit-overflow-scrolling:touch}
+.npcm-gal-body.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));align-items:start;align-content:start}
+.npcm-slide{width:100%;max-width:860px;background:#1f1a15;border:2px solid rgba(224,178,74,.45);border-radius:6px;overflow:hidden;box-shadow:0 8px 24px rgba(0,0,0,.45)}
+.npcm-slide-hd{display:flex;align-items:center;justify-content:space-between;padding:5px 10px;background:#27201c;color:#e0b24a;font:700 10px "Space Mono",monospace}
+.npcm-slide img{display:block;width:100%;height:auto;background:#fff;object-fit:contain}
+.npcm-slide-err{padding:18px;text-align:center;color:#d6cbb8;font-size:10.5px}
+/* Sticky Mini Podcast Player */
+.npcm-audio-bar{position:fixed;left:0;right:0;bottom:0;z-index:160;background:#18140f;color:#f5ebd7;border-top:2px solid #e0b24a;padding:8px 12px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;box-shadow:0 -8px 26px rgba(0,0,0,.55)}
+.npcm-audio-bar b{font:800 11.5px "Inter",sans-serif;color:#e0b24a;flex:1;min-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.npcm-audio-bar audio{height:32px;flex:2;min-width:200px}
 </style>
 </head>
 <body>
@@ -163,6 +174,124 @@ button,input,select{font:inherit}
     if (m[id]) delete m[id]; else m[id] = Date.now();
     saveNpcmDone(m);
     return Boolean(m[id]);
+  }
+  const NPCM_FB_BASE = "https://firebasestorage.googleapis.com/v0/b/memoneet-5498.appspot.com/o/";
+  const NPCM_PATHS = {
+    biology: { notes: "npcm/NOTES/light", meme: "npcm/meme", podcast: "npcm/podcast", noteExts: ["jpg", "jpeg", "png", "webp"], memeExts: ["jpg", "jpeg", "png", "webp"] },
+    chemistry: { notes: "npcm/Chemistry/Notes/light", meme: "npcm/Chemistry/meme", podcast: "npcm/Chemistry/podcast", noteExts: ["jpg", "jpeg", "png", "webp"], memeExts: ["jpeg", "jpg", "png", "webp"] },
+    physics: { notes: "npcm/physics/Notes", meme: "npcm/physics/Memes", podcast: "npcm/physics/Podcast", noteExts: ["jpg", "jpeg", "png", "webp"], memeExts: ["jpg", "jpeg", "png", "webp"] }
+  };
+  function npcmAssetUrl(subj, kind, code, ext) {
+    const cfg = NPCM_PATHS[subj] || NPCM_PATHS.biology;
+    const folder = cfg[kind] || cfg.notes;
+    const clean = String(code || "").trim();
+    return `${NPCM_FB_BASE}${encodeURIComponent(`${folder}/${clean}.${ext}`)}?alt=media`;
+  }
+  function npcmFallbackAttrs(subj, kind, code) {
+    const cfg = NPCM_PATHS[subj] || NPCM_PATHS.biology;
+    const exts = kind === "meme" ? cfg.memeExts : cfg.noteExts;
+    return { first: npcmAssetUrl(subj, kind, code, exts[0]), exts: exts.join(",") };
+  }
+  window.__mnImgFallback = function(img) {
+    const exts = String(img.dataset.exts || "").split(",").filter(Boolean);
+    const nextIdx = (Number(img.dataset.extIdx) || 0) + 1;
+    if (nextIdx < exts.length) {
+      img.dataset.extIdx = String(nextIdx);
+      img.src = npcmAssetUrl(img.dataset.subj, img.dataset.kind, img.dataset.code, exts[nextIdx]);
+    } else {
+      const box = img.parentElement;
+      if (box) img.outerHTML = `<div class="npcm-slide-err">Slide <b>${esc(img.dataset.code)}</b> not available (${exts.join("/")})</div>`;
+    }
+  };
+  function openMediaGalleryModal(opts) {
+    const { subj, kind, title, chapter, codes, itemId } = opts;
+    document.getElementById("mnGalleryModal")?.remove();
+    let gridMode = false;
+    const ov = document.createElement("div");
+    ov.id = "mnGalleryModal";
+    ov.className = "npcm-player-ov";
+    const draw = () => {
+      const done = Boolean(loadNpcmDone()[itemId]);
+      const icon = kind === "meme" ? "😂" : "📝";
+      const slidesHtml = codes.map((code, i) => {
+        const fb = npcmFallbackAttrs(subj, kind, code);
+        return `<figure class="npcm-slide">
+          <div class="npcm-slide-hd"><span>${icon} ${esc(code)}</span><span>${i + 1} / ${codes.length}</span></div>
+          <img loading="lazy" src="${esc(fb.first)}" alt="${esc(code)}" data-subj="${esc(subj)}" data-kind="${esc(kind)}" data-code="${esc(code)}" data-exts="${esc(fb.exts)}" data-ext-idx="0" onerror="window.__mnImgFallback(this)">
+        </figure>`;
+      }).join("");
+      ov.innerHTML = `
+        <div class="npcm-player-hd">
+          <b>${icon} ${esc(title)} <small style="color:#d6cbb8;font-weight:500">· ${codes.length} slides</small></b>
+          <div style="display:flex;gap:5px;flex-wrap:wrap">
+            <button type="button" class="mn-btn ${gridMode ? "gold" : ""}" id="glToggleGrid">${gridMode ? "▤ List" : "▦ Grid"}</button>
+            <button type="button" class="mn-btn ${done ? "gold" : "blue"}" id="glDone">${done ? "✓ Done" : "Mark Done"}</button>
+            <button type="button" class="mn-btn red" id="glClose">✕ Close</button>
+          </div>
+        </div>
+        <div class="npcm-gal-body${gridMode ? " grid" : ""}">${slidesHtml}</div>
+      `;
+      ov.querySelector("#glToggleGrid")?.addEventListener("click", () => { gridMode = !gridMode; draw(); });
+      ov.querySelector("#glDone")?.addEventListener("click", () => {
+        const nowDone = toggleNpcmDone(itemId);
+        toast(nowDone ? `✓ Marked "${chapter}" Done!` : `Unmarked "${chapter}"`);
+        draw();
+      });
+      ov.querySelector("#glClose")?.addEventListener("click", () => { ov.remove(); renderNpcmHub(); });
+    };
+    document.body.appendChild(ov);
+    draw();
+  }
+  let npcmAudioState = { list: [], idx: -1, subj: "biology", speed: 1 };
+  function playNpcmPodcast(subj, list, startIdx) {
+    npcmAudioState = { ...npcmAudioState, subj, list, idx: startIdx };
+    document.getElementById("mnAudioBar")?.remove();
+    const it = list[startIdx];
+    if (!it) return;
+    const code = (Array.isArray(it.codes) && it.codes[0]) || it.c0 || "";
+    const mp3Url = npcmAssetUrl(subj, "podcast", code, "mp3");
+    const m4aUrl = npcmAssetUrl(subj, "podcast", code, "m4a");
+    const bar = document.createElement("div");
+    bar.id = "mnAudioBar";
+    bar.className = "npcm-audio-bar";
+    bar.innerHTML = `
+      <b>🎧 ${esc(it.ti)} <small style="color:#d6cbb8;font-weight:500">· ${esc(it.ch)} (${esc(code)})</small></b>
+      <audio id="mnAudioEl" controls autoplay preload="metadata">
+        <source src="${esc(mp3Url)}" type="audio/mpeg">
+        <source src="${esc(m4aUrl)}" type="audio/mp4">
+      </audio>
+      <div style="display:flex;gap:4px;flex:none;align-items:center">
+        <button type="button" class="mn-btn" id="apPrev" ${startIdx <= 0 ? "disabled" : ""}>⏮</button>
+        <button type="button" class="mn-btn" id="apNext" ${startIdx >= list.length - 1 ? "disabled" : ""}>⏭</button>
+        <button type="button" class="mn-btn gold" id="apSpd">${npcmAudioState.speed}×</button>
+        <button type="button" class="mn-btn blue" id="apDone">${loadNpcmDone()[it.id] ? "✓" : "Done"}</button>
+        <button type="button" class="mn-btn red" id="apClose">✕</button>
+      </div>
+    `;
+    document.body.appendChild(bar);
+    const au = bar.querySelector("#mnAudioEl");
+    if (au) {
+      au.playbackRate = npcmAudioState.speed;
+      au.addEventListener("ended", () => {
+        if (!loadNpcmDone()[it.id]) toggleNpcmDone(it.id);
+        if (startIdx + 1 < list.length) playNpcmPodcast(subj, list, startIdx + 1);
+      });
+    }
+    bar.querySelector("#apPrev")?.addEventListener("click", () => { if (startIdx > 0) playNpcmPodcast(subj, list, startIdx - 1); });
+    bar.querySelector("#apNext")?.addEventListener("click", () => { if (startIdx + 1 < list.length) playNpcmPodcast(subj, list, startIdx + 1); });
+    bar.querySelector("#apSpd")?.addEventListener("click", e => {
+      const speeds = [1, 1.25, 1.5, 2];
+      const next = speeds[(speeds.indexOf(npcmAudioState.speed) + 1) % speeds.length];
+      npcmAudioState.speed = next;
+      if (au) au.playbackRate = next;
+      e.target.textContent = `${next}×`;
+    });
+    bar.querySelector("#apDone")?.addEventListener("click", e => {
+      const now = toggleNpcmDone(it.id);
+      e.target.textContent = now ? "✓" : "Done";
+      renderNpcmHub();
+    });
+    bar.querySelector("#apClose")?.addEventListener("click", () => { au?.pause(); bar.remove(); });
   }
   const SUBJECTS = [
     { id: "biology", label: "Biology", icon: "🧬" },
@@ -1137,6 +1266,7 @@ button,input,select{font:inherit}
     const chOpts = `<option value="">All Chapters (${chapters.length})</option>` + chapters.map(ch => `<option value="${esc(ch)}"${state.npcmChapter === ch ? " selected" : ""}>${esc(ch)}</option>`).join("");
 
     const playableCrosswords = filtered.filter(it => it.t === "crossword" && it.u);
+    const playablePodcasts = filtered.filter(it => it.t === "podcast" && ((Array.isArray(it.codes) && it.codes.length) || it.c0));
     const groupsHtml = [...groups.entries()].map(([ch, list]) => {
       const doneInCh = list.filter(it => doneMap[it.id]).length;
       const itemsHtml = list.map(it => {
@@ -1173,54 +1303,56 @@ button,input,select{font:inherit}
           </div>`;
         }
         if (it.t === "podcast") {
-          const codeList = Array.isArray(it.codes) && it.codes.length ? it.codes : (it.c0 ? [it.c0] : []);
+          const pIdx = playablePodcasts.findIndex(x => x.id === it.id);
+          const code = (Array.isArray(it.codes) && it.codes[0]) || it.c0 || "";
           return `<div class="npcm-item${isDone ? " done" : ""}">
             <div class="npcm-item-main">
               <div class="npcm-item-title">${isDone ? "✅ " : "🎧 "}${esc(it.ti)}</div>
               <div class="npcm-item-meta">
-                ${codeList.map(c => `<span class="mn-pill blue">${esc(c)}</span>`).join("")}
-                <span class="mn-pill red">ID only in DB (no audio file)</span>
+                ${code ? `<span class="mn-pill blue">${esc(code)}</span>` : ""}
+                <span class="mn-pill ok">Real MP3 Audio</span>
+                ${isDone ? `<span class="mn-pill ok">Done</span>` : ""}
               </div>
             </div>
             <div class="npcm-item-acts">
-              ${codeList.length ? `<button type="button" class="mn-btn" data-npcm-copy="${esc(codeList.join(", "))}">Copy ID</button>` : ""}
+              ${pIdx >= 0 ? `<button type="button" class="mn-btn gold" data-pod-play="${pIdx}">▶ Play Audio</button>` : ""}
               <button type="button" class="mn-btn" data-npcm-done="${esc(it.id)}">${isDone ? "✓" : "Done"}</button>
             </div>
           </div>`;
         }
         if (it.t === "notes") {
           const codeList = Array.isArray(it.codes) && it.codes.length ? it.codes : (it.c0 ? [it.c0] : []);
+          const firstUrl = codeList[0] ? npcmFallbackAttrs(subj, "notes", codeList[0]) : null;
           return `<div class="npcm-item${isDone ? " done" : ""}">
-            <div class="npcm-item-main" style="width:100%">
-              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
-                <div class="npcm-item-title">${isDone ? "✅ " : "📝 "}${esc(it.ch)} — Notes (${codeList.length} IDs)</div>
-                <div class="npcm-item-acts">
-                  ${codeList.length ? `<button type="button" class="mn-btn" data-npcm-copy="${esc(codeList.join(", "))}">Copy IDs</button>` : ""}
-                  <button type="button" class="mn-btn blue" data-npcm-ncert="1">📖 NCERT</button>
-                  <button type="button" class="mn-btn" data-npcm-done="${esc(it.id)}">${isDone ? "✓" : "Done"}</button>
-                </div>
+            ${firstUrl ? `<img src="${esc(firstUrl.first)}" alt="" loading="lazy" data-subj="${esc(subj)}" data-kind="notes" data-code="${esc(codeList[0])}" data-exts="${esc(firstUrl.exts)}" data-ext-idx="0" onerror="this.style.display='none'" style="width:52px;height:66px;object-fit:cover;border:1.5px solid #1e1a17;background:#fff;flex:none;cursor:pointer" data-gal-kind="notes" data-gal-id="${esc(it.id)}">` : ""}
+            <div class="npcm-item-main">
+              <div class="npcm-item-title">${isDone ? "✅ " : "📝 "}${esc(it.ch)} — Revision Notes</div>
+              <div class="npcm-item-meta">
+                <span class="mn-pill ok">${codeList.length} Real Note Slides</span>
+                ${codeList[0] ? `<span class="mn-pill">${esc(codeList[0])}–${esc(codeList[codeList.length - 1])}</span>` : ""}
               </div>
-              <div class="npcm-item-meta" style="margin-top:6px">
-                <span class="mn-pill red">No image/PDF file in DB — raw IDs:</span>
-                ${codeList.map(c => `<span class="mn-pill">${esc(c)}</span>`).join("")}
-              </div>
+            </div>
+            <div class="npcm-item-acts">
+              <button type="button" class="mn-btn gold" data-gal-kind="notes" data-gal-id="${esc(it.id)}">📖 View Notes</button>
+              <button type="button" class="mn-btn blue" data-npcm-ncert="1">NCERT</button>
+              <button type="button" class="mn-btn" data-npcm-done="${esc(it.id)}">${isDone ? "✓" : "Done"}</button>
             </div>
           </div>`;
         }
         const memeCodes = Array.isArray(it.codes) && it.codes.length ? it.codes : (it.c0 ? [it.c0] : []);
+        const firstMeme = memeCodes[0] ? npcmFallbackAttrs(subj, "meme", memeCodes[0]) : null;
         return `<div class="npcm-item${isDone ? " done" : ""}">
-          <div class="npcm-item-main" style="width:100%">
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
-              <div class="npcm-item-title">${isDone ? "✅ " : "😂 "}${esc(it.ch)} — Memes (${memeCodes.length} IDs)</div>
-              <div class="npcm-item-acts">
-                ${memeCodes.length ? `<button type="button" class="mn-btn" data-npcm-copy="${esc(memeCodes.join(", "))}">Copy IDs</button>` : ""}
-                <button type="button" class="mn-btn" data-npcm-done="${esc(it.id)}">${isDone ? "✓" : "Done"}</button>
-              </div>
+          ${firstMeme ? `<img src="${esc(firstMeme.first)}" alt="" loading="lazy" data-subj="${esc(subj)}" data-kind="meme" data-code="${esc(memeCodes[0])}" data-exts="${esc(firstMeme.exts)}" data-ext-idx="0" onerror="this.style.display='none'" style="width:56px;height:56px;object-fit:cover;border:1.5px solid #1e1a17;background:#fff;flex:none;cursor:pointer" data-gal-kind="meme" data-gal-id="${esc(it.id)}">` : ""}
+          <div class="npcm-item-main">
+            <div class="npcm-item-title">${isDone ? "✅ " : "😂 "}${esc(it.ch)} — Memes</div>
+            <div class="npcm-item-meta">
+              <span class="mn-pill ok">${memeCodes.length} Real Memes</span>
+              ${memeCodes[0] ? `<span class="mn-pill warn">${esc(memeCodes[0])}–${esc(memeCodes[memeCodes.length - 1])}</span>` : ""}
             </div>
-            <div class="npcm-item-meta" style="margin-top:6px">
-              <span class="mn-pill red">No image file in DB — raw IDs:</span>
-              ${memeCodes.map(c => `<span class="mn-pill warn">${esc(c)}</span>`).join("")}
-            </div>
+          </div>
+          <div class="npcm-item-acts">
+            <button type="button" class="mn-btn gold" data-gal-kind="meme" data-gal-id="${esc(it.id)}">😂 View Memes</button>
+            <button type="button" class="mn-btn" data-npcm-done="${esc(it.id)}">${isDone ? "✓" : "Done"}</button>
           </div>
         </div>`;
       }).join("");
@@ -1234,7 +1366,7 @@ button,input,select{font:inherit}
       <div class="npcm-banner">
         <div>
           <div style="font:800 14px 'Inter',sans-serif;color:#1e1a17">⭐ NPCM Studio — ${esc(hub.label)}</div>
-          <div style="font-size:10.5px;color:#475569;margin-top:2px"><b>${totalDone}</b> / ${allItems.length} completed (${pct}%) · Showing 100% real data from your MemoNEET DB (Crosswords playable, Gridlock columns, raw IDs for Notes/Podcasts/Memes)</div>
+          <div style="font-size:10.5px;color:#475569;margin-top:2px"><b>${totalDone}</b> / ${allItems.length} completed (${pct}%) · 100% Real MemoNEET Data — Notes Slides · Memes · MP3 Podcasts · Crosswords · Gridlock</div>
           <div class="mn-progress" style="margin-top:6px;max-width:340px"><i style="width:${pct}%"></i></div>
         </div>
         <button type="button" class="mn-btn dark" id="npcmBackBtn">← Back to Chapters</button>
@@ -1255,6 +1387,14 @@ button,input,select{font:inherit}
     const si = root.querySelector("#npcmSearch");
     if (si) si.oninput = () => { const p = si.selectionStart || 0; state.npcmSearch = si.value; renderNpcmHub().then(() => { const n = root.querySelector("#npcmSearch"); if (n) { n.focus(); try { n.setSelectionRange(p, p); } catch {} } }); };
     root.querySelectorAll("[data-cw-play]").forEach(b => b.onclick = () => openCrosswordModal(playableCrosswords, Number(b.dataset.cwPlay), hub.label));
+    root.querySelectorAll("[data-pod-play]").forEach(b => b.onclick = () => playNpcmPodcast(subj, playablePodcasts, Number(b.dataset.podPlay)));
+    root.querySelectorAll("[data-gal-id]").forEach(b => b.onclick = () => {
+      const it = filtered.find(x => x.id === b.dataset.galId);
+      if (!it) return;
+      const codes = Array.isArray(it.codes) && it.codes.length ? it.codes : (it.c0 ? [it.c0] : []);
+      if (!codes.length) { toast("No slides found for this item."); return; }
+      openMediaGalleryModal({ subj, kind: b.dataset.galKind, title: `${it.ch} — ${b.dataset.galKind === "meme" ? "Memes" : "Notes"}`, chapter: it.ch, codes, itemId: it.id });
+    });
     root.querySelectorAll("[data-npcm-done]").forEach(b => b.onclick = () => { toggleNpcmDone(b.dataset.npcmDone); renderNpcmHub(); });
     root.querySelectorAll("[data-npcm-copy]").forEach(b => b.onclick = () => {
       try { navigator.clipboard?.writeText(b.dataset.npcmCopy || ""); toast("Copied IDs!"); } catch { toast("Copy failed"); }
