@@ -626,7 +626,8 @@ button,input,select{font:inherit}
     npcmSearch: "",
     npcmHideDone: false,
     npcmCache: new Map(),
-    npcmOpenCh: new Set()
+    npcmOpenCh: new Set(),
+    ncertIdxCache: new Map()
   };
 
   // Automatic hybrid API: uses /api/memoneet SQLite when available, seamlessly falls back to /data/memoneet/*.json.gz
@@ -1434,6 +1435,60 @@ button,input,select{font:inherit}
     };
   }
 
+  function normChKey(s) {
+    return String(s || "").toLowerCase()
+      .replace(/^\d+[\s.)_-]+/, "")
+      .replace(/&/g, " and ")
+      .replace(/[^a-z0-9]+/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+  }
+  async function getAllNcertPagesForSubject(subj, edition) {
+    const ck = `${subj}:${edition}`;
+    if (state.ncertIdxCache.has(ck)) return state.ncertIdxCache.get(ck);
+    const [p11, p12] = await Promise.all([
+      api({ action: "pages", subject: subj, edition, class: "11" }).catch(() => ({ pages: [] })),
+      api({ action: "pages", subject: subj, edition, class: "12" }).catch(() => ({ pages: [] }))
+    ]);
+    const list = [
+      ...(p11.pages || []).map(p => ({ ...p, cls: "11", norm: normChKey(p.chapterName) })),
+      ...(p12.pages || []).map(p => ({ ...p, cls: "12", norm: normChKey(p.chapterName) }))
+    ];
+    state.ncertIdxCache.set(ck, list);
+    return list;
+  }
+  function findNcertRangeForChapter(chName, pagesList) {
+    if (!pagesList || !pagesList.length) return null;
+    const key = normChKey(chName);
+    if (!key) return null;
+    let hits = pagesList.filter(p => p.norm === key);
+    if (!hits.length) hits = pagesList.filter(p => p.norm && (p.norm.includes(key) || key.includes(p.norm)));
+    if (!hits.length) {
+      const words = key.split(" ").filter(w => w.length >= 4);
+      if (words.length) {
+        let bestScore = 0, bestNorm = "";
+        for (const p of pagesList) {
+          if (!p.norm) continue;
+          const sc = words.filter(w => p.norm.includes(w)).length;
+          if (sc > bestScore) { bestScore = sc; bestNorm = p.norm; }
+        }
+        if (bestScore >= Math.min(2, words.length)) hits = pagesList.filter(p => p.norm === bestNorm);
+      }
+    }
+    if (!hits.length) return null;
+    const primaryCls = hits[0].cls;
+    const sameCls = hits.filter(p => p.cls === primaryCls);
+    const nums = sameCls.map(p => Number(String(p.page).split("-")[1] || p.page)).filter(n => !isNaN(n));
+    const minNum = nums.length ? Math.min(...nums) : "";
+    const maxNum = nums.length ? Math.max(...nums) : "";
+    const first = sameCls.sort((a, b) => Number(String(a.page).split("-")[1] || 0) - Number(String(b.page).split("-")[1] || 0))[0];
+    return {
+      cls: primaryCls,
+      firstPage: first.page,
+      rangeLabel: minNum && maxNum ? (minNum === maxNum ? `p. ${minNum}` : `p. ${minNum}–${maxNum}`) : ""
+    };
+  }
+
   async function renderNpcmHub() {
     const root = document.getElementById("mnRoot");
     const subj = state.subject;
@@ -1443,6 +1498,9 @@ button,input,select{font:inherit}
       hub = await api({ action: "npcm_hub", subject: subj });
       state.npcmCache.set(subj, hub);
     }
+    const ncertPagesAll = state.npcmType === "notes"
+      ? await getAllNcertPagesForSubject(subj, state.ncertEdition).catch(() => [])
+      : [];
     const counts = hub.counts || {};
     const doneMap = loadNpcmDone();
     const allItems = Array.isArray(hub.items) ? hub.items : [];
@@ -1542,6 +1600,7 @@ button,input,select{font:inherit}
         if (it.t === "notes") {
           const codeList = Array.isArray(it.codes) && it.codes.length ? it.codes : (it.c0 ? [it.c0] : []);
           const firstUrl = codeList[0] ? npcmFallbackAttrs(subj, "notes", codeList[0]) : null;
+          const ncMatch = findNcertRangeForChapter(it.ch, ncertPagesAll);
           return `<div class="npcm-item${isDone ? " done" : ""}">
             ${firstUrl ? `<img src="${esc(firstUrl.first)}" alt="" loading="lazy" decoding="async" data-subj="${esc(subj)}" data-kind="notes" data-code="${esc(codeList[0])}" data-exts="${esc(firstUrl.exts)}" data-ext-idx="0" onerror="this.style.display='none'" style="width:52px;height:66px;object-fit:cover;border:1.5px solid #1e1a17;background:#fff;flex:none;cursor:pointer" data-gal-kind="notes" data-gal-id="${esc(it.id)}">` : ""}
             <div class="npcm-item-main">
@@ -1549,11 +1608,12 @@ button,input,select{font:inherit}
               <div class="npcm-item-meta">
                 <span class="mn-pill ok">${codeList.length} Real Note Slides</span>
                 ${codeList[0] ? `<span class="mn-pill">${esc(codeList[0])}–${esc(codeList[codeList.length - 1])}</span>` : ""}
+                ${ncMatch?.rangeLabel ? `<span class="mn-pill blue">NCERT '${esc(state.ncertEdition)} · Class ${esc(ncMatch.cls)} · ${esc(ncMatch.rangeLabel)}</span>` : ""}
               </div>
             </div>
             <div class="npcm-item-acts">
               <button type="button" class="mn-btn gold" data-gal-kind="notes" data-gal-id="${esc(it.id)}">📖 View Notes</button>
-              <button type="button" class="mn-btn blue" data-npcm-ncert="1">NCERT</button>
+              <button type="button" class="mn-btn blue" data-npcm-ncert="${esc(it.ch)}" data-nc-cls="${esc(ncMatch?.cls || "")}" data-nc-pg="${esc(ncMatch?.firstPage || "")}">📖 NCERT${ncMatch?.rangeLabel ? ` (${esc(ncMatch.rangeLabel)})` : ""}</button>
               <button type="button" class="mn-btn" data-npcm-done="${esc(it.id)}">${isDone ? "✓" : "Done"}</button>
             </div>
           </div>`;
@@ -1630,7 +1690,14 @@ button,input,select{font:inherit}
       scope.querySelectorAll("[data-npcm-copy]").forEach(b => b.onclick = () => {
         try { navigator.clipboard?.writeText(b.dataset.npcmCopy || ""); toast("Copied IDs!"); } catch { toast("Copy failed"); }
       });
-      scope.querySelectorAll("[data-npcm-ncert]").forEach(b => b.onclick = () => { state.mode = "ncert"; render(); });
+      scope.querySelectorAll("[data-npcm-ncert]").forEach(b => b.onclick = () => {
+        const cls = b.dataset.ncCls;
+        const pg = b.dataset.ncPg;
+        if (cls) state.ncertClass = cls;
+        if (pg) { state.ncertActivePage = pg; state.ncertLoadedCount = 3; }
+        state.mode = "ncert";
+        render();
+      });
     };
     bindGroupActions(root);
     root.querySelector("#npcmBackBtn")?.addEventListener("click", () => { state.mode = "chapters"; render(); });
