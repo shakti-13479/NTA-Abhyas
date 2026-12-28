@@ -2965,6 +2965,7 @@
             <button type="button" class="sh-ink-more-btn ${curTool === "text" ? "on" : ""}" data-more-open="text">${ico("textNote", 16)} Text Note</button>
             <button type="button" class="sh-ink-more-btn ${curTool === "tape" ? "on" : ""}" data-more-open="tape">${ico("tape", 16)} Reveal Tape</button>
             <button type="button" class="sh-ink-more-btn ${curTool === "chem" ? "on" : ""}" style="grid-column:1 / -1" data-more-chem ${chemClip ? "" : "disabled"}>${ico("chem", 16)} ${chemClip ? `Paste: ${String(chemClip.title || "Structure").slice(0, 22)}` : "Paste Structure (empty)"}</button>
+            <button type="button" class="sh-ink-more-btn" style="grid-column:1 / -1" data-more-refresh title="Refresh page"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg> Refresh Page</button>
           </div>
         </div>`;
     } else if (tool === "text") {
@@ -3113,6 +3114,10 @@
       else if (b.dataset.sColor) { prefs.shapes.color = b.dataset.sColor; savePrefs(); refreshToolbar(); openPopoverAgain("shapes"); }
       else if (b.dataset.sFill) { prefs.shapes.fill = b.dataset.sFill; savePrefs(); openPopoverAgain("shapes"); }
       else if (b.dataset.lzColor) { prefs.laser.color = b.dataset.lzColor; savePrefs(); refreshToolbar(); openPopoverAgain("laser"); }
+      else if (b.hasAttribute("data-more-refresh")) {
+        closePopover();
+        location.reload();
+      }
       else if (b.hasAttribute("data-more-chem")) {
         if (loadChemClipboard()) {
           if (prefs.tool !== "chem") prevToolBeforeChem = prefs.tool || "pen";
