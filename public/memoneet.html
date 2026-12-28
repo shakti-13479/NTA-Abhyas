@@ -231,19 +231,59 @@ button,input,select{font:inherit}
     document.getElementById("mnGalleryModal")?.remove();
     let gridMode = false;
     let jumpToIdx = -1;
+    let loaded = 6;
+    let io = null;
     const ov = document.createElement("div");
     ov.id = "mnGalleryModal";
     ov.className = "npcm-player-ov";
+    const icon = kind === "meme" ? "😂" : "📝";
+    const slideHtml = (code, i) => {
+      const fb = npcmFallbackAttrs(subj, kind, code);
+      return `<figure class="npcm-slide" data-slide-idx="${i}" title="${gridMode ? "Tap to open in List mode" : ""}">
+        <div class="npcm-slide-hd"><span>${icon} ${esc(code)}</span><span>${i + 1} / ${codes.length}${gridMode ? " · Tap" : ""}</span></div>
+        <img loading="lazy" decoding="async" src="${esc(fb.first)}" alt="${esc(code)}" data-subj="${esc(subj)}" data-kind="${esc(kind)}" data-code="${esc(code)}" data-exts="${esc(fb.exts)}" data-ext-idx="0" onerror="window.__mnImgFallback(this)">
+      </figure>`;
+    };
+    const cleanupIo = () => { if (io) { io.disconnect(); io = null; } };
+    const bindSlideTaps = (container) => {
+      if (!gridMode) return;
+      container.querySelectorAll(".npcm-slide[data-slide-idx]:not([data-tap-bound])").forEach(fig => {
+        fig.setAttribute("data-tap-bound", "1");
+        fig.addEventListener("click", () => {
+          jumpToIdx = Number(fig.dataset.slideIdx);
+          loaded = Math.max(loaded, jumpToIdx + 5);
+          gridMode = false;
+          draw();
+        });
+      });
+    };
+    const appendBatch = (wrap, bodyEl, sentinel, moreBtn) => {
+      if (loaded >= codes.length) {
+        cleanupIo();
+        if (moreBtn) moreBtn.style.display = "none";
+        return;
+      }
+      const step = gridMode ? 12 : 6;
+      const start = loaded;
+      const end = Math.min(codes.length, start + step);
+      const frag = document.createElement("div");
+      frag.innerHTML = codes.slice(start, end).map((c, off) => slideHtml(c, start + off)).join("");
+      while (frag.firstElementChild) wrap.appendChild(frag.firstElementChild);
+      loaded = end;
+      bindSlideTaps(wrap);
+      if (moreBtn) {
+        const rem = codes.length - loaded;
+        if (rem <= 0) { cleanupIo(); moreBtn.style.display = "none"; }
+        else moreBtn.textContent = `Load next ${Math.min(step, rem)} (${loaded} / ${codes.length})`;
+      }
+    };
     const draw = () => {
+      cleanupIo();
       const done = Boolean(loadNpcmDone()[itemId]);
-      const icon = kind === "meme" ? "😂" : "📝";
-      const slidesHtml = codes.map((code, i) => {
-        const fb = npcmFallbackAttrs(subj, kind, code);
-        return `<figure class="npcm-slide" data-slide-idx="${i}" title="${gridMode ? "Tap to open in List mode" : ""}">
-          <div class="npcm-slide-hd"><span>${icon} ${esc(code)}</span><span>${i + 1} / ${codes.length}${gridMode ? " · Tap" : ""}</span></div>
-          <img loading="lazy" src="${esc(fb.first)}" alt="${esc(code)}" data-subj="${esc(subj)}" data-kind="${esc(kind)}" data-code="${esc(code)}" data-exts="${esc(fb.exts)}" data-ext-idx="0" onerror="window.__mnImgFallback(this)">
-        </figure>`;
-      }).join("");
+      const initCount = Math.min(codes.length, Math.max(loaded, gridMode ? 15 : 6));
+      loaded = initCount;
+      const slidesHtml = codes.slice(0, loaded).map((code, i) => slideHtml(code, i)).join("");
+      const rem = codes.length - loaded;
       ov.innerHTML = `
         <div class="npcm-player-hd">
           <b>${icon} ${esc(title)} <small style="color:#d6cbb8;font-weight:500">· ${codes.length} slides</small></b>
@@ -253,28 +293,42 @@ button,input,select{font:inherit}
             <button type="button" class="mn-btn red" id="glClose">✕ Close</button>
           </div>
         </div>
-        <div class="npcm-gal-body"><div class="${gridMode ? "npcm-gal-grid" : "npcm-gal-list"}">${slidesHtml}</div></div>
+        <div class="npcm-gal-body" id="glBody">
+          <div class="${gridMode ? "npcm-gal-grid" : "npcm-gal-list"}" id="glWrap">${slidesHtml}</div>
+          <div id="glSentinel" style="height:18px"></div>
+          ${rem > 0 ? `<button type="button" class="mn-btn gold" id="glMoreBtn" style="display:block;margin:8px auto 16px">Load next ${Math.min(gridMode ? 12 : 6, rem)} (${loaded} / ${codes.length})</button>` : ""}
+        </div>
       `;
-      if (gridMode) {
-        ov.querySelectorAll(".npcm-slide[data-slide-idx]").forEach(fig => {
-          fig.addEventListener("click", () => {
-            jumpToIdx = Number(fig.dataset.slideIdx);
-            gridMode = false;
-            draw();
-          });
-        });
-      } else if (jumpToIdx >= 0) {
-        const target = ov.querySelector(`.npcm-slide[data-slide-idx="${jumpToIdx}"]`);
+      const bodyEl = ov.querySelector("#glBody");
+      const wrap = ov.querySelector("#glWrap");
+      const sentinel = ov.querySelector("#glSentinel");
+      const moreBtn = ov.querySelector("#glMoreBtn");
+      bindSlideTaps(wrap);
+      if (!gridMode && jumpToIdx >= 0) {
+        const target = wrap.querySelector(`.npcm-slide[data-slide-idx="${jumpToIdx}"]`);
         jumpToIdx = -1;
         if (target) requestAnimationFrame(() => target.scrollIntoView({ behavior: "auto", block: "start" }));
       }
-      ov.querySelector("#glToggleGrid")?.addEventListener("click", () => { gridMode = !gridMode; draw(); });
-      ov.querySelector("#glDone")?.addEventListener("click", () => {
-        const nowDone = toggleNpcmDone(itemId);
-        toast(nowDone ? `✓ Marked "${chapter}" Done!` : `Unmarked "${chapter}"`);
+      if (moreBtn) moreBtn.addEventListener("click", () => appendBatch(wrap, bodyEl, sentinel, moreBtn));
+      if (sentinel && loaded < codes.length && "IntersectionObserver" in window) {
+        io = new IntersectionObserver(entries => {
+          if (entries.some(en => en.isIntersecting)) appendBatch(wrap, bodyEl, sentinel, moreBtn);
+        }, { root: bodyEl, rootMargin: "420px 0px" });
+        io.observe(sentinel);
+      }
+      ov.querySelector("#glToggleGrid")?.addEventListener("click", () => {
+        gridMode = !gridMode;
+        if (gridMode) loaded = Math.max(loaded, 15);
         draw();
       });
-      ov.querySelector("#glClose")?.addEventListener("click", () => { ov.remove(); renderNpcmHub(); });
+      ov.querySelector("#glDone")?.addEventListener("click", (e) => {
+        const nowDone = toggleNpcmDone(itemId);
+        e.currentTarget.textContent = nowDone ? "✓ Done" : "Mark Done";
+        e.currentTarget.classList.toggle("gold", nowDone);
+        e.currentTarget.classList.toggle("blue", !nowDone);
+        toast(nowDone ? `✓ Marked "${chapter}" Done!` : `Unmarked "${chapter}"`);
+      });
+      ov.querySelector("#glClose")?.addEventListener("click", () => { cleanupIo(); ov.remove(); renderNpcmHub(); });
     };
     document.body.appendChild(ov);
     draw();
@@ -1428,7 +1482,9 @@ button,input,select{font:inherit}
     const playableCrosswords = filtered.filter(it => it.t === "crossword" && it.u);
     const playableGridlocks = filtered.filter(it => it.t === "gridlock" && Array.isArray(it.g) && it.g.length);
     const playablePodcasts = filtered.filter(it => it.t === "podcast" && ((Array.isArray(it.codes) && it.codes.length) || it.c0));
-    const groupsHtml = [...groups.entries()].map(([ch, list]) => {
+    const groupEntries = [...groups.entries()];
+    const chLimit = (q || state.npcmChapter) ? groupEntries.length : 8;
+    const renderGroupHtml = ([ch, list]) => {
       const doneInCh = list.filter(it => doneMap[it.id]).length;
       const itemsHtml = list.map(it => {
         const isDone = Boolean(doneMap[it.id]);
@@ -1487,7 +1543,7 @@ button,input,select{font:inherit}
           const codeList = Array.isArray(it.codes) && it.codes.length ? it.codes : (it.c0 ? [it.c0] : []);
           const firstUrl = codeList[0] ? npcmFallbackAttrs(subj, "notes", codeList[0]) : null;
           return `<div class="npcm-item${isDone ? " done" : ""}">
-            ${firstUrl ? `<img src="${esc(firstUrl.first)}" alt="" loading="lazy" data-subj="${esc(subj)}" data-kind="notes" data-code="${esc(codeList[0])}" data-exts="${esc(firstUrl.exts)}" data-ext-idx="0" onerror="this.style.display='none'" style="width:52px;height:66px;object-fit:cover;border:1.5px solid #1e1a17;background:#fff;flex:none;cursor:pointer" data-gal-kind="notes" data-gal-id="${esc(it.id)}">` : ""}
+            ${firstUrl ? `<img src="${esc(firstUrl.first)}" alt="" loading="lazy" decoding="async" data-subj="${esc(subj)}" data-kind="notes" data-code="${esc(codeList[0])}" data-exts="${esc(firstUrl.exts)}" data-ext-idx="0" onerror="this.style.display='none'" style="width:52px;height:66px;object-fit:cover;border:1.5px solid #1e1a17;background:#fff;flex:none;cursor:pointer" data-gal-kind="notes" data-gal-id="${esc(it.id)}">` : ""}
             <div class="npcm-item-main">
               <div class="npcm-item-title">${isDone ? "✅ " : "📝 "}${esc(it.ch)} — Revision Notes</div>
               <div class="npcm-item-meta">
@@ -1505,7 +1561,7 @@ button,input,select{font:inherit}
         const memeCodes = Array.isArray(it.codes) && it.codes.length ? it.codes : (it.c0 ? [it.c0] : []);
         const firstMeme = memeCodes[0] ? npcmFallbackAttrs(subj, "meme", memeCodes[0]) : null;
         return `<div class="npcm-item${isDone ? " done" : ""}">
-          ${firstMeme ? `<img src="${esc(firstMeme.first)}" alt="" loading="lazy" data-subj="${esc(subj)}" data-kind="meme" data-code="${esc(memeCodes[0])}" data-exts="${esc(firstMeme.exts)}" data-ext-idx="0" onerror="this.style.display='none'" style="width:56px;height:56px;object-fit:cover;border:1.5px solid #1e1a17;background:#fff;flex:none;cursor:pointer" data-gal-kind="meme" data-gal-id="${esc(it.id)}">` : ""}
+          ${firstMeme ? `<img src="${esc(firstMeme.first)}" alt="" loading="lazy" decoding="async" data-subj="${esc(subj)}" data-kind="meme" data-code="${esc(memeCodes[0])}" data-exts="${esc(firstMeme.exts)}" data-ext-idx="0" onerror="this.style.display='none'" style="width:56px;height:56px;object-fit:cover;border:1.5px solid #1e1a17;background:#fff;flex:none;cursor:pointer" data-gal-kind="meme" data-gal-id="${esc(it.id)}">` : ""}
           <div class="npcm-item-main">
             <div class="npcm-item-title">${isDone ? "✅ " : "😂 "}${esc(it.ch)} — Memes</div>
             <div class="npcm-item-meta">
@@ -1523,7 +1579,9 @@ button,input,select{font:inherit}
         <div class="npcm-ch-hd"><span>${esc(ch)}</span><small>${doneInCh}/${list.length} done</small></div>
         <div class="npcm-list">${itemsHtml}</div>
       </section>`;
-    }).join("");
+    };
+    let renderedGroups = Math.min(groupEntries.length, chLimit);
+    const groupsHtml = groupEntries.slice(0, renderedGroups).map(renderGroupHtml).join("");
 
     root.innerHTML = `
       <div class="npcm-banner">
@@ -1540,30 +1598,85 @@ button,input,select{font:inherit}
         <div class="mn-search"><span>🔍</span><input id="npcmSearch" type="search" placeholder="Search chapter or title…" value="${esc(state.npcmSearch)}"></div>
         <button type="button" class="mn-chip${state.npcmHideDone ? " on" : ""}" id="npcmHideDoneBtn">${state.npcmHideDone ? "✓ Hiding Done" : "Hide Done"}</button>
       </div>
-      ${groupsHtml || '<div class="mn-empty">No NPCM items match this filter.</div>'}
+      <div id="npcmGroupsWrap">${groupsHtml || '<div class="mn-empty">No NPCM items match this filter.</div>'}</div>
+      ${renderedGroups < groupEntries.length ? `<div id="npcmMoreSentinel" style="height:20px"></div><button type="button" class="mn-btn gold" id="npcmMoreBtn" style="display:block;margin:8px auto 18px">Load next chapters (${renderedGroups} / ${groupEntries.length})</button>` : ""}
     `;
+    const bindGroupActions = (scope) => {
+      scope.querySelectorAll("[data-cw-play]").forEach(b => b.onclick = () => openCrosswordModal(playableCrosswords, Number(b.dataset.cwPlay), hub.label));
+      scope.querySelectorAll("[data-gl-play]").forEach(b => b.onclick = () => openGridlockModal(playableGridlocks, Number(b.dataset.glPlay)));
+      scope.querySelectorAll("[data-pod-play]").forEach(b => b.onclick = () => playNpcmPodcast(subj, playablePodcasts, Number(b.dataset.podPlay)));
+      scope.querySelectorAll("[data-gal-id]").forEach(b => b.onclick = () => {
+        const it = filtered.find(x => x.id === b.dataset.galId);
+        if (!it) return;
+        const codes = Array.isArray(it.codes) && it.codes.length ? it.codes : (it.c0 ? [it.c0] : []);
+        if (!codes.length) { toast("No slides found for this item."); return; }
+        openMediaGalleryModal({ subj, kind: b.dataset.galKind, title: `${it.ch} — ${b.dataset.galKind === "meme" ? "Memes" : "Notes"}`, chapter: it.ch, codes, itemId: it.id });
+      });
+      scope.querySelectorAll("[data-npcm-done]").forEach(b => b.onclick = () => {
+        const nowDone = toggleNpcmDone(b.dataset.npcmDone);
+        const itemEl = b.closest(".npcm-item");
+        if (itemEl) itemEl.classList.toggle("done", nowDone);
+        b.textContent = nowDone ? "✓" : "Done";
+        b.classList.toggle("ok", nowDone);
+        const dm = loadNpcmDone();
+        const td = allItems.filter(it => dm[it.id]).length;
+        const np = allItems.length ? Math.round((td / allItems.length) * 100) : 0;
+        const bar = root.querySelector(".npcm-banner .mn-progress > i");
+        if (bar) bar.style.width = `${np}%`;
+        const bText = root.querySelector(".npcm-banner b");
+        if (bText) bText.textContent = String(td);
+        if (state.npcmHideDone && nowDone && itemEl) itemEl.remove();
+      });
+      scope.querySelectorAll("[data-npcm-copy]").forEach(b => b.onclick = () => {
+        try { navigator.clipboard?.writeText(b.dataset.npcmCopy || ""); toast("Copied IDs!"); } catch { toast("Copy failed"); }
+      });
+      scope.querySelectorAll("[data-npcm-ncert]").forEach(b => b.onclick = () => { state.mode = "ncert"; render(); });
+    };
+    bindGroupActions(root);
     root.querySelector("#npcmBackBtn")?.addEventListener("click", () => { state.mode = "chapters"; render(); });
     root.querySelectorAll("[data-npcm-subj]").forEach(b => b.onclick = () => { state.subject = b.dataset.npcmSubj; state.npcmChapter = ""; renderNpcmHub(); });
     root.querySelectorAll("[data-npcm-cat]").forEach(b => b.onclick = () => { state.npcmType = b.dataset.npcmCat; state.npcmChapter = ""; renderNpcmHub(); });
     root.querySelector("#npcmChSel")?.addEventListener("change", e => { state.npcmChapter = e.target.value; renderNpcmHub(); });
     root.querySelector("#npcmHideDoneBtn")?.addEventListener("click", () => { state.npcmHideDone = !state.npcmHideDone; renderNpcmHub(); });
+    let searchTimer = null;
     const si = root.querySelector("#npcmSearch");
-    if (si) si.oninput = () => { const p = si.selectionStart || 0; state.npcmSearch = si.value; renderNpcmHub().then(() => { const n = root.querySelector("#npcmSearch"); if (n) { n.focus(); try { n.setSelectionRange(p, p); } catch {} } }); };
-    root.querySelectorAll("[data-cw-play]").forEach(b => b.onclick = () => openCrosswordModal(playableCrosswords, Number(b.dataset.cwPlay), hub.label));
-    root.querySelectorAll("[data-gl-play]").forEach(b => b.onclick = () => openGridlockModal(playableGridlocks, Number(b.dataset.glPlay)));
-    root.querySelectorAll("[data-pod-play]").forEach(b => b.onclick = () => playNpcmPodcast(subj, playablePodcasts, Number(b.dataset.podPlay)));
-    root.querySelectorAll("[data-gal-id]").forEach(b => b.onclick = () => {
-      const it = filtered.find(x => x.id === b.dataset.galId);
-      if (!it) return;
-      const codes = Array.isArray(it.codes) && it.codes.length ? it.codes : (it.c0 ? [it.c0] : []);
-      if (!codes.length) { toast("No slides found for this item."); return; }
-      openMediaGalleryModal({ subj, kind: b.dataset.galKind, title: `${it.ch} — ${b.dataset.galKind === "meme" ? "Memes" : "Notes"}`, chapter: it.ch, codes, itemId: it.id });
-    });
-    root.querySelectorAll("[data-npcm-done]").forEach(b => b.onclick = () => { toggleNpcmDone(b.dataset.npcmDone); renderNpcmHub(); });
-    root.querySelectorAll("[data-npcm-copy]").forEach(b => b.onclick = () => {
-      try { navigator.clipboard?.writeText(b.dataset.npcmCopy || ""); toast("Copied IDs!"); } catch { toast("Copy failed"); }
-    });
-    root.querySelectorAll("[data-npcm-ncert]").forEach(b => b.onclick = () => { state.mode = "ncert"; render(); });
+    if (si) si.oninput = () => {
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(() => {
+        const p = si.selectionStart || 0;
+        state.npcmSearch = si.value;
+        renderNpcmHub().then(() => { const n = root.querySelector("#npcmSearch"); if (n) { n.focus(); try { n.setSelectionRange(p, p); } catch {} } });
+      }, 120);
+    };
+    const groupsWrap = root.querySelector("#npcmGroupsWrap");
+    const moreBtn = root.querySelector("#npcmMoreBtn");
+    const moreSent = root.querySelector("#npcmMoreSentinel");
+    const appendGroups = () => {
+      if (renderedGroups >= groupEntries.length) {
+        if (moreBtn) moreBtn.style.display = "none";
+        return;
+      }
+      const nextEnd = Math.min(groupEntries.length, renderedGroups + 8);
+      const tmp = document.createElement("div");
+      tmp.innerHTML = groupEntries.slice(renderedGroups, nextEnd).map(renderGroupHtml).join("");
+      const nodes = [...tmp.children];
+      nodes.forEach(n => { groupsWrap.appendChild(n); bindGroupActions(n); });
+      renderedGroups = nextEnd;
+      if (moreBtn) {
+        if (renderedGroups >= groupEntries.length) moreBtn.style.display = "none";
+        else moreBtn.textContent = `Load next chapters (${renderedGroups} / ${groupEntries.length})`;
+      }
+    };
+    if (moreBtn) moreBtn.addEventListener("click", appendGroups);
+    if (moreSent && renderedGroups < groupEntries.length && "IntersectionObserver" in window) {
+      const chIo = new IntersectionObserver(entries => {
+        if (entries.some(en => en.isIntersecting)) {
+          appendGroups();
+          if (renderedGroups >= groupEntries.length) chIo.disconnect();
+        }
+      }, { rootMargin: "420px 0px" });
+      chIo.observe(moreSent);
+    }
   }
 
   async function render() {
