@@ -388,6 +388,7 @@
         startOnLoad: false,
         securityLevel: "strict",
         suppressErrorRendering: true,
+        flowchart: { htmlLabels: true, curve: "basis", useMaxWidth: true },
         theme: dark ? "dark" : "base",
         themeVariables: dark ? {
           primaryColor: "#2a231b",
