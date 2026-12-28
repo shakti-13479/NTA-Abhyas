@@ -1399,6 +1399,23 @@ button.violet{background:var(--violet);color:#fff}
     if (state.engine === 'api') loadActiveFreeChat(state.apiProvider);
     else loadConversation();
   };
+  document.addEventListener('pointerdown', (e) => {
+    const pop = $('agApiPop');
+    const btn = $('agApiBtn');
+    if (!pop || !pop.classList.contains('on')) return;
+    if (pop.contains(e.target) || btn?.contains(e.target)) return;
+    pop.classList.remove('on');
+  }, true);
+  document.addEventListener('click', (e) => {
+    const pop = $('agApiPop');
+    const btn = $('agApiBtn');
+    if (!pop || !pop.classList.contains('on')) return;
+    if (pop.contains(e.target) || btn?.contains(e.target)) return;
+    pop.classList.remove('on');
+  }, true);
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') $('agApiPop')?.classList.remove('on');
+  });
   document.querySelectorAll('[data-ag-prov]').forEach(p => {
     p.onclick = () => {
       saveActiveFreeChat();

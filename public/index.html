@@ -5774,9 +5774,11 @@ async function applyRouteFromUrl(){
     if(pathname.startsWith("/aiguru")){
       lastModuleRoutes.aiguru=pathname+search;
       selectModule("aiguru",{syncUrl:false});
+      return;
     }else if(pathname.startsWith("/infinite")){
       lastModuleRoutes.infinite=pathname+search;
       selectModule("infinite",{syncUrl:false});
+      return;
     }else if(pathname.startsWith("/kit")){
       lastModuleRoutes.kit=pathname+search;
       selectModule("kit",{syncUrl:false});
@@ -5888,9 +5890,13 @@ async function bootApp(){
   if(pathname.startsWith("/aiguru")){
     lastModuleRoutes.aiguru=pathname+search;
     selectModule("aiguru",{syncUrl:false});
+    if(st.allReady)loadCatalog({render:false});
+    return;
   }else if(pathname.startsWith("/infinite")){
     lastModuleRoutes.infinite=pathname+search;
     selectModule("infinite",{syncUrl:false});
+    if(st.allReady)loadCatalog({render:false});
+    return;
   }else if(pathname.startsWith("/kit")){
     lastModuleRoutes.kit=pathname+search;
     selectModule("kit",{syncUrl:false});
