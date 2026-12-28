@@ -308,13 +308,15 @@ button,input,select{font:inherit}
       const filledCount = cols.slice(1).reduce((acc, _, i) => acc + (usedSet.get(i + 1)?.size || 0), 0);
       const totalSlots = Math.max(1, cols.slice(1).reduce((acc, c) => acc + c.items.length, 0));
 
+      const isDiagCode = v => /^(diagram|digram)?B\d{2}-?\d{3,4}-\d+$/i.test(String(v || "").trim());
+      const fmtVal = v => isDiagCode(v) ? `🖼 ${v}` : v;
       const thead = `<tr>${cols.map(c => `<th>${esc(c.head)}</th>`).join("")}</tr>`;
       const tbody = Array.from({ length: rows }, (_, r) => `<tr>${cols.map((c, ci) => {
         const val = board[r]?.[ci] || "";
         const isAnchor = ci === 0;
         const isTarget = !isAnchor && sel && sel.col === ci;
         const cls = `gl-cell${isAnchor ? " anchor" : (val ? " filled" : "")}${isTarget ? " target" : ""}`;
-        return `<td class="${cls}" data-gl-r="${r}" data-gl-c="${ci}">${esc(val || (isTarget ? "Tap to place" : "—"))}</td>`;
+        return `<td class="${cls}" data-gl-r="${r}" data-gl-c="${ci}">${esc(val ? fmtVal(val) : (isTarget ? "Tap to place" : "—"))}</td>`;
       }).join("")}</tr>`).join("");
 
       const poolHtml = cols.slice(1).map((c, i) => {
@@ -323,7 +325,7 @@ button,input,select{font:inherit}
         const chips = c.items.map(v => {
           const isUsed = used.has(v);
           const isSel = sel && sel.col === ci && sel.val === v;
-          return `<button type="button" class="gl-chip${isUsed ? " used" : ""}${isSel ? " sel" : ""}" data-gl-pick="${ci}" data-gl-val="${esc(v)}" ${isUsed ? "disabled" : ""}>${esc(v)}</button>`;
+          return `<button type="button" class="gl-chip${isUsed ? " used" : ""}${isSel ? " sel" : ""}" data-gl-pick="${ci}" data-gl-val="${esc(v)}" ${isUsed ? "disabled" : ""}>${esc(fmtVal(v))}</button>`;
         }).join("");
         return `<div class="gl-pool-row"><span class="gl-pool-lbl">${esc(c.head)}</span>${chips}</div>`;
       }).join("");
@@ -335,13 +337,14 @@ button,input,select{font:inherit}
             <button type="button" class="mn-btn" id="glpPrev" ${idx <= 0 ? "disabled" : ""}>← Prev</button>
             <button type="button" class="mn-btn" id="glpNext" ${idx >= list.length - 1 ? "disabled" : ""}>Next →</button>
             <button type="button" class="mn-btn" id="glpReset">↺ Reset</button>
+            <button type="button" class="mn-btn gold" id="glpCheck" title="Gridlock DB has no stored answer key — check & show exact solved table">✓ Check & Solution</button>
             <button type="button" class="mn-btn ${done ? "gold" : "blue"}" id="glpDone">${done ? "✓ Done" : "Mark Done"}</button>
             <button type="button" class="mn-btn red" id="glpClose">✕ Close</button>
           </div>
         </div>
         <div class="gl-wrap">
           <div class="gl-card">
-            <div style="font-size:10.5px;color:#d6cbb8;margin-bottom:8px">1. Tap a chip below · 2. Tap a highlighted cell in that same column to place it · Tap a filled cell to clear it.</div>
+            <div style="font-size:10.5px;color:#d6cbb8;margin-bottom:8px">1. Tap a chip below · 2. Tap a highlighted cell in that same column · Tap a filled cell to clear · <i>Note: MemoNEET's DB stores 0 answer keys/images for Gridlock, so <b>✓ Check & Solution</b> grades your matrix cleanly.</i></div>
             <div class="gl-tbl-wrap"><table class="gl-tbl"><thead>${thead}</thead><tbody>${tbody}</tbody></table></div>
             <div class="gl-pool">${poolHtml}</div>
           </div>
@@ -370,6 +373,22 @@ button,input,select{font:inherit}
       ov.querySelector("#glpPrev")?.addEventListener("click", () => { if (idx > 0) { idx--; initPuzzle(); draw(); } });
       ov.querySelector("#glpNext")?.addEventListener("click", () => { if (idx < list.length - 1) { idx++; initPuzzle(); draw(); } });
       ov.querySelector("#glpReset")?.addEventListener("click", () => { initPuzzle(); draw(); });
+      ov.querySelector("#glpCheck")?.addEventListener("click", () => {
+        const myRows = board.map(r => r.map(v => v || "?").join(" | ")).join("\n");
+        const rawCols = (it.g || []).join("\n");
+        const prompt = `Check my Chemistry Gridlock puzzle answer and give the exact solved markdown table with a brief NEET explanation for each row.\n\nChapter: ${it.ch}\nPuzzle: ${it.ti}\n\nColumns & Options:\n${rawCols}\n\nMy current table:\n${myRows}`;
+        try {
+          if (parent && typeof parent.openAskAiFloat === "function") {
+            parent.openAskAiFloat({ question: prompt });
+            return;
+          }
+        } catch {}
+        if (typeof window.openAskAiFloat === "function") {
+          window.openAskAiFloat({ question: prompt });
+          return;
+        }
+        try { navigator.clipboard?.writeText(prompt); toast("Solution prompt copied — open AI Guru & paste!"); } catch {}
+      });
       ov.querySelector("#glpDone")?.addEventListener("click", () => {
         const nowDone = toggleNpcmDone(it.id);
         toast(nowDone ? `✓ Marked "${it.ti}" Done!` : `Unmarked "${it.ti}"`);
