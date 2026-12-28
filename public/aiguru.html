@@ -12,6 +12,7 @@
 <script src="/ai-providers.js"></script>
 <script src="/chem-render.js"></script>
 <script src="/ai-rich.js"></script>
+<script src="/ai-science.js"></script>
 <script src="/ai-tts.js"></script>
 <style>
 :root{
@@ -393,11 +394,13 @@ button.violet{background:var(--violet);color:#fff}
   // ---------- Markdown / LaTeX Helper ----------
   function formatBotHtml(raw) {
     const chem = window.QHubChem ? window.QHubChem.extractBlocks(raw) : { text: raw, blocks: [] };
-    const rich = window.QHubRich ? window.QHubRich.extractBlocks(chem.text) : { text: chem.text, blocks: [] };
+    const sci = window.QHubScience ? window.QHubScience.extractBlocks(chem.text) : { text: chem.text, blocks: [] };
+    const rich = window.QHubRich ? window.QHubRich.extractBlocks(sci.text) : { text: sci.text, blocks: [] };
     let html = window.QHubRich?.renderMarkdown
       ? window.QHubRich.renderMarkdown(rich.text)
       : `<p>${esc(String(rich.text || '').trim()).replace(/\r?\n/g, '<br>')}</p>`;
     if (rich.blocks.length && window.QHubRich) html = window.QHubRich.restoreBlocks(html, rich.blocks);
+    if (sci.blocks.length && window.QHubScience) html = window.QHubScience.restoreBlocks(html, sci.blocks);
     if (chem.blocks.length && window.QHubChem) html = window.QHubChem.restoreBlocks(html, chem.blocks);
     return html;
   }
@@ -442,6 +445,7 @@ button.violet{background:var(--violet);color:#fff}
     if (window.MathJax?.typesetPromise) MathJax.typesetPromise([thread]).catch(() => {});
     if (window.QHubChem?.hydrate) window.QHubChem.hydrate(thread);
     if (window.QHubRich?.hydrate) window.QHubRich.hydrate(thread);
+    if (window.QHubScience?.hydrate) window.QHubScience.hydrate(thread);
   }
 
   async function loadConversation() {
@@ -868,6 +872,7 @@ button.violet{background:var(--violet);color:#fff}
       });
       if (window.QHubChem?.hydrate) window.QHubChem.hydrate(listEl);
       if (window.QHubRich?.hydrate) window.QHubRich.hydrate(listEl);
+      if (window.QHubScience?.hydrate) window.QHubScience.hydrate(listEl);
     }
     function renderModal() {
       const store = loadAllFreeChats();

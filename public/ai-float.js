@@ -590,11 +590,13 @@
 
   function formatHtml(raw) {
     const chem = window.QHubChem ? window.QHubChem.extractBlocks(raw) : { text: raw, blocks: [] };
-    const rich = window.QHubRich ? window.QHubRich.extractBlocks(chem.text) : { text: chem.text, blocks: [] };
+    const sci = window.QHubScience ? window.QHubScience.extractBlocks(chem.text) : { text: chem.text, blocks: [] };
+    const rich = window.QHubRich ? window.QHubRich.extractBlocks(sci.text) : { text: sci.text, blocks: [] };
     let html = window.QHubRich?.renderMarkdown
       ? window.QHubRich.renderMarkdown(rich.text)
       : `<p>${esc(String(rich.text || '').trim()).replace(/\r?\n/g, '<br>')}</p>`;
     if (rich.blocks.length && window.QHubRich) html = window.QHubRich.restoreBlocks(html, rich.blocks);
+    if (sci.blocks.length && window.QHubScience) html = window.QHubScience.restoreBlocks(html, sci.blocks);
     if (chem.blocks.length && window.QHubChem) html = window.QHubChem.restoreBlocks(html, chem.blocks);
     return html;
   }
@@ -651,6 +653,7 @@
       if (window.MathJax?.typesetPromise) window.MathJax.typesetPromise([th]).catch(() => {});
       if (window.QHubChem?.hydrate) window.QHubChem.hydrate(th);
       if (window.QHubRich?.hydrate) window.QHubRich.hydrate(th);
+      if (window.QHubScience?.hydrate) window.QHubScience.hydrate(th);
     });
   }
 

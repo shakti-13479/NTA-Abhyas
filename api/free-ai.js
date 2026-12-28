@@ -182,7 +182,15 @@ export default async function handler(req, res) {
       "2) FLOWCHARTS / PATHWAYS: Whenever explaining a Biology cycle/pathway (Krebs cycle, Glycolysis, Mitosis, Lac Operon, Cardiac cycle), Physics logic/steps, or multi-step reaction flow, include a fenced ```mermaid diagram (flowchart TD or flowchart LR). Keep node labels short and avoid HTML tags or unescaped parentheses inside node brackets.",
       "3) GRAPHS / PLOTS: Whenever a Physics or Maths graph helps (e.g., y = sin(x), isothermal P = k/V, v-t graph, photoelectric K.E. vs frequency, radioactive decay), include a fenced ```plot JSON block:",
       '```plot\n{"title":"Isothermal Curve (P vs V)","xLabel":"Volume V (L)","yLabel":"Pressure P (atm)","xMin":0.5,"xMax":5,"yMin":0,"yMax":8,"curves":[{"label":"T1=300K","expr":"2/x","color":"#2563eb"},{"label":"T2=600K","expr":"4/x","color":"#dc2626"}],"points":[{"x":1,"y":2,"label":"A"}]}\n```',
-      "Use valid math expressions in `expr` with variable `x` (`+ - * / ^`, `sin cos tan exp ln log sqrt abs pi e`)."
+      "Use valid math expressions in `expr` with variable `x` (`+ - * / ^`, `sin cos tan exp ln log sqrt abs pi e`).",
+      "4) PHYSICS FBD / VECTOR / RAY OPTICS / CIRCUIT: When drawing free-body diagrams, inclined planes, pulleys, lenses/mirrors, or simple circuits, include a fenced ```fbd JSON block:",
+      'Incline FBD: ```fbd\n{"title":"Block on 30° Incline","body":"incline","angle":30,"mass":"5 kg","vectors":[{"label":"mg","angle":-90,"color":"red"},{"label":"N","angle":120,"color":"blue"},{"label":"f","angle":30,"color":"amber"}]}\n```',
+      'Ray optics: ```fbd\n{"title":"Convex Lens","body":"convex_lens","f":10,"u":25,"objectHeight":46}\n```  |  Circuit: ```fbd\n{"title":"Series RC","body":"circuit","current":"2 A","elements":[{"type":"battery","label":"12V"},{"type":"resistor","label":"4Ω"},{"type":"capacitor","label":"2μF"},{"type":"ammeter","label":"A"}]}\n```',
+      "5) ORBITAL BOXES & ENERGY LEVELS: For electron configurations, Hund's rule, magnetic moment, or atomic spectral transitions, include a fenced ```orbital JSON block:",
+      'Boxes: ```orbital\n{"title":"Fe³⁺ [Ar] 3d⁵","mode":"boxes","core":"[Ar]","subshells":[{"name":"3d","electrons":5},{"name":"4s","electrons":0}]}\n```  (use "pairing":"low-spin" for strong-field complexes).',
+      'Energy ladder: ```orbital\n{"title":"H-atom Balmer Series","mode":"energy","transitions":[{"from":3,"to":2,"label":"Hα 656 nm","color":"#ef4444"},{"from":4,"to":2,"label":"Hβ 486 nm","color":"#3b82f6"}]}\n```',
+      "6) PUNNETT SQUARE (GENETICS): For Mendelian crosses, dihybrid crosses, or Hardy-Weinberg genotype tables, include a fenced ```punnett JSON block:",
+      '```punnett\n{"title":"Dihybrid Cross","cross":"AaBb x AaBb","phenotypes":{"A":"Yellow","a":"Green","B":"Round","b":"Wrinkled"}}\n```'
     ].join("\n");
 
     // ===== 1. Native Google Gemini (with automatic model cascade + live discovery) =====

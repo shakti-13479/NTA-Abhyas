@@ -1,4 +1,4 @@
-const CACHE_NAME = 'qhub-shell-v89';
+const CACHE_NAME = 'qhub-shell-v90';
 const SHELL_ASSETS = [
   '/favicon.svg',
   '/icon-192.png',
@@ -10,6 +10,7 @@ const SHELL_ASSETS = [
   '/ai-providers.js',
   '/chem-render.js',
   '/ai-rich.js',
+  '/ai-science.js',
   '/ai-tts.js',
   '/memoneet-widgets.js'
 ];
