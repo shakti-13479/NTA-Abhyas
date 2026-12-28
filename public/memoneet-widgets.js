@@ -162,10 +162,19 @@
     return String(s || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
   }
 
+  function emitWidgetGrade(wrap, qid, correct) {
+    try {
+      wrap.dispatchEvent(new CustomEvent("qhub:memoneet-widget-graded", {
+        bubbles: true,
+        detail: { qid: String(qid || ""), correct: Boolean(correct) }
+      }));
+    } catch {}
+  }
+
   function renderFillupHtml(q) {
     ensureStyles();
     const ans = extractExpectedAnswer(q);
-    const payload = encodeURIComponent(JSON.stringify({ ans, expl: q.explanation_html || "" }));
+    const payload = encodeURIComponent(JSON.stringify({ qid: q.favoriteKey || q.id || "", ans, expl: q.explanation_html || "" }));
     const img = String(q.mediaHtml || "").trim();
     return `<div class="mn-fu-wrap" data-mn-fu data-fu-json="${payload}">
       <div class="mn-fu-stem">${q.body || ""}${img ? `<div style="margin-top:8px">${img}</div>` : ""}</div>
@@ -195,6 +204,7 @@
         <b>${forceShow ? `Answer: ${esc(meta.ans)}` : (isOk ? `✅ Correct! ${esc(meta.ans)}` : `❌ Expected: ${esc(meta.ans)}`)}</b>
         ${meta.expl ? `<div class="mn-fu-exp">${meta.expl}</div>` : ""}
       </div>`;
+      if (!forceShow) emitWidgetGrade(wrap, meta.qid, isOk);
       try { global.MathJax?.typesetPromise?.([mount])?.catch(() => {}); } catch {}
     };
     wrap.querySelector("[data-fu-check]")?.addEventListener("click", e => { e.stopPropagation(); reveal(inp.value, false); });
@@ -211,7 +221,7 @@
     const div = tmp.querySelector("div");
     if (div) div.remove();
     const stem = tmp.innerHTML;
-    const payload = encodeURIComponent(JSON.stringify({ items, ans, expl: q.explanation_html || "" }));
+    const payload = encodeURIComponent(JSON.stringify({ qid: q.favoriteKey || q.id || "", items, ans, expl: q.explanation_html || "" }));
     const img = String(q.mediaHtml || "").trim();
     return `<div class="mn-or-wrap" data-mn-or data-or-json="${payload}">
       <div class="mn-mp-head">
@@ -256,6 +266,7 @@
         <b>${ok ? "🎉 Perfect sequence!" : `❌ Correct Order: ${esc(meta.ans)}`}</b>
         ${meta.expl ? `<div class="mn-or-exp">${meta.expl}</div>` : ""}
       </div>`;
+      emitWidgetGrade(wrap, meta.qid, ok);
       try { global.MathJax?.typesetPromise?.([mount])?.catch(() => {}); } catch {}
     };
 
@@ -302,6 +313,7 @@
     const letters = ["A", "B", "C", "D", "E", "F"];
     const rightShuf = q.matchRight || pairs.map((p, i) => ({ text: p.right, origIdx: i }));
     const payload = encodeURIComponent(JSON.stringify({
+      qid: q.favoriteKey || q.id || "",
       pairs: pairs.map(p => ({ left: p.left, right: p.right })),
       rightOrder: rightShuf.map(r => r.origIdx),
       expl: q.explanation_html || ""
@@ -417,6 +429,7 @@
         <ul>${listHtml}</ul>
         ${meta.expl ? `<div class="mn-mp-exp">${meta.expl}</div>` : ""}
       </div>`;
+      emitWidgetGrade(wrap, meta.qid, allGood);
       try { global.MathJax?.typesetPromise?.([mount])?.catch(() => {}); } catch {}
     };
 

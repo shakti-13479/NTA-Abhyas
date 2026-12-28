@@ -5700,6 +5700,62 @@ document.addEventListener("fullscreenchange",()=>{
   const tBtn=$("#topMaxBtn");
   if(tBtn)tBtn.textContent=document.fullscreenElement?"🗗":"⛶";
 });
+document.addEventListener("qhub:memoneet-widget-graded",(e)=>{
+  const qid=String(e.detail?.qid||"");
+  const isCorrect=Boolean(e.detail?.correct);
+  if(!qid||!window.NtaDirectStore)return;
+  const inCbt=Boolean(state.cbt?.active&&Array.isArray(state.cbt?.merged));
+  const list=inCbt?state.cbt.merged:(state.test?.merged||[]);
+  const qIdx=list.findIndex(item=>String(item?.favoriteKey||item?.id||"")===qid);
+  const q=qIdx>=0?list[qIdx]:null;
+  if(!q)return;
+  const xpath=String((inCbt?state.cbt?.xpath:state.test?.xpath)||"");
+  const key=q.favoriteKey||q.id||`${xpath}#${q.question_code||(qIdx+1)}`;
+  const isMistakeMode=Boolean(state.test?.isMistakeBook||state.cbt?.sourceModule==="mistakes");
+  const isFavMode=Boolean(state.test?.isFavoritesBook);
+  if(isMistakeMode)window.NtaDirectStore.recordMistakeAttempt?.(key,isCorrect);
+  if(isFavMode)window.NtaDirectStore.recordFavoriteAttempt?.(key,isCorrect,q.question_code||"");
+  if(!isCorrect&&window.NtaDirectStore.recordMistake){
+    const sourceModule=String((inCbt?state.cbt?.sourceModule:state.test?.returnModule)||"memoneet");
+    window.NtaDirectStore.recordMistake({
+      key,
+      aliases:[key,q.question_code].filter(Boolean),
+      sourceScreen:sourceModule,
+      sourceLabel:cbtHistorySourceLabel(sourceModule),
+      test_name:String((inCbt?state.cbt?.test?.testName:state.test?.test?.testName)||"MemoNEET"),
+      test_xpath:xpath,
+      question_code:String(q.question_code||q.id||(qIdx+1)),
+      sequence_number:Number(q.seq)||(qIdx+1),
+      subject:String(q.subject||q.section||"General"),
+      section:String(q.section||q.subject||"General"),
+      chapter:String(q.chapter||"General"),
+      category:String(q.category||"MemoNEET"),
+      isPyq:Boolean(q.isPyq),
+      pmarks:q.pmarks??4,
+      nmarks:q.nmarks??1,
+      directive:q.directive||"",
+      body:q.body||"",
+      explanation:q.explanation_html||q.aakashSolution||"",
+      hints_html:q.aakashHints||q.hints_html||"",
+      mediaHtml:q.mediaHtml||"",
+      quizType:q.quizType||"",
+      subjectId:q.subjectId||"",
+      ncert22:q.ncert22||"",
+      ncert23:q.ncert23||"",
+      answerText:q.answerText||"",
+      flashAnswer:q.flashAnswer||"",
+      qImage:q.qImage||"",
+      eImage:q.eImage||"",
+      ...(Array.isArray(q.matchPairs)?{matchPairs:q.matchPairs}:{}),
+      ...(Array.isArray(q.matchRight)?{matchRight:q.matchRight}:{}),
+      year:q.year||"",
+      videoUrl:q.pwWatchUrl||q.videoUrl||"",
+      answers:(q.answers||[]).map(a=>({code:a.code,body_html:a.body,is_correct:Boolean(a.correct),explanation_html:a.explanation||""})),
+      selectedAnswer:-1
+    });
+    updateMistakeCountBadge?.();
+  }
+});
 document.addEventListener("click",(e)=>{
   const closeBtn=e.target.closest("[data-br-close]");
   if(closeBtn){
