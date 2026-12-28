@@ -459,7 +459,7 @@ export default async function handler(req, res) {
         if (s.includes("meme")) return "meme";
         return s || "notes";
       };
-      const counts = { crossword: 0, gridlock: 0, podcast: 0, notes: 0, meme: 0 };
+      const counts = { crossword: 0, gridlock: 0, podcast: 0, notes: 0, meme: 0, video: 0, pyq_video: 0, lecture: 0 };
       const items = rows.map(r => {
         const t = normNpcmType(r.quiz_type);
         counts[t] = (counts[t] || 0) + 1;
@@ -487,6 +487,40 @@ export default async function handler(req, res) {
           ...(grid && grid.length ? { g: grid } : {})
         };
       });
+      // Add real local video solutions from questions table (q_video / e_video)
+      const vidRows = e.db.prepare(`SELECT unique_id, question, answer, topic_name, q_video, e_video FROM questions WHERE (q_video IS NOT NULL AND TRIM(q_video) != '') OR (e_video IS NOT NULL AND TRIM(e_video) != '') ORDER BY topic_name, unique_id`).all();
+      const stripHtml = s => String(s || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+      for (const vr of vidRows) {
+        const uid = String(vr.unique_id);
+        const meta = e.uidToMeta.get(uid) || {};
+        const ch = meta.chapterName || String(vr.topic_name || "").split(">>")[0].trim() || "General";
+        const ti = meta.topicName || String(vr.topic_name || "").split(">>").pop().trim() || ch;
+        const vUrl = String(vr.q_video || vr.e_video || "").trim();
+        if (!vUrl) continue;
+        counts.video++;
+        items.push({
+          id: `${subj}:vid:${uid}`,
+          t: "video",
+          ch,
+          ti,
+          u: vUrl,
+          q: stripHtml(vr.question).slice(0, 220),
+          a: stripHtml(vr.answer).slice(0, 140)
+        });
+      }
+      // Add real PYQ Video Solution & Basic Video Lectures topic entries
+      for (const ch of (e.tree.chapters || [])) {
+        for (const tp of (ch.topics || [])) {
+          const nm = String(tp.name || "").toLowerCase();
+          if (nm.includes("pyq") && nm.includes("video")) {
+            counts.pyq_video++;
+            items.push({ id: `${subj}:pyqvid:${tp.uid}`, t: "pyq_video", ch: ch.name, ti: tp.name, tpUid: tp.uid, c: tp.count });
+          } else if (nm.includes("basic video lecture")) {
+            counts.lecture++;
+            items.push({ id: `${subj}:lec:${tp.uid}`, t: "lecture", ch: ch.name, ti: tp.name, tpUid: tp.uid, c: tp.count });
+          }
+        }
+      }
       return res.status(200).json({ ok: true, subject: subj, label: SUBJECT_LABELS[subj], counts, total: items.length, items });
     }
 

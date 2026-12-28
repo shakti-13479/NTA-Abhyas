@@ -187,6 +187,14 @@ button,input,select{font:inherit}
 .mn-hang-chip.meme{background:#fce7f3;border-color:#be185d;color:#831843}
 .mn-hang-chip.podcast{background:#ede9fe;border-color:#6d28d9;color:#4c1d95}
 .mn-hang-chip.crossword{background:#ffedd5;border-color:#c2410c;color:#7c2d12}
+.mn-hang-chip.video{background:#fee2e2;border-color:#b91c1c;color:#7f1d1d}
+.mn-hang-chip.pyq_video{background:#cffafe;border-color:#0e7490;color:#164e63}
+.mn-hang-chip.lecture{background:#e0e7ff;border-color:#4338ca;color:#312e81}
+.mn-vid-stage{flex:1;min-height:0;overflow:auto;padding:12px;background:#14110e;display:flex;flex-direction:column;align-items:center;gap:12px}
+.mn-vid-card{width:100%;max-width:860px;background:#1f1a15;border:2px solid #e0b24a;border-radius:10px;overflow:hidden;color:#f5ebd7}
+.mn-vid-card video{display:block;width:100%;max-height:56vh;background:#000}
+.mn-vid-body{padding:12px;font-size:12px;line-height:1.45}
+.mn-vid-ans{margin-top:8px;padding:8px 10px;border:1.5px solid #2e8b4a;background:#14532d;color:#dcfce7;border-radius:6px;font-weight:700}
 .mn-hang-empty{padding:10px;text-align:center;font-size:10px;color:#6b6254;width:100%}
 .mn-ret-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 10px;margin-bottom:8px;background:#27201c;color:#f5ebd7;border:2px solid #e0b24a;box-shadow:3px 3px 0 #dcc58f;font:700 10.5px "Space Mono",monospace}
 </style>
@@ -485,6 +493,56 @@ button,input,select{font:inherit}
     document.body.appendChild(ov);
     draw();
   }
+  function openVideoPlaylistModal(list, startIdx, subjLabel) {
+    let idx = Math.max(0, Math.min(list.length - 1, startIdx));
+    let showAns = false;
+    document.getElementById("mnVideoModal")?.remove();
+    const ov = document.createElement("div");
+    ov.id = "mnVideoModal";
+    ov.className = "npcm-player-ov";
+    const draw = () => {
+      const it = list[idx];
+      const done = Boolean(loadNpcmDone()[it.id]);
+      ov.innerHTML = `
+        <div class="npcm-player-hd">
+          <b>🎬 ${esc(it.ch)} <small style="color:#d6cbb8;font-weight:500">· ${esc(it.ti)} (${idx + 1}/${list.length})</small></b>
+          <div style="display:flex;gap:5px;flex-wrap:wrap">
+            <button type="button" class="mn-btn" id="vpPrev" ${idx <= 0 ? "disabled" : ""}>← Prev</button>
+            <button type="button" class="mn-btn" id="vpNext" ${idx >= list.length - 1 ? "disabled" : ""}>Next →</button>
+            <button type="button" class="mn-btn ${done ? "gold" : "blue"}" id="vpDone">${done ? "✓ Done" : "Mark Done"}</button>
+            <button type="button" class="mn-btn red" id="vpClose">✕ Close</button>
+          </div>
+        </div>
+        <div class="mn-vid-stage">
+          <div class="mn-vid-card">
+            <video controls autoplay playsinline preload="metadata" src="${esc(it.u)}"></video>
+            <div class="mn-vid-body">
+              <div style="font-weight:700;color:#fde68a;margin-bottom:4px">Question Stem</div>
+              <div>${esc(it.q || it.ti || "Video Solution")}</div>
+              ${it.a ? `<div style="margin-top:8px"><button type="button" class="mn-btn gold" id="vpAnsBtn">${showAns ? "Hide Answer" : "Show Answer"}</button></div>${showAns ? `<div class="mn-vid-ans">Answer: ${esc(it.a)}</div>` : ""}` : ""}
+            </div>
+          </div>
+        </div>
+      `;
+      ov.querySelector("#vpPrev")?.addEventListener("click", () => { if (idx > 0) { idx--; showAns = false; draw(); } });
+      ov.querySelector("#vpNext")?.addEventListener("click", () => { if (idx < list.length - 1) { idx++; showAns = false; draw(); } });
+      ov.querySelector("#vpAnsBtn")?.addEventListener("click", () => { showAns = !showAns; draw(); });
+      ov.querySelector("#vpDone")?.addEventListener("click", () => {
+        const now = toggleNpcmDone(it.id);
+        toast(now ? "✓ Video marked Done!" : "Unmarked video");
+        draw();
+      });
+      ov.querySelector("#vpClose")?.addEventListener("click", () => {
+        ov.querySelector("video")?.pause();
+        ov.remove();
+        if (state.mode === "chapters") renderChapters();
+        else renderNpcmHub();
+      });
+    };
+    document.body.appendChild(ov);
+    draw();
+  }
+
   let npcmAudioState = { list: [], idx: -1, subj: "biology", speed: 1 };
   function playNpcmPodcast(subj, list, startIdx) {
     npcmAudioState = { ...npcmAudioState, subj, list, idx: startIdx };
@@ -970,7 +1028,7 @@ button,input,select{font:inherit}
       <button type="button" class="mn-class-tab${state.classTab === "Class XII" ? " on" : ""}" data-mn-cls="Class XII">CLASS XII (${xiiCount})</button>
     </div>`;
 
-    const ROPE_HEIGHTS = [18, 46, 26, 56, 22, 48];
+    const ROPE_HEIGHTS = [18, 46, 26, 56, 22, 48, 30, 52];
     const doneMapSnap = loadNpcmDone();
     const dotStateForEntries = arr => {
       if (!arr || !arr.length) return "";
@@ -990,7 +1048,7 @@ button,input,select{font:inherit}
         const k = normChKey(it.ch);
         return k && key && (k === key || k.includes(key) || key.includes(k));
       });
-      const byType = { notes: [], gridlock: [], meme: [], podcast: [], crossword: [] };
+      const byType = { notes: [], gridlock: [], meme: [], podcast: [], crossword: [], video: [], pyq_video: [], lecture: [] };
       hubItems.forEach(it => { if (byType[it.t]) byType[it.t].push(it); });
       if (byType.notes.length) {
         const slides = byType.notes.reduce((s, it) => s + (Array.isArray(it.codes) ? it.codes.length : (it.c || 0)), 0);
@@ -1008,6 +1066,17 @@ button,input,select{font:inherit}
       }
       if (byType.crossword.length) {
         items.push({ kind: "crossword", icon: "🧩", label: "Crossword", sub: `${byType.crossword.length} play`, entries: byType.crossword, dot: dotStateForEntries(byType.crossword) });
+      }
+      if (byType.video.length) {
+        items.push({ kind: "video", icon: "🎬", label: "Videos", sub: `${byType.video.length} vids`, entries: byType.video, dot: dotStateForEntries(byType.video) });
+      }
+      if (byType.pyq_video.length) {
+        const qCnt = byType.pyq_video.reduce((s, it) => s + (Number(it.c) || 0), 0);
+        items.push({ kind: "pyq_video", icon: "🎯", label: "PYQ Videos", sub: `${qCnt || byType.pyq_video.length} Qs`, entries: byType.pyq_video, dot: dotStateForEntries(byType.pyq_video) });
+      }
+      if (byType.lecture.length) {
+        const lCnt = byType.lecture.reduce((s, it) => s + (Number(it.c) || 0), 0);
+        items.push({ kind: "lecture", icon: "📺", label: "Lectures", sub: `${lCnt || byType.lecture.length} items`, entries: byType.lecture, dot: dotStateForEntries(byType.lecture) });
       }
       return items;
     };
@@ -1147,6 +1216,15 @@ button,input,select{font:inherit}
           });
           return;
         }
+      }
+      if (kind === "video" && entries.length) {
+        openVideoPlaylistModal(entries, 0, tree.label);
+        return;
+      }
+      if ((kind === "pyq_video" || kind === "lecture") && entries[0]?.tpUid) {
+        const tp = entries[0];
+        runAndLaunch("test", { subject: state.subject, topicUids: [tp.tpUid], limit: 200 }, tp.ti, [tree.label, chName, tp.ti], slugKey(`${tree.label}/${chName}/${tp.ti}`));
+        return;
       }
       state.npcmType = kind;
       state.npcmChapter = entries[0]?.ch || "";
@@ -1456,7 +1534,10 @@ button,input,select{font:inherit}
         <div class="mn-row-scroll">${subjBar}<span class="mn-vsep" aria-hidden="true"></span>${diffBar}<span class="mn-vsep blue" aria-hidden="true"></span>${typeBar}</div>
         <div class="mn-row" style="margin-bottom:0">
           <label class="mn-check-item"><input type="checkbox" id="bImg" ${state.bHasImage ? "checked" : ""}> Diagram</label>
-          <label class="mn-check-item"><input type="checkbox" id="bVid" ${state.bHasVideo ? "checked" : ""}> Video</label>
+          <label class="mn-check-item"><input type="checkbox" id="bVid" ${state.bHasVideo ? "checked" : ""}> 🎬 Has Video${(() => {
+            const vidTotal = [...state.bSubjects].reduce((s, sid) => s + (sid === "physics" ? 342 : sid === "biology" ? 69 : 0), 0);
+            return vidTotal ? `<span class="mn-fdot"><i></i>${vidTotal}</span>` : "";
+          })()}</label>
           <label class="mn-check-item" style="background:#fef3c7;border-color:#d97706"><input type="checkbox" id="bNoRep" ${state.bNoRepeat ? "checked" : ""}> <b>No-Repeat</b></label>
           <label class="mn-check-item"><input type="checkbox" id="bShuf" ${state.bShuffle ? "checked" : ""}> Shuffle</label>
           <select id="bLim" style="height:30px;border:2px solid #1e1a17;background:#fffaf0;font:700 10px 'Space Mono',monospace">
@@ -1698,7 +1779,10 @@ button,input,select{font:inherit}
       { id: "gridlock", icon: "🔲", label: "Gridlock", count: counts.gridlock || 0 },
       { id: "podcast", icon: "🎧", label: "Podcasts", count: counts.podcast || 0 },
       { id: "notes", icon: "📝", label: "Notes", count: counts.notes || 0 },
-      { id: "meme", icon: "😂", label: "Memes", count: counts.meme || 0 }
+      { id: "meme", icon: "😂", label: "Memes", count: counts.meme || 0 },
+      { id: "video", icon: "🎬", label: "Videos", count: counts.video || 0 },
+      { id: "pyq_video", icon: "🎯", label: "PYQ Videos", count: counts.pyq_video || 0 },
+      { id: "lecture", icon: "📺", label: "Lectures", count: counts.lecture || 0 }
     ].filter(c => c.count > 0);
     if (!CATS.some(c => c.id === state.npcmType)) state.npcmType = CATS[0]?.id || "crossword";
 
@@ -1726,6 +1810,7 @@ button,input,select{font:inherit}
     const playableCrosswords = filtered.filter(it => it.t === "crossword" && it.u);
     const playableGridlocks = filtered.filter(it => it.t === "gridlock" && Array.isArray(it.g) && it.g.length);
     const playablePodcasts = filtered.filter(it => it.t === "podcast" && ((Array.isArray(it.codes) && it.codes.length) || it.c0));
+    const playableVideos = filtered.filter(it => it.t === "video" && it.u);
     const groupEntries = [...groups.entries()];
     const chLimit = (q || state.npcmChapter) ? groupEntries.length : 8;
     const renderGroupHtml = ([ch, list]) => {
@@ -1804,6 +1889,41 @@ button,input,select{font:inherit}
             </div>
           </div>`;
         }
+        if (it.t === "video") {
+          const vIdx = playableVideos.findIndex(x => x.id === it.id);
+          return `<div class="npcm-item${isDone ? " done" : ""}">
+            <div class="npcm-item-main">
+              <div class="npcm-item-title">${isDone ? "✅ " : "🎬 "}${esc(it.q || it.ti || "Video Solution")}</div>
+              <div class="npcm-item-meta">
+                <span class="mn-pill red">Video Solution</span>
+                <span class="mn-pill">${esc(it.ti)}</span>
+                ${isDone ? `<span class="mn-pill ok">Done</span>` : ""}
+              </div>
+            </div>
+            <div class="npcm-item-acts">
+              ${vIdx >= 0 ? `<button type="button" class="mn-btn gold" data-vid-play="${vIdx}">▶ Watch</button>` : ""}
+              <button type="button" class="mn-btn ${isDone ? "ok" : ""}" data-npcm-done="${esc(it.id)}">${isDone ? "✓" : "Done"}</button>
+            </div>
+          </div>`;
+        }
+        if (it.t === "pyq_video" || it.t === "lecture") {
+          const isPyq = it.t === "pyq_video";
+          return `<div class="npcm-item${isDone ? " done" : ""}">
+            <div class="npcm-item-main">
+              <div class="npcm-item-title">${isDone ? "✅ " : (isPyq ? "🎯 " : "📺 ")}${esc(it.ti)}</div>
+              <div class="npcm-item-meta">
+                <span class="mn-pill ${isPyq ? "blue" : "ok"}">${it.c || 0} Qs</span>
+                <span class="mn-pill">${isPyq ? "PYQ Video Topic" : "Basic Video Lectures"}</span>
+              </div>
+            </div>
+            <div class="npcm-item-acts">
+              <button type="button" class="mn-btn gold" data-tp-launch="test" data-tp-uid="${esc(it.tpUid || "")}" data-tp-ch="${esc(it.ch)}" data-tp-ti="${esc(it.ti)}">Open</button>
+              <button type="button" class="mn-btn dark" data-tp-launch="cbt" data-tp-uid="${esc(it.tpUid || "")}" data-tp-ch="${esc(it.ch)}" data-tp-ti="${esc(it.ti)}">CBT</button>
+              <button type="button" class="mn-btn blue" data-tp-launch="stylus" data-tp-uid="${esc(it.tpUid || "")}" data-tp-ch="${esc(it.ch)}" data-tp-ti="${esc(it.ti)}">🖊</button>
+              <button type="button" class="mn-btn ${isDone ? "ok" : ""}" data-npcm-done="${esc(it.id)}">${isDone ? "✓" : "Done"}</button>
+            </div>
+          </div>`;
+        }
         const memeCodes = Array.isArray(it.codes) && it.codes.length ? it.codes : (it.c0 ? [it.c0] : []);
         const firstMeme = memeCodes[0] ? npcmFallbackAttrs(subj, "meme", memeCodes[0]) : null;
         return `<div class="npcm-item${isDone ? " done" : ""}">
@@ -1851,6 +1971,12 @@ button,input,select{font:inherit}
       scope.querySelectorAll("[data-cw-play]").forEach(b => b.onclick = () => openCrosswordModal(playableCrosswords, Number(b.dataset.cwPlay), hub.label));
       scope.querySelectorAll("[data-gl-play]").forEach(b => b.onclick = () => openGridlockModal(playableGridlocks, Number(b.dataset.glPlay)));
       scope.querySelectorAll("[data-pod-play]").forEach(b => b.onclick = () => playNpcmPodcast(subj, playablePodcasts, Number(b.dataset.podPlay)));
+      scope.querySelectorAll("[data-vid-play]").forEach(b => b.onclick = () => openVideoPlaylistModal(playableVideos, Number(b.dataset.vidPlay), hub.label));
+      scope.querySelectorAll("[data-tp-launch]").forEach(b => b.onclick = () => {
+        const tpUid = b.dataset.tpUid;
+        if (!tpUid) return;
+        runAndLaunch(b.dataset.tpLaunch, { subject: subj, topicUids: [tpUid], limit: 200 }, b.dataset.tpTi, [hub.label, b.dataset.tpCh, b.dataset.tpTi], slugKey(`${hub.label}/${b.dataset.tpCh}/${b.dataset.tpTi}`));
+      });
       scope.querySelectorAll("[data-gal-id]").forEach(b => b.onclick = () => {
         const it = filtered.find(x => x.id === b.dataset.galId);
         if (!it) return;
