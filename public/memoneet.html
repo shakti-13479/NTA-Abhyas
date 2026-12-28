@@ -72,6 +72,8 @@ button,input,select{font:inherit}
 .ncert-sec-head{font:800 11px "Inter",sans-serif;color:#1e40af;text-transform:uppercase;letter-spacing:.05em;margin:8px 0 5px;border-bottom:1px solid #bfdbfe;padding-bottom:2px}
 .ncert-hl-line{margin:0 0 8px;padding:7px 9px;background:linear-gradient(120deg,#fef08a 0%,#fef9c3 100%);border-left:3.5px solid #ca8a04;border-radius:2px;font-size:12.5px;line-height:1.5;color:#1c1917}
 .ncert-hl-line small{display:block;font:700 9px "Space Mono",monospace;color:#854d0e;margin-bottom:2px}
+.ncert-hl-ai{float:right;margin:0 0 2px 6px;padding:1px 6px;border:1px solid #8a6418;background:#fffaf0;color:#1e1a17;border-radius:4px;font:700 10px "Space Mono",monospace;cursor:pointer;line-height:1.4}
+.ncert-hl-ai:hover{background:#e0b24a}
 .ncert-fig{margin:8px 0;padding:8px;background:#f8fafc;border:1px solid #cbd5e1;text-align:center}
 .ncert-fig img{max-width:100%;max-height:240px;object-fit:contain}
 .ncert-fig figcaption{margin-top:4px;font:700 10px "Inter",sans-serif;color:#475569}
@@ -627,7 +629,7 @@ button,input,select{font:inherit}
     const lines = pageData.keyLines || [];
     const half = Math.ceil(lines.length / 2);
     const figs = (pageData.questions || []).filter(q => q.qImage).slice(0, 4);
-    const renderCol = arr => arr.map(ln => `<p class="ncert-hl-line"><small>${esc(ln.topic || "NCERT KEY LINE")}${ln.difficulty ? ` · L${ln.difficulty}` : ""}</small>${esc(ln.text)}</p>`).join("") || `<p style="color:#6b7280;font-style:italic;font-size:12px">Tap Open Page to solve all ${pageData.questions.length} mapped questions.</p>`;
+    const renderCol = arr => arr.map(ln => `<p class="ncert-hl-line"><button type="button" class="ncert-hl-ai" data-nc-ai="${esc(ln.text)}" data-nc-topic="${esc(ln.topic || pageData.chapterName || state.subject)}" data-nc-pg="${pgNum}" title="Explain this NCERT line with diagram / flowchart / mnemonic">🤖</button><small>${esc(ln.topic || "NCERT KEY LINE")}${ln.difficulty ? ` · L${ln.difficulty}` : ""}</small>${esc(ln.text)}</p>`).join("") || `<p style="color:#6b7280;font-style:italic;font-size:12px">Tap Open Page to solve all ${pageData.questions.length} mapped questions.</p>`;
     return `<article class="ncert-book" data-ncert-pg="${esc(pageData.page)}">
       <div class="ncert-running">
         <span>${esc(state.subject.toUpperCase())} · ${clsRoman} · ${state.ncertEdition === "23" ? "NEW NCERT ('23)" : "OLD NCERT ('22)"}</span>
@@ -743,6 +745,19 @@ button,input,select{font:inherit}
       ${!isScroll ? `<div style="display:flex;justify-content:space-between;max-width:900px;width:100%;margin:6px auto"><button type="button" class="mn-btn" id="ncPrevBtn" ${curIdx <= 0 ? "disabled" : ""}>◀ Prev Page</button><button type="button" class="mn-btn" id="ncNextBtn" ${curIdx >= state.ncertPages.length - 1 ? "disabled" : ""}>Next Page ▶</button></div>` : ""}
     `;
     const bindLaunchButtons = scope => {
+      scope.querySelectorAll("[data-nc-ai]").forEach(btn => btn.onclick = e => {
+        e.stopPropagation();
+        const line = btn.dataset.ncAi || "";
+        const topic = btn.dataset.ncTopic || state.subject;
+        const pg = btn.dataset.ncPg || "";
+        const prompt = `Explain this NCERT ${state.subject} (${topic}, Page ${pg}) line clearly for NEET with a helpful diagram, chemical structure, or flowchart and a quick memory trick:\n\n"${line}"`;
+        if (typeof parent?.openAskAiFloat === "function") {
+          parent.openAskAiFloat({ prompt, title: `NCERT p.${pg}` });
+        } else {
+          try { navigator.clipboard?.writeText(prompt); } catch {}
+          toast("Prompt copied! Open AI Guru to paste & explain.");
+        }
+      });
       scope.querySelectorAll("[data-nc-launch]").forEach(b => b.onclick = async () => {
         const pgKey = b.dataset.pg;
         const pd = await fetchNcertPageData(pgKey);
