@@ -87,6 +87,37 @@
       .mn-ncm-btn{padding:4px 10px;border:1.5px solid #e0b24a;background:#15120e;color:#f5c35e;font:800 10px "Space Mono",monospace;cursor:pointer}
       .mn-ncm-btn:hover{background:#e0b24a;color:#18140f}
       .mn-ncm-btn:disabled{opacity:.4;cursor:not-allowed}
+      .mn-ncm-ai{float:right;margin:0 0 2px 6px;padding:1px 6px;border:1px solid #8a6418;background:#fffaf0;color:#1e1a17;border-radius:4px;font:700 10px "Space Mono",monospace;cursor:pointer;line-height:1.4}
+      .mn-ncm-ai:hover{background:#e0b24a}
+
+      /* ===== Interactive MemoNEET Fill-up ===== */
+      .mn-fu-wrap{margin:6px 0 8px}
+      .mn-fu-stem{font:600 14px/1.5 "Inter",sans-serif;color:#1e1a17;margin-bottom:8px}
+      .mn-fu-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+      .mn-fu-input{flex:1;min-width:170px;height:36px;padding:0 10px;border:2px solid #1e1a17;border-radius:6px;background:#fffdf6;color:#1e1a17;font:700 13px "Inter",sans-serif;outline:none;box-shadow:2px 2px 0 #dcc58f}
+      .mn-fu-input:focus{border-color:#2563eb;box-shadow:0 0 0 2px rgba(37,99,235,.25)}
+      .mn-fu-input.ok{border-color:#2e8b4a;background:#dcfce7;color:#14532d}
+      .mn-fu-input.bad{border-color:#b3261e;background:#fee2e2;color:#7f1d1d}
+      .mn-fu-btn{height:36px;padding:0 12px;border:2px solid #1e1a17;border-radius:6px;background:#27201c;color:#e0b24a;font:800 10.5px "Space Mono",monospace;cursor:pointer;box-shadow:2px 2px 0 #dcc58f;white-space:nowrap}
+      .mn-fu-btn.sec{background:#fffaf0;color:#1e1a17}
+      .mn-fu-btn:active{transform:translate(1px,1px);box-shadow:none}
+      .mn-fu-res{margin-top:8px;padding:9px 11px;border-radius:6px;border:2px solid #2e8b4a;background:#f0fdf4;color:#14532d;font:600 12.5px/1.45 "Inter",sans-serif}
+      .mn-fu-res.bad{border-color:#b3261e;background:#fef2f2;color:#7f1d1d}
+      .mn-fu-res .mn-fu-exp{margin-top:6px;padding-top:6px;border-top:1px dashed rgba(0,0,0,.2);color:#1e1a17;font-weight:500}
+
+      /* ===== Interactive MemoNEET Order / Sequence ===== */
+      .mn-or-wrap{margin:6px 0 8px}
+      .mn-or-stem{font:600 14px/1.45 "Inter",sans-serif;color:#1e1a17;margin-bottom:7px}
+      .mn-or-tray{min-height:40px;display:flex;align-items:center;flex-wrap:wrap;gap:6px;padding:7px 9px;border:2px dashed #8a6418;border-radius:6px;background:#fefce8;margin-bottom:8px;font:700 11px "Space Mono",monospace;color:#854d0e}
+      .mn-or-slot{display:inline-flex;align-items:center;gap:4px;padding:4px 9px;border:2px solid #1e1a17;border-radius:5px;background:#e0b24a;color:#1e1a17;font:700 12px "Inter",sans-serif;cursor:pointer}
+      .mn-or-chips{display:flex;flex-wrap:wrap;gap:6px}
+      .mn-or-chip{padding:7px 11px;border:2px solid #1e1a17;border-radius:6px;background:#fffaf0;color:#1e1a17;font:700 12.5px "Inter",sans-serif;cursor:pointer;box-shadow:2px 2px 0 #dcc58f;transition:opacity .12s,transform .1s}
+      .mn-or-chip:active{transform:translate(1px,1px)}
+      .mn-or-chip.used{opacity:.3;pointer-events:none}
+      .mn-or-reset{padding:2px 8px;border:1.5px solid #1e1a17;background:#fffaf0;color:#1e1a17;font:800 9.5px "Space Mono",monospace;cursor:pointer;box-shadow:1.5px 1.5px 0 #dcc58f}
+      .mn-or-res{margin-top:8px;padding:9px 11px;border-radius:6px;border:2px solid #2e8b4a;background:#f0fdf4;color:#14532d;font:600 12.5px/1.45 "Inter",sans-serif}
+      .mn-or-res.bad{border-color:#b3261e;background:#fef2f2;color:#7f1d1d}
+      .mn-or-res .mn-or-exp{margin-top:6px;padding-top:6px;border-top:1px dashed rgba(0,0,0,.2);color:#1e1a17;font-weight:500}
     `;
     document.head.appendChild(st);
   }
@@ -101,6 +132,147 @@
 
   function isMemoMatch(q) {
     return Boolean(q && q.quizType === "match" && String(q.question_code || "").startsWith("MN-") && Array.isArray(q.matchPairs) && q.matchPairs.length >= 2);
+  }
+
+  function extractExpectedAnswer(q) {
+    if (q.answerText && String(q.answerText).trim()) return String(q.answerText).trim();
+    const m = String(q.explanation_html || "").match(/(?:Answer|Correct\s+Order|Key\s+Answer)\s*:\s*([^<]+)/i);
+    return m ? m[1].trim() : "";
+  }
+
+  function isMemoFillup(q) {
+    return Boolean(q && q.quizType === "fillup" && String(q.question_code || "").startsWith("MN-") && !(q.answers && q.answers.length) && extractExpectedAnswer(q));
+  }
+
+  function extractOrderItems(q) {
+    const tmp = document.createElement("div");
+    tmp.innerHTML = String(q?.body || "");
+    const spans = [...tmp.querySelectorAll("span")].map(s => (s.textContent || "").replace(/^\s*\d+\s*\.\s*/, "").trim()).filter(Boolean);
+    if (spans.length >= 2) return spans;
+    const ans = extractExpectedAnswer(q);
+    if (ans && ans.includes(">")) return ans.split(/\s*>\s*/).map(x => x.trim()).filter(Boolean);
+    return [];
+  }
+
+  function isMemoOrder(q) {
+    return Boolean(q && q.quizType === "order" && String(q.question_code || "").startsWith("MN-") && !(q.answers && q.answers.length) && extractOrderItems(q).length >= 2);
+  }
+
+  function normFuzzy(s) {
+    return String(s || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  }
+
+  function renderFillupHtml(q) {
+    ensureStyles();
+    const ans = extractExpectedAnswer(q);
+    const payload = encodeURIComponent(JSON.stringify({ ans, expl: q.explanation_html || "" }));
+    const img = String(q.mediaHtml || "").trim();
+    return `<div class="mn-fu-wrap" data-mn-fu data-fu-json="${payload}">
+      <div class="mn-fu-stem">${q.body || ""}${img ? `<div style="margin-top:8px">${img}</div>` : ""}</div>
+      <div class="mn-fu-row">
+        <input type="text" class="mn-fu-input" data-fu-in placeholder="Type your answer…" autocomplete="off" spellcheck="false">
+        <button type="button" class="mn-fu-btn" data-fu-check>Check</button>
+        <button type="button" class="mn-fu-btn sec" data-fu-show>Show</button>
+      </div>
+      <div class="mn-fu-res-mount"></div>
+    </div>`;
+  }
+
+  function bindFillup(wrap) {
+    if (wrap.dataset.bound) return;
+    wrap.dataset.bound = "1";
+    let meta = { ans: "", expl: "" };
+    try { meta = JSON.parse(decodeURIComponent(wrap.dataset.fuJson || "%7B%7D")); } catch {}
+    const inp = wrap.querySelector("[data-fu-in]");
+    const mount = wrap.querySelector(".mn-fu-res-mount");
+    const reveal = (userVal, forceShow = false) => {
+      const nUser = normFuzzy(userVal);
+      const nAns = normFuzzy(meta.ans);
+      const isOk = !forceShow && Boolean(nUser && nAns && (nUser === nAns || nAns.includes(nUser) && nUser.length >= Math.max(3, Math.floor(nAns.length * 0.7))));
+      inp.classList.remove("ok", "bad");
+      if (!forceShow) inp.classList.add(isOk ? "ok" : "bad");
+      mount.innerHTML = `<div class="mn-fu-res${!forceShow && !isOk ? " bad" : ""}">
+        <b>${forceShow ? `Answer: ${esc(meta.ans)}` : (isOk ? `✅ Correct! ${esc(meta.ans)}` : `❌ Expected: ${esc(meta.ans)}`)}</b>
+        ${meta.expl ? `<div class="mn-fu-exp">${meta.expl}</div>` : ""}
+      </div>`;
+      try { global.MathJax?.typesetPromise?.([mount])?.catch(() => {}); } catch {}
+    };
+    wrap.querySelector("[data-fu-check]")?.addEventListener("click", e => { e.stopPropagation(); reveal(inp.value, false); });
+    wrap.querySelector("[data-fu-show]")?.addEventListener("click", e => { e.stopPropagation(); reveal("", true); });
+    inp?.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); reveal(inp.value, false); } });
+  }
+
+  function renderOrderHtml(q) {
+    ensureStyles();
+    const items = extractOrderItems(q);
+    const ans = extractExpectedAnswer(q);
+    const tmp = document.createElement("div");
+    tmp.innerHTML = String(q.body || "");
+    const div = tmp.querySelector("div");
+    if (div) div.remove();
+    const stem = tmp.innerHTML;
+    const payload = encodeURIComponent(JSON.stringify({ items, ans, expl: q.explanation_html || "" }));
+    const img = String(q.mediaHtml || "").trim();
+    return `<div class="mn-or-wrap" data-mn-or data-or-json="${payload}">
+      <div class="mn-mp-head">
+        <span class="mn-mp-tip">Tap items in the correct order (1 → 2 → 3…)</span>
+        <button type="button" class="mn-or-reset" data-or-reset>↺ Reset</button>
+      </div>
+      <div class="mn-or-stem">${stem}${img ? `<div style="margin-top:8px">${img}</div>` : ""}</div>
+      <div class="mn-or-tray" data-or-tray>Tap items below to build sequence…</div>
+      <div class="mn-or-chips" data-or-chips>
+        ${items.map((it, i) => `<button type="button" class="mn-or-chip" data-or-idx="${i}">${esc(it)}</button>`).join("")}
+      </div>
+      <div class="mn-or-res-mount"></div>
+    </div>`;
+  }
+
+  function bindOrder(wrap) {
+    if (wrap.dataset.bound) return;
+    wrap.dataset.bound = "1";
+    let meta = { items: [], ans: "", expl: "" };
+    try { meta = JSON.parse(decodeURIComponent(wrap.dataset.orJson || "%7B%7D")); } catch {}
+    const tray = wrap.querySelector("[data-or-tray]");
+    const mount = wrap.querySelector(".mn-or-res-mount");
+    const chosen = [];
+    const expectedParts = meta.ans.split(/\s*(?:>|→|,)\s*/).map(normFuzzy).filter(Boolean);
+
+    const renderTray = () => {
+      wrap.querySelectorAll("[data-or-idx]").forEach(b => b.classList.toggle("used", chosen.includes(Number(b.dataset.orIdx))));
+      if (!chosen.length) { tray.innerHTML = "Tap items below to build sequence…"; return; }
+      tray.innerHTML = chosen.map((idx, pos) => `<button type="button" class="mn-or-slot" data-or-rm="${pos}"><b>${pos + 1}.</b> ${esc(meta.items[idx])}${pos < chosen.length - 1 ? " →" : ""}</button>`).join("");
+      tray.querySelectorAll("[data-or-rm]").forEach(b => b.onclick = e => {
+        e.stopPropagation();
+        chosen.splice(Number(b.dataset.orRm), 1);
+        mount.innerHTML = "";
+        renderTray();
+      });
+    };
+
+    const grade = () => {
+      const userParts = chosen.map(i => normFuzzy(meta.items[i]));
+      const ok = expectedParts.length === userParts.length && expectedParts.every((p, i) => p === userParts[i]);
+      mount.innerHTML = `<div class="mn-or-res${ok ? "" : " bad"}">
+        <b>${ok ? "🎉 Perfect sequence!" : `❌ Correct Order: ${esc(meta.ans)}`}</b>
+        ${meta.expl ? `<div class="mn-or-exp">${meta.expl}</div>` : ""}
+      </div>`;
+      try { global.MathJax?.typesetPromise?.([mount])?.catch(() => {}); } catch {}
+    };
+
+    wrap.querySelectorAll("[data-or-idx]").forEach(b => b.onclick = e => {
+      e.stopPropagation();
+      const idx = Number(b.dataset.orIdx);
+      if (chosen.includes(idx)) return;
+      chosen.push(idx);
+      renderTray();
+      if (chosen.length === meta.items.length) grade();
+    });
+    wrap.querySelector("[data-or-reset]")?.addEventListener("click", e => {
+      e.stopPropagation();
+      chosen.length = 0;
+      mount.innerHTML = "";
+      renderTray();
+    });
   }
 
   function renderFlashcardHtml(q) {
@@ -388,7 +560,7 @@
         const lines = pd.keyLines || [];
         const half = Math.ceil(lines.length / 2);
         const figs = (pd.questions || []).filter(x => x.qImage).slice(0, 4);
-        const renderCol = arr => arr.map(ln => `<p class="mn-ncm-hl"><small>${esc(ln.topic || "NCERT KEY LINE")}${ln.difficulty ? ` · L${ln.difficulty}` : ""}</small>${esc(ln.text)}</p>`).join("") || `<p style="color:#6b7280;font-style:italic;font-size:12px">Mapped questions available for this page.</p>`;
+        const renderCol = arr => arr.map(ln => `<p class="mn-ncm-hl"><button type="button" class="mn-ncm-ai" data-ncm-ai="${esc(ln.text)}" data-ncm-topic="${esc(ln.topic || pd.chapterName || subj)}" title="Explain this NCERT line with diagram / flowchart / mnemonic">🤖</button><small>${esc(ln.topic || "NCERT KEY LINE")}${ln.difficulty ? ` · L${ln.difficulty}` : ""}</small>${esc(ln.text)}</p>`).join("") || `<p style="color:#6b7280;font-style:italic;font-size:12px">Mapped questions available for this page.</p>`;
         body.innerHTML = `<article class="mn-ncm-book">
           <div class="mn-ncm-run"><span>${esc(subj.toUpperCase())} · ${clsRoman} · ${ed === "23" ? "NEW NCERT ('23)" : "OLD NCERT ('22)"}</span><span class="mn-ncm-pg">PAGE ${pgNum}</span></div>
           <h2 class="mn-ncm-title">${esc(pd.chapterName || subj)}</h2>
@@ -397,6 +569,19 @@
             <div><div class="mn-ncm-sh">Key Facts &amp; Concepts (${(pd.questions || []).length} Qs)</div>${renderCol(lines.slice(half))}${figs.map((f, i) => `<figure class="mn-ncm-fig"><img src="${esc(f.qImage)}" alt="NCERT figure ${i + 1}" loading="lazy"><figcaption>Fig ${pgNum}.${i + 1} — ${esc((f.topic || f.chapter || "").slice(0, 48))}</figcaption></figure>`).join("")}</div>
           </div>
         </article>`;
+        body.querySelectorAll("[data-ncm-ai]").forEach(btn => btn.onclick = e => {
+          e.stopPropagation();
+          const line = btn.dataset.ncmAi || "";
+          const topic = btn.dataset.ncmTopic || subj;
+          const prompt = `Explain this NCERT ${subj} (${topic}, Page ${pgNum}) line clearly for NEET with a helpful diagram, chemical structure, or flowchart and a quick memory trick:\n\n"${line}"`;
+          ov.remove();
+          if (typeof global.openAskAiFloat === "function") {
+            global.openAskAiFloat({ prompt, title: `NCERT p.${pgNum}` });
+          } else {
+            try { navigator.clipboard?.writeText(prompt); } catch {}
+            alert("Prompt copied! Open AI Guru to paste and explain.");
+          }
+        });
         body.scrollTop = 0;
         const idx = pagesList.findIndex(x => x.page === pk);
         info.textContent = `Page ${pgNum} · ${(pd.questions || []).length} Qs`;
@@ -473,8 +658,21 @@
     if (!root) return;
     root.querySelectorAll("[data-mn-fc]").forEach(bindFlashcard);
     root.querySelectorAll("[data-mn-mp]").forEach(bindMatch);
+    root.querySelectorAll("[data-mn-fu]").forEach(bindFillup);
+    root.querySelectorAll("[data-mn-or]").forEach(bindOrder);
     enhanceNcertBadges(root);
   }
 
-  global.QHubMemoWidgets = { isMemoFlashcard, isMemoMatch, renderFlashcardHtml, renderMatchHtml, openNcertPageModal, bind };
+  global.QHubMemoWidgets = {
+    isMemoFlashcard,
+    isMemoMatch,
+    isMemoFillup,
+    isMemoOrder,
+    renderFlashcardHtml,
+    renderMatchHtml,
+    renderFillupHtml,
+    renderOrderHtml,
+    openNcertPageModal,
+    bind
+  };
 })(window);

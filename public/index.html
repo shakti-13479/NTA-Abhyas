@@ -2174,7 +2174,9 @@ function renderQuestions(){
     const shInkKey=state.test?.isStylusView?`${state.test.stylusCardId||"sh"}::${q.question_code||idx}`:"";
     const isShFc = Boolean(window.QHubMemoWidgets?.isMemoFlashcard?.(q));
     const isShMp = Boolean(window.QHubMemoWidgets?.isMemoMatch?.(q));
-    const shWidgetHtml = isShFc ? window.QHubMemoWidgets.renderFlashcardHtml(q) : isShMp ? window.QHubMemoWidgets.renderMatchHtml(q) : "";
+    const isShFu = Boolean(window.QHubMemoWidgets?.isMemoFillup?.(q));
+    const isShOr = Boolean(window.QHubMemoWidgets?.isMemoOrder?.(q));
+    const shWidgetHtml = isShFc ? window.QHubMemoWidgets.renderFlashcardHtml(q) : isShMp ? window.QHubMemoWidgets.renderMatchHtml(q) : isShFu ? window.QHubMemoWidgets.renderFillupHtml(q) : isShOr ? window.QHubMemoWidgets.renderOrderHtml(q) : "";
     const qInner=`<header class="qhead">
         <span class="qnum">Q${String(idx).padStart(2,"0")}</span>
         ${q.section?`<span class="badge ${cls}">${esc(q.section)}</span>`:''}
@@ -2673,7 +2675,9 @@ function renderCbtWorkspace(){
   const grid=visible.map(index=>`<button type="button" data-exam-goto="${index}" class="cbt-nta-q status-${cbtQuestionStatus(index)} ${index===cbt.index?"current":""}" title="Question ${index+1} · ${cbtQuestionStatus(index).replace("-"," ")}" aria-label="Question ${index+1}, ${cbtQuestionStatus(index).replace("-"," ")}">${String(index+1).padStart(2,"0")}</button>`).join("");
   const isCbtFc=Boolean(window.QHubMemoWidgets?.isMemoFlashcard?.(q));
   const isCbtMp=Boolean(window.QHubMemoWidgets?.isMemoMatch?.(q));
-  const cbtWidgetHtml=isCbtFc?window.QHubMemoWidgets.renderFlashcardHtml(q):isCbtMp?window.QHubMemoWidgets.renderMatchHtml(q):"";
+  const isCbtFu=Boolean(window.QHubMemoWidgets?.isMemoFillup?.(q));
+  const isCbtOr=Boolean(window.QHubMemoWidgets?.isMemoOrder?.(q));
+  const cbtWidgetHtml=isCbtFc?window.QHubMemoWidgets.renderFlashcardHtml(q):isCbtMp?window.QHubMemoWidgets.renderMatchHtml(q):isCbtFu?window.QHubMemoWidgets.renderFillupHtml(q):isCbtOr?window.QHubMemoWidgets.renderOrderHtml(q):"";
   const questionHtml=`<div class="exam-question-head"><span>QUESTION ${String(cbt.index+1).padStart(2,"0")} · ${esc(sectionName)} · +${esc(q.pmarks||0)} / −${esc(q.nmarks||0)}${cbt.marked.has(cbt.index)?' · ★ MARKED FOR REVIEW':""}</span><button class="fav-q-btn" type="button" data-ask-ai title="Ask AI Guru">🤖</button>${(()=>{const fk=q.id||`${cbt.xpath||cbt.test.testName}#${q.question_code||(cbt.index+1)}`;const fOn=window.NtaDirectStore?.isFavorited(fk,q.question_code);return `<button class="fav-q-btn${fOn?" active":""}" type="button" data-exam-action="toggle-fav" title="${fOn?"Remove from favorites":"Add to favorites"}" aria-label="Toggle favorite"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 17 3 10a4 4 0 0 1 6-5l1 1 1-1a4 4 0 0 1 6 5z"/></svg>${fOn?" Saved":" Favorite"}</button>`;})()}</div>
     ${cbtWidgetHtml?`<div class="exam-question-body">${cbtWidgetHtml}</div>`:`<div class="exam-question-body">${inlineImgs(q.body)}${q.mediaHtml?`<div class="q-media-inline" style="margin-top:8px">${inlineImgs(q.mediaHtml)}</div>`:""}</div><div class="exam-option-list">${opts||'<p class="cbt-muted">This question has no answer choices.</p>'}</div>`}
     <p class="cbt-muted" style="padding:0 14px 10px" role="status">${esc(cbt.storageWarning||cbt.message)}</p>`;

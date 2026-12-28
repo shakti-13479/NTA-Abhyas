@@ -245,7 +245,7 @@
   // INSIDE .sh-ink-zone ONLY, while leaving finger touch and toolbar/dialog interaction 100% native.
   function onDocTouchStart(e) {
     const inZone = e.target && e.target.closest && e.target.closest(".sh-ink-zone");
-    const inInkUi = e.target && e.target.closest && e.target.closest(".sh-ink-bar, .sh-ink-fab, .sh-ink-popover, .sh-ink-lasso-bar, .sh-cp-modal, .sh-drop-overlay, .sh-pad-launcher, .sh-pad-collapsed, .sh-pad-actions, .sh-pad-resize-edge, .mn-ncert-btn, .mn-fc-card, .mn-mp-item, .mn-mp-reset, #mnNcertModalOv");
+    const inInkUi = e.target && e.target.closest && e.target.closest(".sh-ink-bar, .sh-ink-fab, .sh-ink-popover, .sh-ink-lasso-bar, .sh-cp-modal, .sh-drop-overlay, .sh-pad-launcher, .sh-pad-collapsed, .sh-pad-actions, .sh-pad-resize-edge, .mn-ncert-btn, .mn-fc-card, .mn-mp-item, .mn-mp-reset, .mn-fu-input, .mn-fu-btn, .mn-or-chip, .mn-or-slot, .mn-or-reset, .mn-ncm-ai, #mnNcertModalOv");
     if (inInkUi) return;
     if (isStylusTouchEvent(e) || activePenDown) {
       if (inZone && prefs.visible && e.cancelable) {
@@ -260,7 +260,7 @@
 
   function onDocTouchMove(e) {
     if (!prefs.visible) return;
-    const inInkUi = e.target && e.target.closest && e.target.closest(".sh-ink-bar, .sh-ink-fab, .sh-ink-popover, .sh-ink-lasso-bar, .sh-cp-modal, .sh-drop-overlay, .sh-pad-launcher, .sh-pad-collapsed, .sh-pad-actions, .sh-pad-resize-edge, .mn-ncert-btn, .mn-fc-card, .mn-mp-item, .mn-mp-reset, #mnNcertModalOv");
+    const inInkUi = e.target && e.target.closest && e.target.closest(".sh-ink-bar, .sh-ink-fab, .sh-ink-popover, .sh-ink-lasso-bar, .sh-cp-modal, .sh-drop-overlay, .sh-pad-launcher, .sh-pad-collapsed, .sh-pad-actions, .sh-pad-resize-edge, .mn-ncert-btn, .mn-fc-card, .mn-mp-item, .mn-mp-reset, .mn-fu-input, .mn-fu-btn, .mn-or-chip, .mn-or-slot, .mn-or-reset, .mn-ncm-ai, #mnNcertModalOv");
     if (inInkUi) return;
     const inZone = e.target && e.target.closest && e.target.closest(".sh-ink-zone");
     if (isStylusTouchEvent(e) || activePenDown) {
@@ -1969,7 +1969,7 @@
       renderZone(zone);
     });
 
-    const isPadUi = (t) => Boolean(t && t.closest && t.closest(".sh-pad-launcher, .sh-pad-collapsed, .sh-pad-actions, .sh-pad-resize-edge, .mn-ncert-btn, .mn-fc-card, .mn-mp-item, .mn-mp-reset"));
+    const isPadUi = (t) => Boolean(t && t.closest && t.closest(".sh-pad-launcher, .sh-pad-collapsed, .sh-pad-actions, .sh-pad-resize-edge, .mn-ncert-btn, .mn-fc-card, .mn-mp-item, .mn-mp-reset, .mn-fu-input, .mn-fu-btn, .mn-or-chip, .mn-or-slot, .mn-or-reset, .mn-ncm-ai"));
 
     // Synchronously block native scrolling & synthetic taps ONLY for active stylus inside this zone
     // (pad buttons & resize edge stay tappable/draggable by stylus too)
@@ -2020,7 +2020,7 @@
       if (!isAllowedPointer(e)) return;
       if (!prefs.visible) return;
       // Never intercept the scratch-pad buttons, resize handle, or interactive MemoNEET buttons
-      if (e.target.closest && e.target.closest(".sh-pad-launcher, .sh-pad-collapsed, .sh-pad-actions, .sh-pad-resize-edge, .mn-ncert-btn, .mn-fc-card, .mn-mp-item, .mn-mp-reset")) return;
+      if (e.target.closest && e.target.closest(".sh-pad-launcher, .sh-pad-collapsed, .sh-pad-actions, .sh-pad-resize-edge, .mn-ncert-btn, .mn-fc-card, .mn-mp-item, .mn-mp-reset, .mn-fu-input, .mn-fu-btn, .mn-or-chip, .mn-or-slot, .mn-or-reset, .mn-ncm-ai")) return;
 
       // Clear any stale/interrupted session (e.g. after switching browser tabs)
       if (activeSession && activeSession.pointerId !== e.pointerId) {
