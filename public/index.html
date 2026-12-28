@@ -5650,6 +5650,22 @@ document.addEventListener("fullscreenchange",()=>{
   if(tBtn)tBtn.textContent=document.fullscreenElement?"🗗":"⛶";
 });
 document.addEventListener("click",(e)=>{
+  const closeBtn=e.target.closest("[data-br-close]");
+  if(closeBtn){
+    e.preventDefault();e.stopPropagation();
+    const wrap=closeBtn.closest("[data-br-vid-wrap]");
+    const url=wrap?.getAttribute("data-br-vid-url")||"";
+    const vid=wrap?.querySelector("video");
+    if(vid){try{vid.pause();vid.removeAttribute("src");vid.load()}catch{}}
+    if(wrap&&url){
+      const b=document.createElement("button");
+      b.type="button";b.setAttribute("data-br-play",url);
+      b.style.cssText="width:100%;padding:10px 12px;border:1.5px solid #e0b24a;background:#27201c;color:#f5ebd7;border-radius:5px;font:800 11.5px 'Space Mono',monospace;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:7px";
+      b.textContent="▶ Tap to Play Video Solution";
+      wrap.replaceWith(b);
+    }
+    return;
+  }
   const btn=e.target.closest("[data-br-play]");
   if(!btn)return;
   e.preventDefault();
@@ -5657,11 +5673,23 @@ document.addEventListener("click",(e)=>{
   const url=btn.getAttribute("data-br-play");
   if(!url)return;
   document.querySelectorAll("video[data-br-active]").forEach(v=>{try{v.pause()}catch{}});
+  const wrap=document.createElement("div");
+  wrap.setAttribute("data-br-vid-wrap","1");
+  wrap.setAttribute("data-br-vid-url",url);
+  wrap.style.cssText="display:flex;flex-direction:column;gap:6px";
+  const bar=document.createElement("div");
+  bar.style.cssText="display:flex;justify-content:flex-end";
+  const cb=document.createElement("button");
+  cb.type="button";cb.setAttribute("data-br-close","1");
+  cb.style.cssText="padding:3px 9px;border:1.5px solid #dc2626;background:#450a0a;color:#fecaca;border-radius:4px;font:800 10px 'Space Mono',monospace;cursor:pointer";
+  cb.textContent="✕ Close Video";
+  bar.appendChild(cb);
   const v=document.createElement("video");
   v.controls=true;v.autoplay=true;v.playsInline=true;v.preload="auto";
   v.src=url;v.setAttribute("data-br-active","1");
   v.style.cssText="width:100%;max-height:360px;background:#000;border-radius:4px;display:block";
-  btn.replaceWith(v);
+  wrap.append(bar,v);
+  btn.replaceWith(wrap);
 },true);
 $("#brandHomeBtn")?.addEventListener("click",()=>{
   location.href="/";
