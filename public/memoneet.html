@@ -1245,7 +1245,17 @@ button,input,select{font:inherit}
     root.classList.remove("builder-mode");
     root.innerHTML = `<div class="mn-empty">Loading NCERT '${state.ncertEdition} pages…</div>`;
     const pagesResp = await api({ action: "pages", subject: state.subject, edition: state.ncertEdition, class: state.ncertClass });
-    state.ncertPages = pagesResp.pages || [];
+    const rawPages = pagesResp.pages || [];
+    if (state.hangingReturn && state.hangingReturn.chName) {
+      const targetKey = normChKey(state.hangingReturn.chName);
+      const onlyThis = rawPages.filter(p => {
+        const pk = normChKey(p.chapterName);
+        return pk && targetKey && (pk === targetKey || pk.includes(targetKey) || targetKey.includes(pk));
+      });
+      state.ncertPages = onlyThis.length ? onlyThis : rawPages;
+    } else {
+      state.ncertPages = rawPages;
+    }
     if (!state.ncertActivePage || !state.ncertPages.some(p => p.page === state.ncertActivePage)) {
       state.ncertActivePage = state.ncertPages[0]?.page || "";
     }
@@ -1261,7 +1271,7 @@ button,input,select{font:inherit}
     const subjBar = SUBJECTS.map(s => `<button type="button" class="mn-chip${state.subject === s.id ? " on" : ""}" data-nc-subj="${s.id}">${s.icon} ${s.label}</button>`).join("");
     const curPgLabel = curMeta ? `p.${Number(curMeta.page.split("-")[1] || curMeta.page)} · ${(curMeta.chapterName || "").slice(0, 30)}` : "Select NCERT Page";
 
-    const retBar = state.hangingReturn ? `<div class="mn-ret-bar"><span>📍 From: <b>${esc(state.hangingReturn.chName)}</b></span><button type="button" class="mn-btn gold" id="mnHangRetBtn">← Back to Chapter</button></div>` : "";
+    const retBar = state.hangingReturn ? `<div class="mn-ret-bar"><span>📍 <b>${esc(state.hangingReturn.chName)}</b> · ${state.ncertPages.length} page${state.ncertPages.length === 1 ? "" : "s"} only</span><button type="button" class="mn-btn gold" id="mnHangRetBtn">← Back to Chapter</button></div>` : "";
     root.innerHTML = `
       ${retBar}
       <div class="mn-row-scroll">
