@@ -130,10 +130,27 @@ button,input,select{font:inherit}
 .npcm-gal-body{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding:12px;background:#14110e;display:flex;flex-direction:column;align-items:center;gap:14px;-webkit-overflow-scrolling:touch}
 .npcm-gal-body.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));align-items:start;align-content:start;gap:12px}
 .npcm-slide{margin:0;flex:0 0 auto;width:100%;max-width:860px;background:#1f1a15;border:2px solid rgba(224,178,74,.5);border-radius:8px;overflow:hidden;box-shadow:0 8px 24px rgba(0,0,0,.45);box-sizing:border-box}
-.npcm-gal-body.grid .npcm-slide{max-width:none;height:auto}
+.npcm-gal-body.grid .npcm-slide{max-width:none;height:auto;cursor:pointer;transition:transform .12s,border-color .12s}
+.npcm-gal-body.grid .npcm-slide:hover{transform:translateY(-2px);border-color:#f5c35e}
 .npcm-slide-hd{display:flex;align-items:center;justify-content:space-between;padding:6px 10px;background:#27201c;color:#e0b24a;font:700 10.5px "Space Mono",monospace}
 .npcm-slide img{display:block;width:100%;height:auto;max-height:none;background:#fff;object-fit:contain}
 .npcm-slide-err{padding:18px;text-align:center;color:#d6cbb8;font-size:10.5px}
+/* Interactive Gridlock Puzzle Modal */
+.gl-wrap{flex:1;min-height:0;overflow:auto;padding:12px;background:#14110e;display:flex;flex-direction:column;gap:12px;align-items:center}
+.gl-card{width:100%;max-width:920px;background:#1f1a15;border:2px solid #e0b24a;border-radius:10px;padding:12px;color:#f5ebd7}
+.gl-tbl-wrap{overflow-x:auto}
+.gl-tbl{width:100%;border-collapse:separate;border-spacing:6px;min-width:540px}
+.gl-tbl th{padding:8px 10px;background:#27201c;color:#e0b24a;border:1.5px solid #e0b24a;border-radius:6px;font:800 11px "Inter",sans-serif;text-align:center}
+.gl-cell{min-height:42px;padding:8px 10px;text-align:center;border-radius:6px;font:700 11px "Space Mono",monospace;border:1.5px dashed rgba(224,178,74,.45);background:#171310;color:#d6cbb8;cursor:pointer;transition:background .12s,border-color .12s}
+.gl-cell.anchor{border-style:solid;border-color:#2563eb;background:#1e293b;color:#bfdbfe;cursor:default;font-weight:800}
+.gl-cell.filled{border-style:solid;border-color:#e0b24a;background:#3a2d15;color:#fde68a}
+.gl-cell.target{border-color:#4ade80;box-shadow:0 0 0 2px rgba(74,222,128,.35)}
+.gl-pool{display:flex;flex-direction:column;gap:8px;margin-top:10px;padding-top:10px;border-top:1px dashed rgba(224,178,74,.35)}
+.gl-pool-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.gl-pool-lbl{min-width:110px;font:800 10px "Inter",sans-serif;color:#e0b24a;text-transform:uppercase}
+.gl-chip{padding:5px 10px;border:1.5px solid #b89a64;border-radius:999px;background:#27201c;color:#f5ebd7;font:700 10.5px "Space Mono",monospace;cursor:pointer}
+.gl-chip.sel{background:#e0b24a;color:#18140f;border-color:#fff2c2;transform:scale(1.04)}
+.gl-chip.used{opacity:.3;text-decoration:line-through;cursor:default}
 /* Sticky Mini Podcast Player */
 .npcm-audio-bar{position:fixed;left:0;right:0;bottom:0;z-index:160;background:#18140f;color:#f5ebd7;border-top:2px solid #e0b24a;padding:8px 12px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;box-shadow:0 -8px 26px rgba(0,0,0,.55)}
 .npcm-audio-bar b{font:800 11.5px "Inter",sans-serif;color:#e0b24a;flex:1;min-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -208,6 +225,7 @@ button,input,select{font:inherit}
     const { subj, kind, title, chapter, codes, itemId } = opts;
     document.getElementById("mnGalleryModal")?.remove();
     let gridMode = false;
+    let jumpToIdx = -1;
     const ov = document.createElement("div");
     ov.id = "mnGalleryModal";
     ov.className = "npcm-player-ov";
@@ -216,8 +234,8 @@ button,input,select{font:inherit}
       const icon = kind === "meme" ? "😂" : "📝";
       const slidesHtml = codes.map((code, i) => {
         const fb = npcmFallbackAttrs(subj, kind, code);
-        return `<figure class="npcm-slide">
-          <div class="npcm-slide-hd"><span>${icon} ${esc(code)}</span><span>${i + 1} / ${codes.length}</span></div>
+        return `<figure class="npcm-slide" data-slide-idx="${i}" title="${gridMode ? "Tap to open in List mode" : ""}">
+          <div class="npcm-slide-hd"><span>${icon} ${esc(code)}</span><span>${i + 1} / ${codes.length}${gridMode ? " · Tap" : ""}</span></div>
           <img loading="lazy" src="${esc(fb.first)}" alt="${esc(code)}" data-subj="${esc(subj)}" data-kind="${esc(kind)}" data-code="${esc(code)}" data-exts="${esc(fb.exts)}" data-ext-idx="0" onerror="window.__mnImgFallback(this)">
         </figure>`;
       }).join("");
@@ -232,6 +250,19 @@ button,input,select{font:inherit}
         </div>
         <div class="npcm-gal-body${gridMode ? " grid" : ""}">${slidesHtml}</div>
       `;
+      if (gridMode) {
+        ov.querySelectorAll(".npcm-slide[data-slide-idx]").forEach(fig => {
+          fig.addEventListener("click", () => {
+            jumpToIdx = Number(fig.dataset.slideIdx);
+            gridMode = false;
+            draw();
+          });
+        });
+      } else if (jumpToIdx >= 0) {
+        const target = ov.querySelector(`.npcm-slide[data-slide-idx="${jumpToIdx}"]`);
+        jumpToIdx = -1;
+        if (target) requestAnimationFrame(() => target.scrollIntoView({ behavior: "auto", block: "start" }));
+      }
       ov.querySelector("#glToggleGrid")?.addEventListener("click", () => { gridMode = !gridMode; draw(); });
       ov.querySelector("#glDone")?.addEventListener("click", () => {
         const nowDone = toggleNpcmDone(itemId);
@@ -239,6 +270,110 @@ button,input,select{font:inherit}
         draw();
       });
       ov.querySelector("#glClose")?.addEventListener("click", () => { ov.remove(); renderNpcmHub(); });
+    };
+    document.body.appendChild(ov);
+    draw();
+  }
+  function openGridlockModal(list, startIdx) {
+    let idx = Math.max(0, Math.min(list.length - 1, startIdx));
+    document.getElementById("mnGridlockModal")?.remove();
+    const ov = document.createElement("div");
+    ov.id = "mnGridlockModal";
+    ov.className = "npcm-player-ov";
+    let sel = null; // { col, val }
+    let board = [];
+    let cols = [];
+    let rows = 0;
+
+    const initPuzzle = () => {
+      const it = list[idx];
+      cols = (it.g || []).map(parseGridlockCol);
+      rows = Math.max(1, ...cols.map(c => c.items.length));
+      board = Array.from({ length: rows }, (_, r) => cols.map((c, ci) => ci === 0 ? (c.items[r] || "") : ""));
+      sel = null;
+    };
+    initPuzzle();
+
+    const draw = () => {
+      const it = list[idx];
+      const done = Boolean(loadNpcmDone()[it.id]);
+      const usedSet = new Map();
+      cols.forEach((_, ci) => {
+        const s = new Set();
+        for (let r = 0; r < rows; r++) if (board[r]?.[ci]) s.add(board[r][ci]);
+        usedSet.set(ci, s);
+      });
+      const filledCount = cols.slice(1).reduce((acc, _, i) => acc + (usedSet.get(i + 1)?.size || 0), 0);
+      const totalSlots = Math.max(1, cols.slice(1).reduce((acc, c) => acc + c.items.length, 0));
+
+      const thead = `<tr>${cols.map(c => `<th>${esc(c.head)}</th>`).join("")}</tr>`;
+      const tbody = Array.from({ length: rows }, (_, r) => `<tr>${cols.map((c, ci) => {
+        const val = board[r]?.[ci] || "";
+        const isAnchor = ci === 0;
+        const isTarget = !isAnchor && sel && sel.col === ci;
+        const cls = `gl-cell${isAnchor ? " anchor" : (val ? " filled" : "")}${isTarget ? " target" : ""}`;
+        return `<td class="${cls}" data-gl-r="${r}" data-gl-c="${ci}">${esc(val || (isTarget ? "Tap to place" : "—"))}</td>`;
+      }).join("")}</tr>`).join("");
+
+      const poolHtml = cols.slice(1).map((c, i) => {
+        const ci = i + 1;
+        const used = usedSet.get(ci) || new Set();
+        const chips = c.items.map(v => {
+          const isUsed = used.has(v);
+          const isSel = sel && sel.col === ci && sel.val === v;
+          return `<button type="button" class="gl-chip${isUsed ? " used" : ""}${isSel ? " sel" : ""}" data-gl-pick="${ci}" data-gl-val="${esc(v)}" ${isUsed ? "disabled" : ""}>${esc(v)}</button>`;
+        }).join("");
+        return `<div class="gl-pool-row"><span class="gl-pool-lbl">${esc(c.head)}</span>${chips}</div>`;
+      }).join("");
+
+      ov.innerHTML = `
+        <div class="npcm-player-hd">
+          <b>🔲 ${esc(it.ti)} <small style="color:#d6cbb8;font-weight:500">· ${filledCount}/${totalSlots} filled (${idx + 1}/${list.length})</small></b>
+          <div style="display:flex;gap:5px;flex-wrap:wrap">
+            <button type="button" class="mn-btn" id="glpPrev" ${idx <= 0 ? "disabled" : ""}>← Prev</button>
+            <button type="button" class="mn-btn" id="glpNext" ${idx >= list.length - 1 ? "disabled" : ""}>Next →</button>
+            <button type="button" class="mn-btn" id="glpReset">↺ Reset</button>
+            <button type="button" class="mn-btn ${done ? "gold" : "blue"}" id="glpDone">${done ? "✓ Done" : "Mark Done"}</button>
+            <button type="button" class="mn-btn red" id="glpClose">✕ Close</button>
+          </div>
+        </div>
+        <div class="gl-wrap">
+          <div class="gl-card">
+            <div style="font-size:10.5px;color:#d6cbb8;margin-bottom:8px">1. Tap a chip below · 2. Tap a highlighted cell in that same column to place it · Tap a filled cell to clear it.</div>
+            <div class="gl-tbl-wrap"><table class="gl-tbl"><thead>${thead}</thead><tbody>${tbody}</tbody></table></div>
+            <div class="gl-pool">${poolHtml}</div>
+          </div>
+        </div>
+      `;
+      ov.querySelectorAll("[data-gl-pick]").forEach(btn => {
+        btn.onclick = () => {
+          const col = Number(btn.dataset.glPick), val = btn.dataset.glVal;
+          sel = (sel && sel.col === col && sel.val === val) ? null : { col, val };
+          draw();
+        };
+      });
+      ov.querySelectorAll("[data-gl-r]").forEach(td => {
+        td.onclick = () => {
+          const r = Number(td.dataset.glR), ci = Number(td.dataset.glC);
+          if (ci === 0) return;
+          if (sel && sel.col === ci) {
+            board[r][ci] = sel.val;
+            sel = null;
+          } else if (board[r][ci]) {
+            board[r][ci] = "";
+          }
+          draw();
+        };
+      });
+      ov.querySelector("#glpPrev")?.addEventListener("click", () => { if (idx > 0) { idx--; initPuzzle(); draw(); } });
+      ov.querySelector("#glpNext")?.addEventListener("click", () => { if (idx < list.length - 1) { idx++; initPuzzle(); draw(); } });
+      ov.querySelector("#glpReset")?.addEventListener("click", () => { initPuzzle(); draw(); });
+      ov.querySelector("#glpDone")?.addEventListener("click", () => {
+        const nowDone = toggleNpcmDone(it.id);
+        toast(nowDone ? `✓ Marked "${it.ti}" Done!` : `Unmarked "${it.ti}"`);
+        draw();
+      });
+      ov.querySelector("#glpClose")?.addEventListener("click", () => { ov.remove(); renderNpcmHub(); });
     };
     document.body.appendChild(ov);
     draw();
@@ -1267,6 +1402,7 @@ button,input,select{font:inherit}
     const chOpts = `<option value="">All Chapters (${chapters.length})</option>` + chapters.map(ch => `<option value="${esc(ch)}"${state.npcmChapter === ch ? " selected" : ""}>${esc(ch)}</option>`).join("");
 
     const playableCrosswords = filtered.filter(it => it.t === "crossword" && it.u);
+    const playableGridlocks = filtered.filter(it => it.t === "gridlock" && Array.isArray(it.g) && it.g.length);
     const playablePodcasts = filtered.filter(it => it.t === "podcast" && ((Array.isArray(it.codes) && it.codes.length) || it.c0));
     const groupsHtml = [...groups.entries()].map(([ch, list]) => {
       const doneInCh = list.filter(it => doneMap[it.id]).length;
@@ -1287,6 +1423,7 @@ button,input,select{font:inherit}
           </div>`;
         }
         if (it.t === "gridlock") {
+          const glIdx = playableGridlocks.findIndex(x => x.id === it.id);
           const colsHtml = (it.g || []).map(raw => {
             const c = parseGridlockCol(raw);
             return `<div class="npcm-gl-col"><b>${esc(c.head)}</b><div class="npcm-gl-chips">${c.items.map(x => `<span class="npcm-gl-chip">${esc(x)}</span>`).join("")}</div></div>`;
@@ -1296,6 +1433,7 @@ button,input,select{font:inherit}
               <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
                 <div class="npcm-item-title">${isDone ? "✅ " : "🔲 "}${esc(it.ti)}</div>
                 <div class="npcm-item-acts">
+                  ${glIdx >= 0 ? `<button type="button" class="mn-btn gold" data-gl-play="${glIdx}">▶ Play Gridlock</button>` : ""}
                   <button type="button" class="mn-btn" data-npcm-done="${esc(it.id)}">${isDone ? "✓ Done" : "Mark Done"}</button>
                 </div>
               </div>
@@ -1388,6 +1526,7 @@ button,input,select{font:inherit}
     const si = root.querySelector("#npcmSearch");
     if (si) si.oninput = () => { const p = si.selectionStart || 0; state.npcmSearch = si.value; renderNpcmHub().then(() => { const n = root.querySelector("#npcmSearch"); if (n) { n.focus(); try { n.setSelectionRange(p, p); } catch {} } }); };
     root.querySelectorAll("[data-cw-play]").forEach(b => b.onclick = () => openCrosswordModal(playableCrosswords, Number(b.dataset.cwPlay), hub.label));
+    root.querySelectorAll("[data-gl-play]").forEach(b => b.onclick = () => openGridlockModal(playableGridlocks, Number(b.dataset.glPlay)));
     root.querySelectorAll("[data-pod-play]").forEach(b => b.onclick = () => playNpcmPodcast(subj, playablePodcasts, Number(b.dataset.podPlay)));
     root.querySelectorAll("[data-gal-id]").forEach(b => b.onclick = () => {
       const it = filtered.find(x => x.id === b.dataset.galId);
