@@ -82,8 +82,21 @@ header.hd,header.hd *,#newChatBtn,.ag-hist-backdrop,.ag-hist-backdrop *{user-sel
 .ag-followup-chip{padding:3px 9px;font:700 10px "Space Mono",ui-monospace,monospace;background:rgba(212,155,53,.14);color:var(--ink);border:1px solid rgba(138,90,8,.5);cursor:pointer;box-shadow:none;text-transform:none}
 .ag-followup-chip:hover{background:#d49b35;color:#18140f;border-color:#d49b35}
 .ag-hist-str-wrap{position:relative}
-.ag-hist-str-wrap .qhub-chem-card,.ag-hist-str-wrap .qhub-rich-card{margin:0}
-.ag-hist-str-wrap .qhub-chem-hd,.ag-hist-str-wrap .qhub-rich-hd{padding-right:32px}
+.ag-hist-str-wrap .qhub-chem-card,.ag-hist-str-wrap .qhub-rich-card,.ag-hist-str-wrap .qhub-sci-card{margin:0}
+.ag-hist-str-wrap .qhub-chem-hd,.ag-hist-str-wrap .qhub-rich-hd,.ag-hist-str-wrap .qhub-sci-hd{padding-right:32px}
+.ag-lib-full-backdrop{position:fixed;inset:0;z-index:3950;display:flex;align-items:center;justify-content:center;padding:12px;background:rgba(8,6,4,.82);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);font-family:"Space Mono",ui-monospace,monospace}
+.ag-lib-full-box{width:min(96vw,920px);max-height:92vh;display:flex;flex-direction:column;background:#18140f;border:2px solid #d49b35;box-shadow:0 26px 70px rgba(0,0,0,.85);color:#f6efe2;overflow:hidden}
+.ag-lib-full-hd{flex:none;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;border-bottom:1px solid rgba(212,155,53,.38);font-size:12px;font-weight:800;color:#f5c35e}
+.ag-lib-full-hd span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ag-lib-full-close{flex:none;width:28px;height:28px;border:1px solid rgba(212,155,53,.6);background:#221d18;color:#f5c35e;font:700 15px "Space Mono",monospace;cursor:pointer;box-shadow:none;padding:0;line-height:1}
+.ag-lib-full-body{flex:1;min-height:0;overflow:auto;padding:14px;background:#201b15;display:flex;align-items:flex-start;justify-content:center}
+.ag-lib-full-body > .qhub-chem-card,.ag-lib-full-body > .qhub-rich-card,.ag-lib-full-body > .qhub-sci-card{width:100%;max-width:880px;margin:0;box-sizing:border-box}
+.ag-lib-full-body svg{max-width:100%!important;width:auto!important;height:auto!important;max-height:70vh!important;display:block;margin:0 auto}
+.ag-lib-full-body .qhub-chem-stage.is-rxn svg{max-width:44%!important;max-height:62vh!important;width:auto!important;height:auto!important}
+.ag-lib-full-body .qhub-mermaid-stage svg{max-width:100%!important;max-height:none!important;width:100%!important;height:auto!important}
+.ag-lib-full-body .qhub-plot-stage svg{max-width:780px!important;width:100%!important;height:auto!important}
+.ag-hist-exp-btn{flex:none;border:1px solid rgba(96,165,250,.55);background:rgba(37,99,235,.18);color:#93c5fd;font-size:11px;padding:1px 5px;cursor:pointer;box-shadow:none;line-height:1.2}
+.ag-hist-exp-btn:hover{background:#2563eb;color:#fff}
 .ag-hist-str-del{position:absolute;top:3px;right:4px;z-index:2;border:1px solid rgba(239,68,68,.6);background:rgba(120,20,20,.88);color:#fecaca;width:20px;height:20px;padding:0;font-size:12px;line-height:1;box-shadow:none;cursor:pointer}
 .ag-hist-list{flex:1;overflow-y:auto;padding:8px;display:flex;flex-direction:column;gap:6px}
 .ag-hist-item{display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid rgba(255,255,255,.12);background:#221d18;color:#f2e9d8;cursor:pointer}
@@ -793,6 +806,45 @@ button.violet{background:var(--violet);color:#fff}
       const sciLib = (window.QHubScience?.loadLibrary ? window.QHubScience.loadLibrary() : []).map(it => ({ ...it, __kind: it.type }));
       return [...chemLib, ...richLib, ...sciLib].sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
     }
+    function buildLibCardHtml(it) {
+      const tagText = String(it.tag || '').trim();
+      const cardAttr = `data-lib-title="${esc(it.title || '')}" data-lib-tag="${esc(tagText)}"`;
+      if (it.__kind === 'chem') {
+        const spec = { title: it.title, smiles: it.smiles, reaction: it.reaction, arrow: it.arrow, labels: it.labels };
+        return `<div class="qhub-chem-card" ${cardAttr} data-chem="${esc(JSON.stringify(spec))}" data-chem-nolib="1"><div class="qhub-chem-err">Rendering…</div></div>`;
+      }
+      if (it.__kind === 'mermaid') {
+        return `<div class="qhub-rich-card qhub-mermaid-card" ${cardAttr} data-rich-mermaid="${esc(it.body)}" data-rich-nolib="1"><div class="qhub-rich-err">Rendering diagram…</div></div>`;
+      }
+      if (['fbd', 'orbital', 'punnett'].includes(it.__kind)) {
+        return `<div class="qhub-sci-card" ${cardAttr} data-sci-type="${esc(it.__kind)}" data-sci="${esc(it.body)}" data-sci-nolib="1"><div class="qhub-sci-err">Rendering ${esc(it.__kind)}…</div></div>`;
+      }
+      return `<div class="qhub-rich-card qhub-plot-card" ${cardAttr} data-rich-plot="${esc(it.body)}" data-rich-nolib="1"><div class="qhub-rich-err">Rendering graph…</div></div>`;
+    }
+    function openLibFullDialog(item) {
+      document.getElementById('agLibFullModal')?.remove();
+      const dlg = document.createElement('div');
+      dlg.id = 'agLibFullModal';
+      dlg.className = 'ag-lib-full-backdrop';
+      const tagBadge = item.tag ? ` · #${esc(item.tag)}` : '';
+      dlg.innerHTML = `<div class="ag-lib-full-box" role="dialog" aria-modal="true" aria-label="${esc(item.title || 'Visual Preview')}">
+        <div class="ag-lib-full-hd">
+          <span>${esc(item.title || 'Saved Visual')}${tagBadge}</span>
+          <button type="button" class="ag-lib-full-close" aria-label="Close">×</button>
+        </div>
+        <div class="ag-lib-full-body">${buildLibCardHtml(item)}</div>
+      </div>`;
+      document.body.appendChild(dlg);
+      const close = () => { document.removeEventListener('keydown', onEsc); dlg.remove(); };
+      const onEsc = (e) => { if (e.key === 'Escape') close(); };
+      document.addEventListener('keydown', onEsc);
+      dlg.querySelector('.ag-lib-full-close').onclick = close;
+      dlg.addEventListener('click', (e) => { if (e.target === dlg) close(); });
+      const bodyEl = dlg.querySelector('.ag-lib-full-body');
+      if (window.QHubChem?.hydrate) window.QHubChem.hydrate(bodyEl);
+      if (window.QHubRich?.hydrate) window.QHubRich.hydrate(bodyEl);
+      if (window.QHubScience?.hydrate) window.QHubScience.hydrate(bodyEl);
+    }
     function renderStructuresList(listEl) {
       const combined = getAllLibItems();
       const q = strQuery.trim().toLowerCase();
@@ -821,31 +873,20 @@ button.violet{background:var(--violet);color:#fff}
           : `<div class="ag-hist-meta-bar">
               <span class="ag-hist-meta-title" data-ed-open="${esc(it.id)}" title="Tap to rename or add chapter tag">${esc(it.title || 'Untitled')}</span>
               ${tagText ? `<span class="ag-hist-tag" data-ed-open="${esc(it.id)}">${esc(tagText)}</span>` : ''}
+              <button type="button" class="ag-hist-exp-btn" data-lib-open="${esc(it.id)}" title="Open full dialog (all features, exact aspect ratio)">⤢</button>
               <button type="button" class="ag-hist-edit-btn" data-ed-open="${esc(it.id)}" title="Rename / Tag">✎</button>
               <span style="width:20px;flex:none"></span>
             </div>`;
         const delBtn = `<button type="button" class="ag-hist-str-del" data-lib-del="${esc(it.id)}" data-lib-kind="${libKind}" title="Remove item">×</button>`;
-        const cardAttr = `data-lib-title="${esc(it.title || '')}" data-lib-tag="${esc(tagText)}"`;
-        if (it.__kind === 'chem') {
-          const spec = { title: it.title, smiles: it.smiles, reaction: it.reaction, arrow: it.arrow, labels: it.labels };
-          return `<div class="ag-hist-str-wrap">${delBtn}${metaBar}
-            <div class="qhub-chem-card" ${cardAttr} data-chem="${esc(JSON.stringify(spec))}" data-chem-nolib="1"><div class="qhub-chem-err">Rendering…</div></div>
-          </div>`;
-        }
-        if (it.__kind === 'mermaid') {
-          return `<div class="ag-hist-str-wrap">${delBtn}${metaBar}
-            <div class="qhub-rich-card qhub-mermaid-card" ${cardAttr} data-rich-mermaid="${esc(it.body)}" data-rich-nolib="1"><div class="qhub-rich-err">Rendering diagram…</div></div>
-          </div>`;
-        }
-        if (['fbd', 'orbital', 'punnett'].includes(it.__kind)) {
-          return `<div class="ag-hist-str-wrap">${delBtn}${metaBar}
-            <div class="qhub-sci-card" ${cardAttr} data-sci-type="${esc(it.__kind)}" data-sci="${esc(it.body)}" data-sci-nolib="1"><div class="qhub-sci-err">Rendering ${esc(it.__kind)}…</div></div>
-          </div>`;
-        }
-        return `<div class="ag-hist-str-wrap">${delBtn}${metaBar}
-          <div class="qhub-rich-card qhub-plot-card" ${cardAttr} data-rich-plot="${esc(it.body)}" data-rich-nolib="1"><div class="qhub-rich-err">Rendering graph…</div></div>
-        </div>`;
+        return `<div class="ag-hist-str-wrap">${delBtn}${metaBar}${buildLibCardHtml(it)}</div>`;
       }).join('');
+      listEl.querySelectorAll('[data-lib-open]').forEach(btn => {
+        btn.onclick = (ev) => {
+          ev.stopPropagation();
+          const item = combined.find(x => String(x.id) === String(btn.dataset.libOpen));
+          if (item) openLibFullDialog(item);
+        };
+      });
       listEl.querySelectorAll('[data-lib-del]').forEach(btn => {
         btn.onclick = (ev) => {
           ev.stopPropagation();
