@@ -9,8 +9,10 @@
     .af-btn{appearance:none;border:1px solid #e0b24a;background:#1e1a17;color:#e0b24a;padding:2px 7px;font:700 11px "Space Mono",monospace;cursor:pointer}
     .af-btn:hover,.af-btn.on{background:#e0b24a;color:#1e1a17}
     .af-api-wrap{position:relative;display:inline-flex;align-items:center}
-    #afApiPop{position:absolute;top:100%;right:0;margin-top:6px;display:none;gap:6px;padding:6px;background:#27201c;border:2px solid #e0b24a;box-shadow:4px 4px 0 #1e1a17;z-index:10}
+    #afApiPop{position:absolute;top:100%;right:0;margin-top:6px;display:none;flex-direction:column;gap:4px;padding:6px;min-width:195px;background:#27201c;border:2px solid #e0b24a;box-shadow:4px 4px 0 #1e1a17;z-index:20}
     #afApiPop.on{display:flex}
+    .af-prov-dot{width:7px;height:7px;border-radius:50%;background:#6b7280;margin-left:auto;flex:none}
+    .af-prov-dot.ok{background:#22c55e;box-shadow:0 0 6px rgba(34,197,94,.75)}
     .af-prov-btn{display:inline-flex;align-items:center;gap:5px;border:1px solid #e0b24a;background:#1e1a17;color:#fff;padding:5px 8px;font:700 11px "Space Mono",monospace;cursor:pointer;white-space:nowrap}
     .af-prov-btn.sel,.af-prov-btn:hover{background:#e0b24a;color:#1e1a17}
     .af-prov-btn img{width:16px;height:16px;border-radius:3px}
@@ -58,24 +60,54 @@
     });
     let engine = 'aiguru'; // 'aiguru' | 'api'
     let apiProvider = localStorage.getItem('abhyas_free_ai_prov') || 'gemini';
+    const populateAfApiPop = () => {
+      const pop = document.getElementById('afApiPop');
+      const P = window.QHubAiProviders;
+      if (!pop || !P) return;
+      const anyOk = P.getConfiguredCount() > 0;
+      const autoBtn = `<button type="button" class="af-prov-btn ${apiProvider === 'auto' ? 'sel' : ''}" data-af-prov="auto"><span>⚡</span><span>Auto (Failover · ${P.getConfiguredCount()}/5)</span><span class="af-prov-dot ${anyOk ? 'ok' : ''}"></span></button>`;
+      pop.innerHTML = autoBtn + P.PROVIDERS.map(p => {
+        const ok = P.isConfigured(p.id);
+        return `<button type="button" class="af-prov-btn ${p.id === apiProvider ? 'sel' : ''}" data-af-prov="${p.id}"><span>${p.icon}</span><span>${esc(p.name)}</span><span class="af-prov-dot ${ok ? 'ok' : ''}"></span></button>`;
+      }).join('');
+      pop.querySelectorAll('[data-af-prov]').forEach(p => {
+        p.onclick = () => {
+          apiProvider = p.dataset.afProv;
+          try { localStorage.setItem('abhyas_free_ai_prov', apiProvider); } catch {}
+          engine = 'api';
+          pop.classList.remove('on');
+          syncApiUi();
+        };
+      });
+    };
     const syncApiUi = () => {
+      const P = window.QHubAiProviders;
       const btn = document.getElementById('afApiBtn');
       const ttl = document.getElementById('afHdTitle');
       const keyBar = document.getElementById('afKeyBar');
       const keyInp = document.getElementById('afKeyInput');
+      const isAuto = apiProvider === 'auto';
+      const pInfo = isAuto
+        ? { id: 'auto', icon: '⚡', short: 'AUTO', name: 'Auto Failover', lsKey: '', placeholder: 'Add at least 1 key in Vault → AI Configuration' }
+        : (P?.byId(apiProvider) || { id: apiProvider, icon: apiProvider === 'groq' ? '⚡' : '✨', short: apiProvider.toUpperCase(), name: apiProvider, lsKey: apiProvider === 'groq' ? 'groqApiKeyV1' : 'geminiApiKeyV1', placeholder: 'Paste API key…' });
       btn.classList.toggle('on', engine === 'api');
-      btn.textContent = engine === 'api' ? (apiProvider === 'groq' ? '⚡ Groq' : '✨ Gemini') : '✨ API';
-      ttl.textContent = engine === 'api' ? (apiProvider === 'groq' ? 'Groq · Vision' : 'Gemini · Vision') : 'AI Guru · Academic';
-      document.querySelectorAll('[data-af-prov]').forEach(p => p.classList.toggle('sel', p.dataset.afProv === apiProvider));
-      const lsKey = apiProvider === 'groq' ? 'groqApiKeyV1' : 'geminiApiKeyV1';
-      const hasKey = Boolean((localStorage.getItem(lsKey) || '').trim());
+      btn.textContent = engine === 'api' ? `${pInfo.icon} ${pInfo.short}` : '✨ API';
+      ttl.textContent = engine === 'api' ? `${pInfo.name}${isAuto ? ' · 5 Providers' : ''}` : 'AI Guru · Academic';
+      populateAfApiPop();
+      const hasKey = isAuto
+        ? (P ? P.getConfiguredCount() > 0 : false)
+        : (P ? P.isConfigured(pInfo.id) : Boolean((localStorage.getItem(pInfo.lsKey) || '').trim()));
       keyBar.classList.toggle('on', engine === 'api' && !hasKey);
-      keyInp.placeholder = apiProvider === 'groq' ? 'Paste free Groq API key (gsk_...)…' : 'Paste free Gemini API key (AIza...)…';
+      keyInp.placeholder = isAuto
+        ? 'Add at least 1 key in Vault → AI Configuration to use Auto'
+        : (pInfo.extraKey ? `Add ${pInfo.name} key & Account ID in Vault → AI Configuration` : `Paste free ${pInfo.name} API key (${pInfo.placeholder})…`);
     };
     document.getElementById('afKeySaveBtn').onclick = () => {
       const v = document.getElementById('afKeyInput').value.trim();
       if (!v) return;
-      const lsKey = apiProvider === 'groq' ? 'groqApiKeyV1' : 'geminiApiKeyV1';
+      const P = window.QHubAiProviders;
+      const pInfo = P?.byId(apiProvider);
+      const lsKey = pInfo?.lsKey || (apiProvider === 'groq' ? 'groqApiKeyV1' : 'geminiApiKeyV1');
       try { localStorage.setItem(lsKey, v); } catch {}
       document.getElementById('afKeyInput').value = '';
       syncApiUi();
@@ -87,25 +119,16 @@
     const apiPop = document.getElementById('afApiPop');
     apiBtn.addEventListener('pointerdown', () => {
       longPressed = false;
-      pressTimer = setTimeout(() => { longPressed = true; apiPop.classList.add('on'); }, 420);
+      pressTimer = setTimeout(() => { longPressed = true; populateAfApiPop(); apiPop.classList.add('on'); }, 420);
     });
     ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => apiBtn.addEventListener(ev, () => clearTimeout(pressTimer)));
-    apiBtn.addEventListener('contextmenu', e => { e.preventDefault(); longPressed = true; apiPop.classList.add('on'); });
+    apiBtn.addEventListener('contextmenu', e => { e.preventDefault(); longPressed = true; populateAfApiPop(); apiPop.classList.add('on'); });
     apiBtn.onclick = () => {
       if (longPressed) { longPressed = false; return; }
       apiPop.classList.remove('on');
       engine = engine === 'api' ? 'aiguru' : 'api';
       syncApiUi();
     };
-    document.querySelectorAll('[data-af-prov]').forEach(p => {
-      p.onclick = () => {
-        apiProvider = p.dataset.afProv;
-        try { localStorage.setItem('abhyas_free_ai_prov', apiProvider); } catch {}
-        engine = 'api';
-        apiPop.classList.remove('on');
-        syncApiUi();
-      };
-    });
     window.__afGetEngine = () => ({ engine, apiProvider });
     document.getElementById('afImgBtn').onclick = () => document.getElementById('afFileInput').click();
     function setAttachedDataUrl(dataUrl, label) {
@@ -624,9 +647,11 @@
       </div>`;
     }).join('') + (sending ? `<div class="af-msg"><div class="af-av">G</div><div class="af-bub">Gyan Guru is thinking...</div></div>` : '');
     th.scrollTop = th.scrollHeight;
-    if (window.MathJax?.typesetPromise) window.MathJax.typesetPromise([th]).catch(() => {});
-    if (window.QHubChem?.hydrate) window.QHubChem.hydrate(th);
-    if (window.QHubRich?.hydrate) window.QHubRich.hydrate(th);
+    requestAnimationFrame(() => {
+      if (window.MathJax?.typesetPromise) window.MathJax.typesetPromise([th]).catch(() => {});
+      if (window.QHubChem?.hydrate) window.QHubChem.hydrate(th);
+      if (window.QHubRich?.hydrate) window.QHubRich.hydrate(th);
+    });
   }
 
   async function send() {
@@ -637,20 +662,20 @@
     const eng = window.__afGetEngine ? window.__afGetEngine() : { engine: 'aiguru', apiProvider: 'gemini' };
     const headers = getHeaders();
     if (eng.engine === 'aiguru' && !headers.Authorization) {
-      msgs.push({ role: 'bot', text: 'Add your PW AI Guru token in Keys 3/3 (or click ✨ API for free Gemini/Groq).' });
+      msgs.push({ role: 'bot', text: 'Add your PW AI Guru token in Keys 3/3 (or click ✨ API for free AI providers).' });
       render();
       return;
     }
-    let freeKey = '';
+    const P = window.QHubAiProviders;
     if (eng.engine === 'api') {
-      const lsKey = eng.apiProvider === 'groq' ? 'groqApiKeyV1' : 'geminiApiKeyV1';
-      freeKey = (localStorage.getItem(lsKey) || document.getElementById('afKeyInput')?.value || '').trim();
-      if (!freeKey) {
+      const isAuto = eng.apiProvider === 'auto';
+      const pInfo = P?.byId(eng.apiProvider);
+      const ok = isAuto ? ((P?.getConfiguredCount?.() || 0) > 0) : (P ? P.isConfigured(pInfo.id) : Boolean((localStorage.getItem(eng.apiProvider === 'groq' ? 'groqApiKeyV1' : 'geminiApiKeyV1') || '').trim()));
+      if (!ok) {
         document.getElementById('afKeyBar').classList.add('on');
         document.getElementById('afKeyInput').focus();
         return;
       }
-      try { localStorage.setItem(lsKey, freeKey); } catch {}
     }
     inp.value = '';
     const imgToSend = attachedImg;
@@ -665,13 +690,44 @@
     try {
       if (eng.engine === 'api') {
         const absImg = imgToSend && imgToSend.startsWith('/') ? (location.origin + imgToSend) : imgToSend;
-        const r = await fetch('/api/free-ai', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ provider: eng.apiProvider, apiKey: freeKey, text, image: absImg, history: historySnap })
-        });
-        const data = await r.json().catch(() => null);
-        if (!r.ok) throw new Error(data?.error || `HTTP ${r.status}`);
+        const callProv = async pid => {
+          const info = P?.byId(pid) || { id: pid, name: pid, lsKey: pid === 'groq' ? 'groqApiKeyV1' : 'geminiApiKeyV1' };
+          const keyStr = (localStorage.getItem(info.lsKey) || '').trim();
+          const acctId = info.extraKey ? (localStorage.getItem(info.extraKey) || '').trim() : '';
+          const model = P?.getModel?.(info.id) || '';
+          const r = await fetch('/api/free-ai', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ provider: info.id, apiKey: keyStr, accountId: acctId, model, text, image: absImg, history: historySnap })
+          });
+          const data = await r.json().catch(() => null);
+          if (data?.keyStatuses) P?.applyKeyStatuses?.(info.id, data.keyStatuses);
+          if (!r.ok || !data?.text) throw new Error(`${info.name || info.id}: ${data?.error || `HTTP ${r.status}`}`);
+          return { info, data };
+        };
+        if (eng.apiProvider === 'auto') {
+          const cds = (window.__qhubAutoCooldowns = window.__qhubAutoCooldowns || {});
+          const priority = P?.AUTO_PRIORITY || ['groq', 'gemini', 'cloudflare', 'openrouter', 'nvidia'];
+          const configured = priority.filter(id => P?.isConfigured?.(id));
+          const now = Date.now();
+          const healthy = configured.filter(id => !(cds[id] > now));
+          const order = healthy.length ? healthy : configured;
+          let lastErr = null;
+          for (const pid of order) {
+            try {
+              const { info, data } = await callProv(pid);
+              msgs.push({ role: 'bot', text: `> ⚡ Auto · **${info.name}**\n\n${data.text}`, videos: [] });
+              lastErr = null;
+              break;
+            } catch (err) {
+              lastErr = err;
+              cds[pid] = Date.now() + 60000;
+            }
+          }
+          if (lastErr) throw lastErr;
+          return;
+        }
+        const { data } = await callProv(eng.apiProvider);
         msgs.push({ role: 'bot', text: data.text || 'No response.', videos: [] });
         return;
       }
