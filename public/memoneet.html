@@ -127,13 +127,15 @@ button,input,select{font:inherit}
 .npcm-player-hd b{font:800 12px "Inter",sans-serif;color:#e0b24a;flex:1;min-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .npcm-player-frame{flex:1;width:100%;border:0;background:#ffffff}
 /* Fullscreen Notes & Memes Slide Gallery */
-.npcm-gal-body{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding:12px;background:#14110e;display:flex;flex-direction:column;align-items:center;gap:14px;-webkit-overflow-scrolling:touch}
-.npcm-gal-body.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));align-items:start;align-content:start;gap:12px}
-.npcm-slide{margin:0;flex:0 0 auto;width:100%;max-width:860px;background:#1f1a15;border:2px solid rgba(224,178,74,.5);border-radius:8px;overflow:hidden;box-shadow:0 8px 24px rgba(0,0,0,.45);box-sizing:border-box}
-.npcm-gal-body.grid .npcm-slide{max-width:none;height:auto;cursor:pointer;transition:transform .12s,border-color .12s}
-.npcm-gal-body.grid .npcm-slide:hover{transform:translateY(-2px);border-color:#f5c35e}
-.npcm-slide-hd{display:flex;align-items:center;justify-content:space-between;padding:6px 10px;background:#27201c;color:#e0b24a;font:700 10.5px "Space Mono",monospace}
-.npcm-slide img{display:block;width:100%;height:auto;max-height:none;background:#fff;object-fit:contain}
+.npcm-gal-body{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding:12px;background:#14110e;-webkit-overflow-scrolling:touch}
+.npcm-gal-list{display:flex;flex-direction:column;align-items:center;gap:14px;width:100%}
+.npcm-gal-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;width:100%;align-items:stretch}
+.npcm-slide{margin:0;width:100%;max-width:860px;background:#1f1a15;border:2px solid rgba(224,178,74,.5);border-radius:8px;overflow:hidden;box-shadow:0 8px 24px rgba(0,0,0,.45);box-sizing:border-box;display:flex;flex-direction:column}
+.npcm-gal-grid .npcm-slide{max-width:none;cursor:pointer;transition:transform .12s,border-color .12s}
+.npcm-gal-grid .npcm-slide:hover{transform:translateY(-2px);border-color:#f5c35e}
+.npcm-slide-hd{flex:none;display:flex;align-items:center;justify-content:space-between;padding:6px 10px;background:#27201c;color:#e0b24a;font:700 10.5px "Space Mono",monospace}
+.npcm-slide img{display:block;width:100%;height:auto;background:#fff;object-fit:contain}
+.npcm-gal-grid .npcm-slide img{width:100%;aspect-ratio:4/3;height:auto;object-fit:contain;background:#fff}
 .npcm-slide-err{padding:18px;text-align:center;color:#d6cbb8;font-size:10.5px}
 /* Interactive Gridlock Puzzle Modal */
 .gl-wrap{flex:1;min-height:0;overflow:auto;padding:12px;background:#14110e;display:flex;flex-direction:column;gap:12px;align-items:center}
@@ -248,7 +250,7 @@ button,input,select{font:inherit}
             <button type="button" class="mn-btn red" id="glClose">✕ Close</button>
           </div>
         </div>
-        <div class="npcm-gal-body${gridMode ? " grid" : ""}">${slidesHtml}</div>
+        <div class="npcm-gal-body"><div class="${gridMode ? "npcm-gal-grid" : "npcm-gal-list"}">${slidesHtml}</div></div>
       `;
       if (gridMode) {
         ov.querySelectorAll(".npcm-slide[data-slide-idx]").forEach(fig => {
