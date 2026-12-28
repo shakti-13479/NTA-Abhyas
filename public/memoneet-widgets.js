@@ -62,6 +62,31 @@
       .mn-mp-result.has-wrong{border-color:#b3261e;background:#fef2f2;color:#7f1d1d}
       .mn-mp-result ul{margin:6px 0 0 18px;padding:0}
       .mn-mp-result .mn-mp-exp{margin-top:8px;padding-top:8px;border-top:1px dashed rgba(0,0,0,.2);color:#1e1a17;font-weight:500}
+
+      /* ===== Clickable NCERT Page Badge + Textbook Modal ===== */
+      .mn-ncert-btn{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;margin-right:5px;margin-bottom:4px;background:#fef3c7;color:#92400e;border:1.5px solid #d97706;border-radius:4px;font:800 10px "Space Mono",monospace;cursor:pointer;box-shadow:1.5px 1.5px 0 #e5c07b;transition:transform .08s,background .12s;vertical-align:middle}
+      .mn-ncert-btn:hover{background:#e0b24a;color:#1e1a17;border-color:#1e1a17}
+      .mn-ncert-btn:active{transform:translate(1px,1px);box-shadow:none}
+      #mnNcertModalOv{position:fixed;inset:0;z-index:5200;display:grid;place-items:center;padding:12px;background:rgba(10,8,6,.78);backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px)}
+      #mnNcertModalCard{width:100%;max-width:880px;max-height:90dvh;display:flex;flex-direction:column;background:#18140f;border:2px solid #e0b24a;box-shadow:0 24px 64px rgba(0,0,0,.85);overflow:hidden;border-radius:6px}
+      .mn-ncm-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 14px;background:#27201c;border-bottom:2px solid #e0b24a;color:#e0b24a;font:800 11.5px "Space Mono",monospace}
+      .mn-ncm-body{flex:1;overflow-y:auto;padding:14px;background:#f5ebd7}
+      .mn-ncm-book{background:#fffdf6;border:2px solid #1e1a17;box-shadow:5px 5px 0 #dcc58f,inset 14px 0 24px -18px rgba(0,0,0,.35);padding:16px 20px 18px;font-family:Georgia,"Lora",serif;color:#1f2937}
+      .mn-ncm-run{display:flex;justify-content:space-between;align-items:center;gap:8px;border-bottom:2px solid #1e40af;padding-bottom:6px;margin-bottom:10px;font:700 10.5px "Inter",sans-serif;letter-spacing:.07em;color:#1e40af;text-transform:uppercase;flex-wrap:wrap}
+      .mn-ncm-pg{background:#1e40af;color:#fff;padding:2px 8px;border-radius:999px;font:800 10.5px "Space Mono",monospace}
+      .mn-ncm-title{font:800 18px/1.2 "Inter",sans-serif;color:#7f1d1d;margin:0 0 10px;padding-left:10px;border-left:5px solid #e0b24a}
+      .mn-ncm-cols{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+      @media(max-width:700px){.mn-ncm-cols{grid-template-columns:1fr}.mn-ncm-book{padding:12px 13px 15px}}
+      .mn-ncm-sh{font:800 11px "Inter",sans-serif;color:#1e40af;text-transform:uppercase;letter-spacing:.05em;margin:6px 0 5px;border-bottom:1px solid #bfdbfe;padding-bottom:2px}
+      .mn-ncm-hl{margin:0 0 8px;padding:7px 9px;background:linear-gradient(120deg,#fef08a 0%,#fef9c3 100%);border-left:3.5px solid #ca8a04;border-radius:2px;font-size:12.5px;line-height:1.5;color:#1c1917}
+      .mn-ncm-hl small{display:block;font:700 9px "Space Mono",monospace;color:#854d0e;margin-bottom:2px}
+      .mn-ncm-fig{margin:8px 0;padding:8px;background:#f8fafc;border:1px solid #cbd5e1;text-align:center}
+      .mn-ncm-fig img{max-width:100%;max-height:240px;object-fit:contain}
+      .mn-ncm-fig figcaption{margin-top:4px;font:700 10px "Inter",sans-serif;color:#475569}
+      .mn-ncm-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;background:#27201c;border-top:1px solid rgba(224,178,74,.4);color:#f5ebd7;font:700 10px "Space Mono",monospace}
+      .mn-ncm-btn{padding:4px 10px;border:1.5px solid #e0b24a;background:#15120e;color:#f5c35e;font:800 10px "Space Mono",monospace;cursor:pointer}
+      .mn-ncm-btn:hover{background:#e0b24a;color:#18140f}
+      .mn-ncm-btn:disabled{opacity:.4;cursor:not-allowed}
     `;
     document.head.appendChild(st);
   }
@@ -271,11 +296,185 @@
     });
   }
 
+  // ===== NCERT Textbook Page Modal (works via /api/memoneet OR static .json.gz fallback) =====
+  const gzCache = new Map();
+  async function loadGz(url) {
+    if (gzCache.has(url)) return gzCache.get(url);
+    const r = await fetch(url);
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    const enc = String(r.headers.get("content-encoding") || "").toLowerCase();
+    const data = (enc.includes("gzip") || typeof DecompressionStream !== "function")
+      ? await r.json()
+      : JSON.parse(await new Response(r.body.pipeThrough(new DecompressionStream("gzip"))).text());
+    gzCache.set(url, data);
+    return data;
+  }
+
+  async function fetchNcertPage(subject, edition, pageKey) {
+    try {
+      const r = await fetch(`/api/memoneet?action=page&subject=${encodeURIComponent(subject)}&edition=${encodeURIComponent(edition)}&page=${encodeURIComponent(pageKey)}`);
+      const j = await r.json().catch(() => null);
+      if (r.ok && j?.ok) return j;
+    } catch {}
+    const tree = await loadGz(`/data/memoneet/tree-${subject}.json.gz`);
+    const pagesD = await loadGz(`/data/memoneet/pages-${subject}-${edition}.json.gz`);
+    const pgMeta = (pagesD.pages || []).find(x => x.page === pageKey);
+    const chObj = pgMeta?.chapterName ? (tree.chapters || []).find(c => c.name === pgMeta.chapterName) : null;
+    const targets = chObj ? [chObj] : (tree.chapters || []).slice(0, 6);
+    const pgNum = String(Number(pageKey.split("-")[1] || pageKey));
+    const matched = [];
+    for (const ch of targets) {
+      const arr = await loadGz(`/data/memoneet/${subject}/${String(ch.uid).replace(/[^a-zA-Z0-9_-]/g, "_")}.json.gz`);
+      for (const q of arr) {
+        const raw = edition === "22" ? q.p2 : q.p3;
+        if (raw && (raw === pageKey || raw.includes(pgNum))) {
+          matched.push({ id: q.i, topic: q.tn || q.cn, chapter: q.cn, difficulty: q.d, qImage: q.qi, explanation_html: q.e });
+        }
+      }
+    }
+    const keyLines = [], seen = new Set();
+    for (const qi of matched) {
+      const plain = String(qi.explanation_html || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+      const s = plain.split(/(?<=[.!?])\s+/)[0] || "";
+      if (s.length >= 25 && s.length <= 240 && !seen.has(s.toLowerCase())) {
+        seen.add(s.toLowerCase());
+        keyLines.push({ topic: qi.topic || qi.chapter, text: s, difficulty: qi.difficulty });
+      }
+    }
+    return { ok: true, subject, edition, page: pageKey, chapterName: pgMeta?.chapterName || subject, questions: matched, keyLines: keyLines.slice(0, 24) };
+  }
+
+  function normPageKey(raw) {
+    const s = String(raw || "").trim();
+    const m = s.match(/^(11|12)\s*-\s*(\d+)/);
+    if (m) return `${m[1]}-${String(Number(m[2])).padStart(3, "0")}`;
+    return s;
+  }
+
+  async function openNcertPageModal(subject, edition, rawPage) {
+    ensureStyles();
+    document.getElementById("mnNcertModalOv")?.remove();
+    const subj = (subject || "biology").toLowerCase();
+    const ed = String(edition || "23") === "22" ? "22" : "23";
+    let curPage = normPageKey(rawPage);
+    let pagesList = [];
+
+    const ov = document.createElement("div");
+    ov.id = "mnNcertModalOv";
+    ov.innerHTML = `<div id="mnNcertModalCard" role="dialog" aria-modal="true" aria-label="NCERT Page Viewer">
+      <div class="mn-ncm-head"><span id="mnNcmTitle">📖 NCERT '${ed} · ${esc(subj.toUpperCase())}</span><button type="button" class="mn-ncm-btn" id="mnNcmClose">✕ Close</button></div>
+      <div class="mn-ncm-body" id="mnNcmBody"><div style="text-align:center;padding:36px;font:700 12px 'Space Mono',monospace;color:#5a4d3c">Loading NCERT page…</div></div>
+      <div class="mn-ncm-foot">
+        <button type="button" class="mn-ncm-btn" id="mnNcmPrev" disabled>◀ Prev Page</button>
+        <span id="mnNcmInfo">Page ${esc(curPage)}</span>
+        <button type="button" class="mn-ncm-btn" id="mnNcmNext" disabled>Next Page ▶</button>
+      </div>
+    </div>`;
+    document.body.appendChild(ov);
+    ov.addEventListener("click", e => { if (e.target === ov) ov.remove(); });
+    ov.querySelector("#mnNcmClose").onclick = () => ov.remove();
+
+    const showPage = async pk => {
+      curPage = pk;
+      const body = ov.querySelector("#mnNcmBody");
+      const info = ov.querySelector("#mnNcmInfo");
+      const prevBtn = ov.querySelector("#mnNcmPrev");
+      const nextBtn = ov.querySelector("#mnNcmNext");
+      if (body) body.innerHTML = `<div style="text-align:center;padding:36px;font:700 12px 'Space Mono',monospace;color:#5a4d3c">Loading page ${esc(pk)}…</div>`;
+      try {
+        const pd = await fetchNcertPage(subj, ed, pk);
+        const pgNum = Number(String(pd.page || pk).split("-")[1] || pd.page || pk);
+        const clsRoman = String(pd.page || pk).startsWith("12-") ? "CLASS XII" : "CLASS XI";
+        const lines = pd.keyLines || [];
+        const half = Math.ceil(lines.length / 2);
+        const figs = (pd.questions || []).filter(x => x.qImage).slice(0, 4);
+        const renderCol = arr => arr.map(ln => `<p class="mn-ncm-hl"><small>${esc(ln.topic || "NCERT KEY LINE")}${ln.difficulty ? ` · L${ln.difficulty}` : ""}</small>${esc(ln.text)}</p>`).join("") || `<p style="color:#6b7280;font-style:italic;font-size:12px">Mapped questions available for this page.</p>`;
+        body.innerHTML = `<article class="mn-ncm-book">
+          <div class="mn-ncm-run"><span>${esc(subj.toUpperCase())} · ${clsRoman} · ${ed === "23" ? "NEW NCERT ('23)" : "OLD NCERT ('22)"}</span><span class="mn-ncm-pg">PAGE ${pgNum}</span></div>
+          <h2 class="mn-ncm-title">${esc(pd.chapterName || subj)}</h2>
+          <div class="mn-ncm-cols">
+            <div><div class="mn-ncm-sh">Highlighted NCERT Lines</div>${renderCol(lines.slice(0, half))}</div>
+            <div><div class="mn-ncm-sh">Key Facts &amp; Concepts (${(pd.questions || []).length} Qs)</div>${renderCol(lines.slice(half))}${figs.map((f, i) => `<figure class="mn-ncm-fig"><img src="${esc(f.qImage)}" alt="NCERT figure ${i + 1}" loading="lazy"><figcaption>Fig ${pgNum}.${i + 1} — ${esc((f.topic || f.chapter || "").slice(0, 48))}</figcaption></figure>`).join("")}</div>
+          </div>
+        </article>`;
+        body.scrollTop = 0;
+        const idx = pagesList.findIndex(x => x.page === pk);
+        info.textContent = `Page ${pgNum} · ${(pd.questions || []).length} Qs`;
+        prevBtn.disabled = idx <= 0;
+        nextBtn.disabled = idx < 0 || idx >= pagesList.length - 1;
+        prevBtn.onclick = () => { if (idx > 0) showPage(pagesList[idx - 1].page); };
+        nextBtn.onclick = () => { if (idx >= 0 && idx < pagesList.length - 1) showPage(pagesList[idx + 1].page); };
+      } catch (err) {
+        body.innerHTML = `<div style="text-align:center;padding:28px;color:#b3261e;font-weight:700">Failed to load NCERT page: ${esc(err.message)}</div>`;
+      }
+    };
+
+    try {
+      const r = await fetch(`/api/memoneet?action=pages&subject=${encodeURIComponent(subj)}&edition=${encodeURIComponent(ed)}`);
+      const j = await r.json().catch(() => null);
+      if (r.ok && j?.ok) pagesList = j.pages || [];
+      else { const d = await loadGz(`/data/memoneet/pages-${subj}-${ed}.json.gz`); pagesList = d.pages || []; }
+    } catch {}
+    showPage(curPage);
+  }
+
+  function enhanceNcertBadges(root) {
+    if (!root) return;
+    ensureStyles();
+    root.querySelectorAll(".exam-directive").forEach(dir => {
+      if (dir.dataset.mnNcertEnhanced) return;
+      const spans = dir.querySelectorAll("span");
+      for (const sp of spans) {
+        const txt = (sp.textContent || "").trim();
+        if (!/NCERT\s*'(22|23)\s*:/i.test(txt)) continue;
+        // Infer subject from parent question card's MN-BIO/MN-CHE/MN-PHY code badge
+        const qCard = dir.closest(".q, .exam-question-body, article");
+        const codeText = qCard?.querySelector(".badge.code")?.textContent || "";
+        const subj = /MN-CHE/i.test(codeText) ? "chemistry" : /MN-PHY/i.test(codeText) ? "physics" : "biology";
+        const parts = txt.split(/\s*·\s*/).filter(Boolean);
+        const btnWrap = document.createDocumentFragment();
+        let made = false;
+        for (const part of parts) {
+          const m = part.match(/NCERT\s*'(22|23)\s*:\s*([0-9,\s-]+)/i);
+          if (!m) continue;
+          const ed = m[1];
+          const pgRaw = m[2].trim();
+          const b = document.createElement("button");
+          b.type = "button";
+          b.className = "mn-ncert-btn";
+          b.dataset.mnNcertSubj = subj;
+          b.dataset.mnNcertEd = ed;
+          b.dataset.mnNcertPg = pgRaw;
+          b.title = `Open NCERT '${ed} page ${pgRaw} in textbook reader`;
+          b.textContent = `📖 NCERT '${ed}: ${pgRaw}`;
+          btnWrap.appendChild(b);
+          made = true;
+        }
+        if (made) {
+          sp.replaceWith(btnWrap);
+          dir.dataset.mnNcertEnhanced = "1";
+        }
+      }
+    });
+  }
+
+  if (!global.__mnNcertClickBound) {
+    global.__mnNcertClickBound = true;
+    document.addEventListener("click", e => {
+      const b = e.target?.closest?.("[data-mn-ncert-pg]");
+      if (!b) return;
+      e.preventDefault();
+      e.stopPropagation();
+      openNcertPageModal(b.dataset.mnNcertSubj, b.dataset.mnNcertEd, b.dataset.mnNcertPg);
+    });
+  }
+
   function bind(root) {
     if (!root) return;
     root.querySelectorAll("[data-mn-fc]").forEach(bindFlashcard);
     root.querySelectorAll("[data-mn-mp]").forEach(bindMatch);
+    enhanceNcertBadges(root);
   }
 
-  global.QHubMemoWidgets = { isMemoFlashcard, isMemoMatch, renderFlashcardHtml, renderMatchHtml, bind };
+  global.QHubMemoWidgets = { isMemoFlashcard, isMemoMatch, renderFlashcardHtml, renderMatchHtml, openNcertPageModal, bind };
 })(window);
