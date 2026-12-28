@@ -2171,8 +2171,8 @@ function renderQuestions(){
     const favKey=q.favoriteKey||`${state.test.xpath}#${q.question_code||idx}`;
     const isFav=window.NtaDirectStore?.isFavorited(favKey,q.question_code);
     const shInkKey=state.test?.isStylusView?`${state.test.stylusCardId||"sh"}::${q.question_code||idx}`:"";
-    const isShFc = Boolean(state.test?.isStylusView && window.QHubMemoWidgets?.isMemoFlashcard?.(q));
-    const isShMp = Boolean(state.test?.isStylusView && window.QHubMemoWidgets?.isMemoMatch?.(q));
+    const isShFc = Boolean(window.QHubMemoWidgets?.isMemoFlashcard?.(q));
+    const isShMp = Boolean(window.QHubMemoWidgets?.isMemoMatch?.(q));
     const shWidgetHtml = isShFc ? window.QHubMemoWidgets.renderFlashcardHtml(q) : isShMp ? window.QHubMemoWidgets.renderMatchHtml(q) : "";
     const qInner=`<header class="qhead">
         <span class="qnum">Q${String(idx).padStart(2,"0")}</span>
@@ -2195,7 +2195,8 @@ function renderQuestions(){
       <div class="question-meta">Section: ${esc(q.section||"—")} · Marks: +${esc(q.pmarks||0)} / −${esc(q.nmarks||0)}${q.chapter?` · ${esc(q.chapter)}`:""}</div>
     </article>`;
   }).join("");
-  if(state.test?.isStylusView){window.QHubMemoWidgets?.bind(el);window.StylusInk?.syncZones(state.test.stylusCardId);}
+  window.QHubMemoWidgets?.bind(el);
+  if(state.test?.isStylusView)window.StylusInk?.syncZones(state.test.stylusCardId);
   setTimeout(()=>{try{MathJax.typesetPromise([el])?.catch(()=>{});}catch(e){}},200);
 }
 
