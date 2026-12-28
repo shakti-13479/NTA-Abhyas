@@ -1530,7 +1530,7 @@ button,input,select{font:inherit}
         <div class="mn-row" style="margin-bottom:0">
           <label class="mn-check-item"><input type="checkbox" id="bImg" ${state.bHasImage ? "checked" : ""}> Diagram</label>
           <label class="mn-check-item"><input type="checkbox" id="bVid" ${state.bHasVideo ? "checked" : ""}> 🎬 Has Video${(() => {
-            const vidTotal = [...state.bSubjects].reduce((s, sid) => s + (sid === "physics" ? 342 : sid === "biology" ? 69 : 0), 0);
+            const vidTotal = [...state.bSubjects].reduce((s, sid) => s + (sid === "physics" ? 342 : sid === "biology" ? 1 : 0), 0);
             return vidTotal ? `<span class="mn-fdot"><i></i>${vidTotal}</span>` : "";
           })()}</label>
           <label class="mn-check-item" style="background:#fef3c7;border-color:#d97706"><input type="checkbox" id="bNoRep" ${state.bNoRepeat ? "checked" : ""}> <b>No-Repeat</b></label>

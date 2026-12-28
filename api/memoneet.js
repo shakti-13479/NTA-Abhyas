@@ -493,10 +493,16 @@ export default async function handler(req, res) {
       for (const vr of vidRows) {
         const uid = String(vr.unique_id);
         const meta = e.uidToMeta.get(uid) || {};
-        const ch = meta.chapterName || String(vr.topic_name || "").split(">>")[0].trim() || "General";
-        const ti = meta.topicName || String(vr.topic_name || "").split(">>").pop().trim() || ch;
+        const rawTopic = String(vr.topic_name || "").trim();
+        const ch = meta.chapterName || rawTopic.split(">>")[0].trim() || "General";
+        const ti = meta.topicName || rawTopic.split(">>").pop().trim() || ch;
         const vUrl = String(vr.q_video || vr.e_video || "").trim();
-        if (!vUrl) continue;
+        const stem = stripHtml(vr.question).slice(0, 220);
+        // Filter out MemoNEET developer test junk rows (#test, Test(for testing Purpose), "test", "null", "fasdf")
+        const isJunk = /^(#?test\b|test\s*\(for testing)/i.test(ch)
+          || /^(#?test\b|test\s*\(for testing)/i.test(rawTopic)
+          || /^(test|null|q|m|fasdf|dasd|asdsad|faerfsd|dasfds|fadsfadsf)$/i.test(stem.trim());
+        if (!vUrl || isJunk) continue;
         counts.video++;
         items.push({
           id: `${subj}:vid:${uid}`,
@@ -504,7 +510,7 @@ export default async function handler(req, res) {
           ch,
           ti,
           u: vUrl,
-          q: stripHtml(vr.question).slice(0, 220),
+          q: stem,
           a: stripHtml(vr.answer).slice(0, 140)
         });
       }
