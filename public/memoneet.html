@@ -272,6 +272,102 @@ button,input,select{font:inherit}
       if (box) img.outerHTML = `<div class="npcm-slide-err">Slide <b>${esc(img.dataset.code)}</b> not available (${exts.join("/")})</div>`;
     }
   };
+  async function ensureJsPdf() {
+    if (window.jspdf?.jsPDF) return window.jspdf.jsPDF;
+    try { if (parent?.jspdf?.jsPDF) return parent.jspdf.jsPDF; } catch {}
+    await new Promise((resolve, reject) => {
+      const s = document.createElement("script");
+      s.src = "https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js";
+      s.async = true;
+      s.onload = () => resolve();
+      s.onerror = () => reject(new Error("Could not load jsPDF (check internet)"));
+      document.head.appendChild(s);
+    });
+    if (!window.jspdf?.jsPDF) throw new Error("jsPDF unavailable");
+    return window.jspdf.jsPDF;
+  }
+  async function loadNpcmSlideDataUrl(subj, kind, code) {
+    const cfg = NPCM_PATHS[subj] || NPCM_PATHS.biology;
+    const exts = kind === "meme" ? cfg.memeExts : cfg.noteExts;
+    for (const ext of exts) {
+      const url = npcmAssetUrl(subj, kind, code, ext);
+      try {
+        const r = await fetch(url, { mode: "cors" });
+        if (!r.ok) continue;
+        const blob = await r.blob();
+        const objUrl = URL.createObjectURL(blob);
+        try {
+          const img = await new Promise((res, rej) => {
+            const im = new Image();
+            im.onload = () => res(im);
+            im.onerror = rej;
+            im.src = objUrl;
+          });
+          const maxW = 1400;
+          const w = img.naturalWidth || img.width || 1000;
+          const h = img.naturalHeight || img.height || 1000;
+          const scale = w > maxW ? (maxW / w) : 1;
+          const cw = Math.max(1, Math.round(w * scale));
+          const ch = Math.max(1, Math.round(h * scale));
+          const canvas = document.createElement("canvas");
+          canvas.width = cw;
+          canvas.height = ch;
+          const ctx = canvas.getContext("2d");
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(0, 0, cw, ch);
+          ctx.drawImage(img, 0, 0, cw, ch);
+          return { dataUrl: canvas.toDataURL("image/jpeg", 0.86), w: cw, h: ch };
+        } finally {
+          URL.revokeObjectURL(objUrl);
+        }
+      } catch {}
+    }
+    return null;
+  }
+  async function exportGalleryToPdf(opts, btn) {
+    const { subj, kind, title, codes } = opts;
+    if (!codes?.length) { toast("No slides to export."); return; }
+    const oldTxt = btn ? btn.textContent : "";
+    if (btn) btn.disabled = true;
+    try {
+      const JsPDF = await ensureJsPdf();
+      let doc = null;
+      let added = 0;
+      for (let i = 0; i < codes.length; i++) {
+        if (btn) btn.textContent = `PDF ${i + 1}/${codes.length}…`;
+        const slide = await loadNpcmSlideDataUrl(subj, kind, codes[i]);
+        if (!slide) continue;
+        const orient = slide.w > slide.h * 1.15 ? "landscape" : "portrait";
+        if (!doc) doc = new JsPDF({ orientation, unit: "mm", format: "a4" });
+        else doc.addPage("a4", orient);
+        const pw = doc.internal.pageSize.getWidth();
+        const ph = doc.internal.pageSize.getHeight();
+        const pad = 8;
+        const topBar = 10;
+        doc.setFontSize(9);
+        doc.setTextColor(70, 60, 48);
+        doc.text(`${title} · ${codes[i]} (${i + 1}/${codes.length})`, pad, 6.5);
+        const availW = pw - pad * 2;
+        const availH = ph - pad - topBar;
+        const ratio = Math.min(availW / slide.w, availH / slide.h);
+        const dw = slide.w * ratio;
+        const dh = slide.h * ratio;
+        const dx = (pw - dw) / 2;
+        const dy = topBar + (availH - dh) / 2;
+        doc.addImage(slide.dataUrl, "JPEG", dx, dy, dw, dh, undefined, "FAST");
+        added++;
+      }
+      if (!doc || !added) throw new Error("No slides could be downloaded (check internet).");
+      const safeName = `${title}`.replace(/[^a-z0-9_-]+/gi, "_").replace(/^_+|_+$/g, "").slice(0, 60) || "memoneet_slides";
+      doc.save(`${safeName}.pdf`);
+      toast(`✓ Saved PDF (${added}/${codes.length} slides)!`);
+    } catch (e) {
+      toast(e?.message || "PDF export failed.");
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = oldTxt || "⬇ PDF"; }
+    }
+  }
+
   function openMediaGalleryModal(opts) {
     const { subj, kind, title, chapter, codes, itemId } = opts;
     document.getElementById("mnGalleryModal")?.remove();
@@ -335,6 +431,7 @@ button,input,select{font:inherit}
           <b>${icon} ${esc(title)} <small style="color:#d6cbb8;font-weight:500">· ${codes.length} slides</small></b>
           <div style="display:flex;gap:5px;flex-wrap:wrap">
             <button type="button" class="mn-btn ${gridMode ? "gold" : ""}" id="glToggleGrid">${gridMode ? "▤ List" : "▦ Grid"}</button>
+            <button type="button" class="mn-btn dark" id="glPdfBtn" title="Download all ${esc(kind === "meme" ? "memes" : "notes")} as offline PDF">⬇ PDF</button>
             <button type="button" class="mn-btn ${done ? "gold" : "blue"}" id="glDone">${done ? "✓ Done" : "Mark Done"}</button>
             <button type="button" class="mn-btn red" id="glClose">✕ Close</button>
           </div>
@@ -366,6 +463,9 @@ button,input,select{font:inherit}
         gridMode = !gridMode;
         if (gridMode) loaded = Math.max(loaded, 15);
         draw();
+      });
+      ov.querySelector("#glPdfBtn")?.addEventListener("click", (e) => {
+        exportGalleryToPdf(opts, e.currentTarget);
       });
       ov.querySelector("#glDone")?.addEventListener("click", (e) => {
         const nowDone = toggleNpcmDone(itemId);
