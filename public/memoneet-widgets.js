@@ -576,7 +576,7 @@
           const prompt = `Explain this NCERT ${subj} (${topic}, Page ${pgNum}) line clearly for NEET with a helpful diagram, chemical structure, or flowchart and a quick memory trick:\n\n"${line}"`;
           ov.remove();
           if (typeof global.openAskAiFloat === "function") {
-            global.openAskAiFloat({ prompt, title: `NCERT p.${pgNum}` });
+            global.openAskAiFloat({ question: prompt });
           } else {
             try { navigator.clipboard?.writeText(prompt); } catch {}
             alert("Prompt copied! Open AI Guru to paste and explain.");

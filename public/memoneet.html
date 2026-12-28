@@ -752,7 +752,7 @@ button,input,select{font:inherit}
         const pg = btn.dataset.ncPg || "";
         const prompt = `Explain this NCERT ${state.subject} (${topic}, Page ${pg}) line clearly for NEET with a helpful diagram, chemical structure, or flowchart and a quick memory trick:\n\n"${line}"`;
         if (typeof parent?.openAskAiFloat === "function") {
-          parent.openAskAiFloat({ prompt, title: `NCERT p.${pg}` });
+          parent.openAskAiFloat({ question: prompt });
         } else {
           try { navigator.clipboard?.writeText(prompt); } catch {}
           toast("Prompt copied! Open AI Guru to paste & explain.");
