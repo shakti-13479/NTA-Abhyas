@@ -160,6 +160,30 @@ button,input,select{font:inherit}
 .npcm-audio-bar{position:fixed;left:0;right:0;bottom:0;z-index:160;background:#18140f;color:#f5ebd7;border-top:2px solid #e0b24a;padding:8px 12px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;box-shadow:0 -8px 26px rgba(0,0,0,.55)}
 .npcm-audio-bar b{font:800 11.5px "Inter",sans-serif;color:#e0b24a;flex:1;min-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .npcm-audio-bar audio{height:32px;flex:2;min-width:200px}
+/* Hanging Ropes Resource Drawer below Chapter Cards */
+.mn-ch-actions{display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex:none}
+.mn-ch-btn-row{display:flex;gap:4px}
+.mn-hang-btn{display:inline-flex;align-items:center;justify-content:center;gap:3px;min-width:30px;height:22px;padding:0 6px;border:1.5px solid #8a6418;background:#fcf1cf;color:#6b4b08;font:800 9px "Space Mono",monospace;cursor:pointer;box-shadow:2px 2px 0 #dcc58f;transition:background .12s,transform .12s}
+.mn-hang-btn:hover,.mn-hang-btn.on{background:#27201c;color:#e0b24a;border-color:#e0b24a}
+.mn-hang-btn svg{width:13px;height:13px;stroke:currentColor;fill:none;stroke-width:2.1;stroke-linecap:round;stroke-linejoin:round}
+.mn-ropes-tray{position:relative;display:flex;align-items:flex-start;justify-content:space-around;gap:4px;width:100%;padding:0 4px 10px;margin:2px -10px -9px;width:calc(100% + 20px);border-top:2px solid #27201c;background:linear-gradient(180deg,#efe3c8 0%,#f8f0dc 100%);overflow-x:auto;overflow-y:hidden;box-sizing:border-box}
+.mn-rope-col{flex:1 1 0;min-width:68px;display:flex;flex-direction:column;align-items:center;transform-origin:top center;animation:mnRopeDrop .28s cubic-bezier(.22,1.25,.36,1) both}
+.mn-rope-col:nth-child(even){animation-delay:.04s}
+.mn-rope-col:nth-child(3n){animation-delay:.08s}
+@keyframes mnRopeDrop{from{opacity:0;transform:translateY(-10px) scaleY(.75)}to{opacity:1;transform:translateY(0) scaleY(1)}}
+.mn-rope-pin{width:8px;height:8px;margin-top:-1px;border-radius:50%;background:#e0b24a;border:1.5px solid #27201c;box-shadow:0 1px 2px rgba(0,0,0,.35);flex:none;z-index:2}
+.mn-rope-line{width:2px;flex:none;background:repeating-linear-gradient(180deg,#6b4b08 0 3px,#b08a42 3px 6px);box-shadow:1px 0 0 rgba(0,0,0,.12)}
+.mn-hang-chip{appearance:none;display:flex;flex-direction:column;align-items:center;gap:1px;min-width:64px;max-width:100%;padding:5px 7px;border:2px solid #1e1a17;border-radius:6px;background:#fffaf0;color:#1e1a17;font:800 9.5px/1.15 "Space Mono",monospace;cursor:pointer;box-shadow:2px 3px 0 rgba(30,26,23,.82);text-align:center;transition:transform .12s ease,box-shadow .12s ease}
+.mn-hang-chip:hover,.mn-hang-chip:active{transform:translateY(2px) scale(1.04);box-shadow:1px 1px 0 #1e1a17}
+.mn-hang-chip small{font:700 8px/1.1 "Space Mono",monospace;opacity:.78;white-space:nowrap}
+.mn-hang-chip.ncert{background:#dbeafe;border-color:#1e40af;color:#1e3a8a}
+.mn-hang-chip.notes{background:#fef3c7;border-color:#b45309;color:#78350f}
+.mn-hang-chip.gridlock{background:#dcfce7;border-color:#15803d;color:#14532d}
+.mn-hang-chip.meme{background:#fce7f3;border-color:#be185d;color:#831843}
+.mn-hang-chip.podcast{background:#ede9fe;border-color:#6d28d9;color:#4c1d95}
+.mn-hang-chip.crossword{background:#ffedd5;border-color:#c2410c;color:#7c2d12}
+.mn-hang-empty{padding:10px;text-align:center;font-size:10px;color:#6b6254;width:100%}
+.mn-ret-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 10px;margin-bottom:8px;background:#27201c;color:#f5ebd7;border:2px solid #e0b24a;box-shadow:3px 3px 0 #dcc58f;font:700 10.5px "Space Mono",monospace}
 </style>
 </head>
 <body>
@@ -328,7 +352,7 @@ button,input,select{font:inherit}
         e.currentTarget.classList.toggle("blue", !nowDone);
         toast(nowDone ? `✓ Marked "${chapter}" Done!` : `Unmarked "${chapter}"`);
       });
-      ov.querySelector("#glClose")?.addEventListener("click", () => { cleanupIo(); ov.remove(); renderNpcmHub(); });
+      ov.querySelector("#glClose")?.addEventListener("click", () => { cleanupIo(); ov.remove(); if (state.mode === "chapters") renderChapters(); else renderNpcmHub(); });
     };
     document.body.appendChild(ov);
     draw();
@@ -627,7 +651,9 @@ button,input,select{font:inherit}
     npcmHideDone: false,
     npcmCache: new Map(),
     npcmOpenCh: new Set(),
-    ncertIdxCache: new Map()
+    ncertIdxCache: new Map(),
+    hangingChapters: new Set(),
+    hangingReturn: null
   };
 
   // Automatic hybrid API: uses /api/memoneet SQLite when available, seamlessly falls back to /data/memoneet/*.json.gz
@@ -939,12 +965,75 @@ button,input,select{font:inherit}
       <button type="button" class="mn-class-tab${state.classTab === "Class XII" ? " on" : ""}" data-mn-cls="Class XII">CLASS XII (${xiiCount})</button>
     </div>`;
 
+    const ROPE_HEIGHTS = [18, 46, 26, 56, 22, 48];
+    const getChapterHangItems = (chName, hubData, ncPagesList) => {
+      const items = [];
+      const key = normChKey(chName);
+      const ncMatch = findNcertRangeForChapter(chName, ncPagesList);
+      if (ncMatch) {
+        items.push({ kind: "ncert", icon: "📖", label: "NCERT", sub: ncMatch.rangeLabel || `Cl ${ncMatch.cls}`, ncMatch });
+      }
+      const hubItems = (hubData?.items || []).filter(it => {
+        const k = normChKey(it.ch);
+        return k && key && (k === key || k.includes(key) || key.includes(k));
+      });
+      const byType = { notes: [], gridlock: [], meme: [], podcast: [], crossword: [] };
+      hubItems.forEach(it => { if (byType[it.t]) byType[it.t].push(it); });
+      if (byType.notes.length) {
+        const slides = byType.notes.reduce((s, it) => s + (Array.isArray(it.codes) ? it.codes.length : (it.c || 0)), 0);
+        items.push({ kind: "notes", icon: "📝", label: "Notes", sub: `${slides} slides`, entries: byType.notes });
+      }
+      if (byType.gridlock.length) {
+        items.push({ kind: "gridlock", icon: "🔲", label: "Gridlock", sub: `${byType.gridlock.length} puzzles`, entries: byType.gridlock });
+      }
+      if (byType.meme.length) {
+        const cnt = byType.meme.reduce((s, it) => s + (Array.isArray(it.codes) ? it.codes.length : (it.c || 0)), 0);
+        items.push({ kind: "meme", icon: "😂", label: "Memes", sub: `${cnt} memes`, entries: byType.meme });
+      }
+      if (byType.podcast.length) {
+        items.push({ kind: "podcast", icon: "🎧", label: "Podcast", sub: `${byType.podcast.length} ep`, entries: byType.podcast });
+      }
+      if (byType.crossword.length) {
+        items.push({ kind: "crossword", icon: "🧩", label: "Crossword", sub: `${byType.crossword.length} play`, entries: byType.crossword });
+      }
+      return items;
+    };
+
+    const needsHangData = chapters.some(ch => state.hangingChapters.has(ch.uid));
+    let hangHub = state.npcmCache.get(state.subject) || null;
+    let hangNcPages = state.ncertIdxCache.get(`${state.subject}:${state.ncertEdition}`) || null;
+    if (needsHangData && (!hangHub || !hangNcPages)) {
+      const [hb, np] = await Promise.all([
+        hangHub ? Promise.resolve(hangHub) : api({ action: "npcm_hub", subject: state.subject }).catch(() => ({ items: [] })),
+        hangNcPages ? Promise.resolve(hangNcPages) : getAllNcertPagesForSubject(state.subject, state.ncertEdition).catch(() => [])
+      ]);
+      hangHub = hb;
+      hangNcPages = np;
+      state.npcmCache.set(state.subject, hb);
+    }
+
     const cardsHtml = chapters.map(ch => {
       const open = state.openChapters.has(ch.uid);
+      const hangOpen = state.hangingChapters.has(ch.uid);
       const chXp = slugKey(`${tree.label}/${ch.name}`);
       const perf = perfClassForXpath(chXp, idx);
       const chip = window.TestAttemptsStore ? window.TestAttemptsStore.chipHtml(chXp, ch.name, "MemoNEET") : "";
-      return `<article class="mn-card ${perf.cls}">
+      let ropesHtml = "";
+      if (hangOpen) {
+        const hItems = getChapterHangItems(ch.name, hangHub, hangNcPages);
+        ropesHtml = hItems.length
+          ? `<div class="mn-ropes-tray">${hItems.map((hi, i) => `
+              <div class="mn-rope-col">
+                <span class="mn-rope-pin"></span>
+                <span class="mn-rope-line" style="height:${ROPE_HEIGHTS[i % ROPE_HEIGHTS.length]}px"></span>
+                <button type="button" class="mn-hang-chip ${hi.kind}" data-hang-go="${hi.kind}" data-hang-ch="${esc(ch.uid)}" data-hang-name="${esc(ch.name)}">
+                  <span>${hi.icon} ${esc(hi.label)}</span>
+                  <small>${esc(hi.sub)}</small>
+                </button>
+              </div>`).join("")}</div>`
+          : `<div class="mn-ropes-tray"><div class="mn-hang-empty">No extra NCERT / NPCM resources linked to this chapter.</div></div>`;
+      }
+      return `<article class="mn-card ${perf.cls}" id="mnChCard_${esc(ch.uid)}">
         <div class="mn-card-head" data-ch-toggle="${esc(ch.uid)}">
           <div style="min-width:0">
             <div class="mn-card-title">${open ? "▾" : "▸"} ${esc(ch.name)}</div>
@@ -955,10 +1044,16 @@ button,input,select{font:inherit}
               ${chip}
             </div>
           </div>
-          <div style="display:flex;gap:4px;flex:none" onclick="event.stopPropagation()">
-            <button type="button" class="mn-btn gold" data-ch-go="${esc(ch.uid)}" data-kind="test" data-name="${esc(ch.name)}">Open</button>
-            <button type="button" class="mn-btn dark" data-ch-go="${esc(ch.uid)}" data-kind="cbt" data-name="${esc(ch.name)}">CBT</button>
-            <button type="button" class="mn-btn blue" data-ch-go="${esc(ch.uid)}" data-kind="stylus" data-name="${esc(ch.name)}">🖊</button>
+          <div class="mn-ch-actions" onclick="event.stopPropagation()">
+            <div class="mn-ch-btn-row">
+              <button type="button" class="mn-btn gold" data-ch-go="${esc(ch.uid)}" data-kind="test" data-name="${esc(ch.name)}">Open</button>
+              <button type="button" class="mn-btn dark" data-ch-go="${esc(ch.uid)}" data-kind="cbt" data-name="${esc(ch.name)}">CBT</button>
+              <button type="button" class="mn-btn blue" data-ch-go="${esc(ch.uid)}" data-kind="stylus" data-name="${esc(ch.name)}">🖊</button>
+            </div>
+            <button type="button" class="mn-hang-btn${hangOpen ? " on" : ""}" data-hang-toggle="${esc(ch.uid)}" title="Show hanging NCERT / Notes / Memes / Podcast / Crossword / Gridlock chips">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3v7M12 3v13M18 3v9"/><circle cx="6" cy="12" r="2"/><circle cx="12" cy="18" r="2"/><circle cx="18" cy="14" r="2"/></svg>
+              <span>${hangOpen ? "Hide" : "Vault"}</span>
+            </button>
           </div>
         </div>
         ${open ? `<div class="mn-topics">${ch.topics.map(tp => {
@@ -974,6 +1069,7 @@ button,input,select{font:inherit}
             </span>
           </div>`;
         }).join("")}</div>` : ""}
+        ${ropesHtml}
       </article>`;
     }).join("");
 
@@ -992,6 +1088,57 @@ button,input,select{font:inherit}
       const uid = el.dataset.chToggle;
       if (state.openChapters.has(uid)) state.openChapters.delete(uid); else state.openChapters.add(uid);
       renderChapters();
+    });
+    root.querySelectorAll("[data-hang-toggle]").forEach(btn => btn.onclick = e => {
+      e.stopPropagation();
+      const uid = btn.dataset.hangToggle;
+      if (state.hangingChapters.has(uid)) state.hangingChapters.delete(uid);
+      else state.hangingChapters.add(uid);
+      renderChapters();
+    });
+    root.querySelectorAll("[data-hang-go]").forEach(btn => btn.onclick = async e => {
+      e.stopPropagation();
+      const kind = btn.dataset.hangGo;
+      const chUid = btn.dataset.hangCh;
+      const chName = btn.dataset.hangName;
+      state.hangingChapters.add(chUid);
+      state.hangingReturn = { subject: state.subject, classTab: state.classTab, chUid, chName };
+      const hb = state.npcmCache.get(state.subject) || await api({ action: "npcm_hub", subject: state.subject });
+      state.npcmCache.set(state.subject, hb);
+      const npList = await getAllNcertPagesForSubject(state.subject, state.ncertEdition).catch(() => []);
+      if (kind === "ncert") {
+        const m = findNcertRangeForChapter(chName, npList);
+        if (m) {
+          state.ncertClass = m.cls;
+          state.ncertActivePage = m.firstPage;
+          state.ncertLoadedCount = 3;
+        }
+        state.mode = "ncert";
+        render();
+        return;
+      }
+      const key = normChKey(chName);
+      const entries = (hb?.items || []).filter(it => it.t === kind && (() => { const k = normChKey(it.ch); return k && key && (k === key || k.includes(key) || key.includes(k)); })());
+      if ((kind === "notes" || kind === "meme") && entries.length === 1) {
+        const it = entries[0];
+        const codes = Array.isArray(it.codes) && it.codes.length ? it.codes : (it.c0 ? [it.c0] : []);
+        if (codes.length) {
+          openMediaGalleryModal({
+            subj: state.subject,
+            kind,
+            title: `${it.ch} — ${kind === "meme" ? "Memes" : "Notes"}`,
+            chapter: it.ch,
+            codes,
+            itemId: it.id
+          });
+          return;
+        }
+      }
+      state.npcmType = kind;
+      state.npcmChapter = entries[0]?.ch || "";
+      state.npcmSearch = entries[0]?.ch ? "" : chName;
+      state.mode = "npcm";
+      render();
     });
     root.querySelectorAll("[data-npcm-open]").forEach(b => b.onclick = () => {
       state.mode = "npcm";
@@ -1114,7 +1261,9 @@ button,input,select{font:inherit}
     const subjBar = SUBJECTS.map(s => `<button type="button" class="mn-chip${state.subject === s.id ? " on" : ""}" data-nc-subj="${s.id}">${s.icon} ${s.label}</button>`).join("");
     const curPgLabel = curMeta ? `p.${Number(curMeta.page.split("-")[1] || curMeta.page)} · ${(curMeta.chapterName || "").slice(0, 30)}` : "Select NCERT Page";
 
+    const retBar = state.hangingReturn ? `<div class="mn-ret-bar"><span>📍 From: <b>${esc(state.hangingReturn.chName)}</b></span><button type="button" class="mn-btn gold" id="mnHangRetBtn">← Back to Chapter</button></div>` : "";
     root.innerHTML = `
+      ${retBar}
       <div class="mn-row-scroll">
         ${subjBar}
         <span class="mn-vsep" aria-hidden="true"></span>
@@ -1138,6 +1287,19 @@ button,input,select{font:inherit}
       ${!isScroll ? `<div style="display:flex;justify-content:space-between;max-width:900px;width:100%;margin:6px auto"><button type="button" class="mn-btn" id="ncPrevBtn" ${curIdx <= 0 ? "disabled" : ""}>◀ Prev Page</button><button type="button" class="mn-btn" id="ncNextBtn" ${curIdx >= state.ncertPages.length - 1 ? "disabled" : ""}>Next Page ▶</button></div>` : ""}
     `;
     const bindLaunchButtons = scope => {
+      root.querySelector("#mnHangRetBtn")?.addEventListener("click", () => {
+        const r = state.hangingReturn;
+        state.hangingReturn = null;
+        if (r) {
+          state.subject = r.subject;
+          state.classTab = r.classTab;
+          state.hangingChapters.add(r.chUid);
+        }
+        state.mode = "chapters";
+        render().then(() => {
+          if (r?.chUid) requestAnimationFrame(() => document.getElementById(`mnChCard_${r.chUid}`)?.scrollIntoView({ behavior: "smooth", block: "center" }));
+        });
+      });
       scope.querySelectorAll("[data-nc-ai]").forEach(btn => btn.onclick = e => {
         e.stopPropagation();
         const line = btn.dataset.ncAi || "";
@@ -1650,7 +1812,7 @@ button,input,select{font:inherit}
           <div style="font-size:10.5px;color:#475569;margin-top:2px"><b>${totalDone}</b> / ${allItems.length} completed (${pct}%) · 100% Real MemoNEET Data — Notes Slides · Memes · MP3 Podcasts · Crosswords · Gridlock</div>
           <div class="mn-progress" style="margin-top:6px;max-width:340px"><i style="width:${pct}%"></i></div>
         </div>
-        <button type="button" class="mn-btn dark" id="npcmBackBtn">← Back to Chapters</button>
+        <button type="button" class="mn-btn dark" id="npcmBackBtn">${state.hangingReturn ? "← Back to Chapter" : "← Back to Chapters"}</button>
       </div>
       <div class="mn-row">${subjBar}<div class="mn-vsep"></div>${catBar}</div>
       <div class="mn-row">
@@ -1700,7 +1862,19 @@ button,input,select{font:inherit}
       });
     };
     bindGroupActions(root);
-    root.querySelector("#npcmBackBtn")?.addEventListener("click", () => { state.mode = "chapters"; render(); });
+    root.querySelector("#npcmBackBtn")?.addEventListener("click", () => {
+      const r = state.hangingReturn;
+      state.hangingReturn = null;
+      if (r) {
+        state.subject = r.subject;
+        state.classTab = r.classTab;
+        state.hangingChapters.add(r.chUid);
+      }
+      state.mode = "chapters";
+      render().then(() => {
+        if (r?.chUid) requestAnimationFrame(() => document.getElementById(`mnChCard_${r.chUid}`)?.scrollIntoView({ behavior: "smooth", block: "center" }));
+      });
+    });
     root.querySelectorAll("[data-npcm-subj]").forEach(b => b.onclick = () => { state.subject = b.dataset.npcmSubj; state.npcmChapter = ""; renderNpcmHub(); });
     root.querySelectorAll("[data-npcm-cat]").forEach(b => b.onclick = () => { state.npcmType = b.dataset.npcmCat; state.npcmChapter = ""; renderNpcmHub(); });
     root.querySelector("#npcmChSel")?.addEventListener("change", e => { state.npcmChapter = e.target.value; renderNpcmHub(); });
