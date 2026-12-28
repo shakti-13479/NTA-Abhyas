@@ -444,10 +444,14 @@
       card.innerHTML = `<div class="qhub-rich-hd"><span class="qhub-rich-title">◈ Diagram (syntax error)</span></div><div class="qhub-rich-err">${escHtml(rawCode)}</div>`;
       card.setAttribute("data-rich-rendered", "1");
     } finally {
-      // Mermaid 10 can leave stray error bomb SVGs attached to document.body — always remove them!
-      document.getElementById(`d${renderId}`)?.remove();
-      document.getElementById(renderId)?.remove();
-      document.querySelectorAll('[id^="dqhub_mmd_"]').forEach(el => el.remove());
+      // Mermaid 10 can leave stray error bomb SVGs attached to document.body — only remove elements NOT inside our rendered card!
+      const strayD = document.getElementById(`d${renderId}`);
+      if (strayD && !strayD.closest(".qhub-mermaid-stage")) strayD.remove();
+      const straySvg = document.getElementById(renderId);
+      if (straySvg && !straySvg.closest(".qhub-mermaid-stage")) straySvg.remove();
+      document.querySelectorAll('[id^="dqhub_mmd_"]').forEach(el => {
+        if (!el.closest(".qhub-mermaid-stage")) el.remove();
+      });
     }
   }
 
