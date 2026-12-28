@@ -622,6 +622,20 @@ button.pa-row.active .pa-cnt{background:#1e1a17;color:#e0b24a}
 .keys-btn.ready{border-color:#2e8b4a;color:#a7f3d0}
 .keys-btn.missing{border-color:#e0b24a;color:#e0b24a;animation:exam-pulse 1.4s infinite alternate}
 .keys-btn:hover,.keys-btn:focus-visible{background:#e0b24a;color:#1e1a17}
+/* Uniform equal height for every box/button in the top Q-Hub branding row */
+#topbarRow .brand > button:not(#brandHomeBtn),
+#topbarRow .module-tab,
+#topbarRow .theme-cycle-btn,
+#topbarRow .keys-btn,
+#topbarRow .nav-expand-btn{height:30px!important;min-height:30px!important;padding-top:0!important;padding-bottom:0!important;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;line-height:1!important;vertical-align:middle}
+#topbarRow .brand > button:not(#brandHomeBtn),
+#topbarRow .module-tab.mistake-icon-btn,
+#topbarRow .module-tab.fav-icon-btn,
+#topbarRow .theme-cycle-btn,
+#topbarRow .nav-expand-btn{min-width:30px!important;padding-left:0!important;padding-right:0!important}
+#topbarRow #extInstallBtn{display:none}
+#topbarRow #extInstallBtn[style*="inline-flex"],#topbarRow #extInstallBtn[style*="flex"],#topbarRow #extInstallBtn[style*="block"]{display:inline-flex!important}
+#topbarRow .brand > #brandHomeBtn{height:30px;display:inline-flex;align-items:center}
 .vault-overlay{position:fixed;inset:0;z-index:1800;background:rgba(30,26,23,.88);display:flex;align-items:center;justify-content:center;padding:14px;overflow-y:auto}
 .vault-window{width:min(920px,100%);max-height:94vh;display:flex;flex-direction:column;background:#f5ebd7;border:3px solid #1e1a17;border-top:6px solid #e0b24a;box-shadow:8px 8px 0 #000;color:#1e1a17;overflow:hidden}
 .vault-titlebar{display:flex;align-items:center;gap:10px;padding:10px 14px;background:#1e1a17;color:#fff;border-bottom:3px solid #e0b24a;flex-wrap:wrap}
