@@ -824,11 +824,12 @@
         out.push(`<ul class="md-list">${items.join("")}</ul>`);
         continue;
       }
-      // Ordered lists (1. / 2. )
+      // Ordered lists (preserve exact explicit numbers, e.g. crossword clues 3, 4, 6, 7, 12)
       if (/^\s*\d+[.)]\s+/.test(l)) {
         const items = [];
         while (i < lines.length && /^\s*\d+[.)]\s+/.test(lines[i])) {
-          items.push(`<li>${lines[i].replace(/^\s*\d+[.)]\s+/, "")}</li>`);
+          const m = lines[i].match(/^\s*(\d+)[.)]\s+([\s\S]*)$/);
+          items.push(`<li value="${m[1]}">${m[2]}</li>`);
           i++;
         }
         out.push(`<ol class="md-list">${items.join("")}</ol>`);
