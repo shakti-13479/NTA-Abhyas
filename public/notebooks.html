@@ -95,16 +95,35 @@ button,input,select{font:inherit}
 .nb-page-shell.size-wide .sh-ink-zone{min-height:760px}
 /* Pages Overview Modal (Apple Notes / GoodNotes style) */
 .nb-ov-modal{width:100%;max-width:860px;max-height:86dvh;display:flex;flex-direction:column;background:#18140f;border:2px solid #e0b24a;color:#f5ebd7;box-shadow:0 24px 60px rgba(0,0,0,.85);overflow:hidden}
-.nb-ov-grid{padding:14px;display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:12px;overflow:auto;flex:1;-webkit-overflow-scrolling:touch}
-.nb-ov-card{border:2px solid rgba(224,178,74,.38);background:#221d18;overflow:hidden;cursor:pointer;display:flex;flex-direction:column;transition:transform .1s,border-color .1s}
+.nb-ov-grid{padding:14px;display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:12px;overflow:auto;flex:1;-webkit-overflow-scrolling:touch;position:relative}
+.nb-ov-card{border:2px solid rgba(224,178,74,.38);background:#221d18;overflow:hidden;cursor:pointer;display:flex;flex-direction:column;transition:transform .18s cubic-bezier(.22,1,.36,1),border-color .15s,box-shadow .18s,opacity .15s;user-select:none;-webkit-user-select:none;touch-action:manipulation;position:relative}
 .nb-ov-card:hover{transform:translateY(-2px);border-color:#e0b24a}
 .nb-ov-card.cur{border-color:#f5c35e;box-shadow:0 0 0 2px rgba(224,178,74,.55)}
+.nb-ov-card.dragging-src{opacity:.28;transform:scale(.94);border-style:dashed;border-color:#e0b24a}
+.nb-ov-card.drag-over{border-color:#f5c35e;box-shadow:0 0 0 3px rgba(245,195,94,.75),0 8px 24px rgba(0,0,0,.45);transform:scale(1.03)}
+.nb-ov-ghost{position:fixed;z-index:400;pointer-events:none;border:2.5px solid #f5c35e;background:#221d18;box-shadow:0 18px 42px rgba(0,0,0,.72),0 0 0 2px rgba(245,195,94,.4);transform:scale(1.06) rotate(1.5deg);overflow:hidden;opacity:.96}
 .nb-ov-prev{position:relative;aspect-ratio:3/4;overflow:hidden;border-bottom:1.5px solid rgba(224,178,74,.3)}
 .nb-ov-prev img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:top;display:block;pointer-events:none;z-index:1}
 .nb-ov-num{position:absolute;top:5px;left:5px;z-index:2;padding:1px 6px;background:rgba(24,20,15,.88);color:#e0b24a;border:1px solid #e0b24a;font:800 9.5px "Space Mono",monospace}
 .nb-ov-pad-dot{position:absolute;bottom:5px;left:5px;z-index:2;padding:1px 5px;background:rgba(37,99,235,.9);color:#fff;font:800 8px "Space Mono",monospace;border-radius:3px}
-.nb-ov-del{position:absolute;top:5px;right:5px;z-index:2;width:22px;height:22px;border:1px solid #b3261e;background:#fff5f3;color:#b3261e;font:800 11px/1 "Space Mono",monospace;cursor:pointer;display:grid;place-items:center}
+.nb-ov-acts{position:absolute;top:5px;right:5px;z-index:2;display:flex;gap:3px}
+.nb-ov-ibtn{width:22px;height:22px;padding:0;border:1px solid #e0b24a;background:rgba(24,20,15,.92);color:#e0b24a;font:800 11px/1 "Space Mono",monospace;cursor:pointer;display:grid;place-items:center;transition:transform .1s,background .1s}
+.nb-ov-ibtn:hover{background:#e0b24a;color:#18140f;transform:scale(1.08)}
+.nb-ov-ibtn.del{border-color:#b3261e;background:#fff5f3;color:#b3261e}
+.nb-ov-ibtn.del:hover{background:#b3261e;color:#fff}
 .nb-ov-ft{padding:5px 7px;display:flex;align-items:center;justify-content:space-between;font:700 9px "Space Mono",monospace;color:#e8dcc2}
+.nb-ov-hint{padding:6px 14px;background:#120f0b;border-top:1px solid rgba(224,178,74,.2);color:rgba(224,178,74,.78);font:700 9.5px "Space Mono",monospace;text-align:center}
+/* Premium Delete Confirmation Dialog */
+@keyframes nbPopIn{from{opacity:0;transform:scale(.92) translateY(8px)}to{opacity:1;transform:scale(1) translateY(0)}}
+.nb-cfm-box{width:100%;max-width:360px;background:#18140f;border:2px solid #e0b24a;color:#f5ebd7;box-shadow:0 24px 60px rgba(0,0,0,.88);animation:nbPopIn .16s cubic-bezier(.22,1,.36,1);overflow:hidden}
+.nb-cfm-hd{padding:11px 14px;background:rgba(179,38,30,.18);border-bottom:1px solid rgba(179,38,30,.45);display:flex;align-items:center;gap:8px;font:800 12px "Space Mono",monospace;color:#ff8a80}
+.nb-cfm-bd{padding:14px;display:flex;flex-direction:column;gap:10px;font-size:11.5px;line-height:1.5;color:#efe5d0}
+.nb-cfm-meta{display:inline-flex;align-items:center;gap:6px;padding:4px 9px;background:#221d18;border:1px solid rgba(224,178,74,.45);color:#e0b24a;font:800 10px "Space Mono",monospace;width:fit-content}
+.nb-cfm-ft{padding:10px 14px 14px;display:flex;gap:8px;justify-content:flex-end}
+.nb-cfm-del{border:2px solid #ff6b6b;background:#b3261e;color:#fff;padding:7px 14px;font:800 10.5px "Space Mono",monospace;cursor:pointer;box-shadow:2px 2px 0 #000}
+.nb-cfm-del:hover{background:#d32f2f}
+.nb-cfm-can{border:2px solid rgba(224,178,74,.65);background:#221d18;color:#f5ebd7;padding:7px 14px;font:800 10.5px "Space Mono",monospace;cursor:pointer}
+.nb-cfm-can:hover{background:#302921}
 .nb-ov-add{border:2px dashed #e0b24a;background:rgba(224,178,74,.08);color:#e0b24a;min-height:190px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;cursor:pointer;font:800 11px "Space Mono",monospace}
 .nb-ov-add:hover{background:rgba(224,178,74,.18)}
 .nb-add-page-bar{width:100%;max-width:920px;display:flex;align-items:center;justify-content:center;gap:8px;padding:12px;border:2.5px dashed #8a6418;background:rgba(255,250,240,.85);color:#6b4b08;font:800 11.5px "Space Mono",monospace;cursor:pointer;box-shadow:3px 3px 0 #dcc58f;flex:none}
@@ -559,12 +578,129 @@ button,input,select{font:inherit}
     return nb.texture || "ruled";
   }
 
+  // Remap IndexedDB keys for a notebook's pages (used by duplicate, reorder & delete)
+  async function remapNotebookPageInk(nbId, totalBefore, orderArr) {
+    // orderArr: array of old indices (or null for blank) representing the NEW page order
+    const db = await openInkDb();
+    if (!db || !db.objectStoreNames.contains("questions")) return;
+    const oldRowsP = new Map();
+    const oldRowsPad = new Map();
+    for (let i = 0; i < totalBefore; i++) {
+      const rp = await readInkRow(`nb_${nbId}::p_${i}`);
+      if (rp) oldRowsP.set(i, rp);
+      const rpad = await readInkRow(`nb_${nbId}::pad_${i}`);
+      if (rpad) oldRowsPad.set(i, rpad);
+    }
+    const maxLen = Math.max(totalBefore, orderArr.length);
+    await new Promise(resolve => {
+      try {
+        const tx = db.transaction("questions", "readwrite");
+        const st = tx.objectStore("questions");
+        for (let i = 0; i < maxLen; i++) {
+          st.delete(`nb_${nbId}::p_${i}`);
+          st.delete(`nb_${nbId}::pad_${i}`);
+        }
+        orderArr.forEach((oldIdx, newIdx) => {
+          if (oldIdx === null || oldIdx === undefined) return;
+          const sp = oldRowsP.get(oldIdx);
+          if (sp) {
+            const copy = JSON.parse(JSON.stringify(sp));
+            copy.key = `nb_${nbId}::p_${newIdx}`;
+            copy.cardId = `nb_${nbId}`;
+            copy.updatedAt = Date.now();
+            st.put(copy);
+          }
+          const spad = oldRowsPad.get(oldIdx);
+          if (spad) {
+            const copy = JSON.parse(JSON.stringify(spad));
+            copy.key = `nb_${nbId}::pad_${newIdx}`;
+            copy.cardId = `nb_${nbId}`;
+            copy.updatedAt = Date.now();
+            st.put(copy);
+          }
+        });
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => resolve();
+      } catch { resolve(); }
+    });
+  }
+
+  function showDeletePageModal(pi, totalPages, pTexLabel, hasPad, onConfirm) {
+    document.getElementById("nbDelPgModal")?.remove();
+    const ov = document.createElement("div");
+    ov.id = "nbDelPgModal";
+    ov.className = "nb-modal-ov";
+    ov.style.zIndex = "320";
+    ov.innerHTML = `<div class="nb-cfm-box" role="alertdialog" aria-modal="true" aria-labelledby="nbDelTitle">
+      <div class="nb-cfm-hd"><span>🗑</span><span id="nbDelTitle">DELETE PAGE ${pi + 1}?</span></div>
+      <div class="nb-cfm-bd">
+        <span class="nb-cfm-meta">Page ${pi + 1} of ${totalPages} · ${esc(pTexLabel)}${hasPad ? " · Has Extra Pad" : ""}</span>
+        <div>This will permanently remove this page and all ink strokes${hasPad ? " (including its independent Extra Pad)" : ""}. Remaining pages will shift up automatically.</div>
+      </div>
+      <div class="nb-cfm-ft">
+        <button type="button" class="nb-cfm-can" id="nbDelCancel">Cancel</button>
+        <button type="button" class="nb-cfm-del" id="nbDelConfirm">Delete Page</button>
+      </div>
+    </div>`;
+    const close = () => { document.removeEventListener("keydown", onKey); ov.remove(); };
+    const onKey = e => { if (e.key === "Escape") close(); };
+    document.addEventListener("keydown", onKey);
+    ov.onclick = e => { if (e.target === ov) close(); };
+    ov.querySelector("#nbDelCancel").onclick = close;
+    ov.querySelector("#nbDelConfirm").onclick = () => { close(); onConfirm(); };
+    document.body.appendChild(ov);
+  }
+
+  async function duplicatePageAt(pi) {
+    const cur = getActive();
+    if (!cur) return;
+    const total = Math.max(1, Number(cur.pages) || 1);
+    const pts = Array.isArray(cur.pageTextures) ? [...cur.pageTextures] : Array.from({ length: total }, () => cur.texture || "ruled");
+    const pads = Array.isArray(cur.pagePads) ? [...cur.pagePads] : Array.from({ length: total }, () => null);
+    while (pts.length < total) pts.push(cur.texture || "ruled");
+    while (pads.length < total) pads.push(null);
+    const newPts = [...pts.slice(0, pi + 1), pts[pi], ...pts.slice(pi + 1)];
+    const clonedPad = pads[pi] ? JSON.parse(JSON.stringify(pads[pi])) : null;
+    const newPads = [...pads.slice(0, pi + 1), clonedPad, ...pads.slice(pi + 1)];
+    const order = [];
+    for (let i = 0; i < total; i++) {
+      order.push(i);
+      if (i === pi) order.push(i); // duplicate right next to pi!
+    }
+    try { window.StylusInk?.unmount?.(); } catch {}
+    await remapNotebookPageInk(cur.id, total, order);
+    updateActive({ pages: total + 1, pageTextures: newPts, pagePads: newPads });
+    state.pageIdx = pi + 1;
+    toast(`Duplicated Page ${pi + 1} → Page ${pi + 2}`);
+  }
+
+  async function performDeletePageAt(pi) {
+    const cur = getActive();
+    if (!cur) return;
+    const total = Math.max(1, Number(cur.pages) || 1);
+    if (total <= 1) return;
+    const pts = Array.isArray(cur.pageTextures) ? [...cur.pageTextures] : Array.from({ length: total }, () => cur.texture || "ruled");
+    const pads = Array.isArray(cur.pagePads) ? [...cur.pagePads] : Array.from({ length: total }, () => null);
+    while (pts.length < total) pts.push(cur.texture || "ruled");
+    while (pads.length < total) pads.push(null);
+    pts.splice(pi, 1);
+    pads.splice(pi, 1);
+    const order = [];
+    for (let i = 0; i < total; i++) if (i !== pi) order.push(i);
+    try { window.StylusInk?.unmount?.(); } catch {}
+    await remapNotebookPageInk(cur.id, total, order);
+    updateActive({ pages: total - 1, pageTextures: pts, pagePads: pads });
+    state.pageIdx = Math.max(0, Math.min(total - 2, state.pageIdx > pi ? state.pageIdx - 1 : state.pageIdx));
+    toast(`Deleted Page ${pi + 1}`);
+  }
+
   function openPagesOverview() {
     document.getElementById("nbPagesOvModal")?.remove();
     const nb = getActive();
     if (!nb) return;
     const totalPages = Math.max(1, Number(nb.pages) || 1);
     const nextTex = state.nextPageTex || nb.nextPageTex || nb.texture || "ruled";
+    const dupSvg = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>`;
     const ov = document.createElement("div");
     ov.id = "nbPagesOvModal";
     ov.className = "nb-modal-ov";
@@ -577,7 +713,10 @@ button,input,select{font:inherit}
           <img data-ov-thumb="${i}" alt="" hidden>
           <span class="nb-ov-num">${i + 1}</span>
           ${pad ? `<span class="nb-ov-pad-dot">PAD</span>` : ""}
-          ${totalPages > 1 ? `<button type="button" class="nb-ov-del" data-ov-del="${i}" title="Delete page ${i + 1}">×</button>` : ""}
+          <div class="nb-ov-acts">
+            <button type="button" class="nb-ov-ibtn" data-ov-dup="${i}" title="Duplicate page ${i + 1}">${dupSvg}</button>
+            ${totalPages > 1 ? `<button type="button" class="nb-ov-ibtn del" data-ov-del="${i}" title="Delete page ${i + 1}">×</button>` : ""}
+          </div>
         </div>
         <div class="nb-ov-ft"><span>Page ${i + 1}</span><span style="color:#e0b24a">${esc(pTex.label)}</span></div>
       </div>`;
@@ -587,7 +726,7 @@ button,input,select{font:inherit}
         <span>⊞ ALL PAGES · ${esc(nb.title)} (${totalPages})</span>
         <button type="button" class="nb-btn red" id="nbOvClose" style="padding:2px 8px">×</button>
       </div>
-      <div class="nb-ov-grid">
+      <div class="nb-ov-grid" id="nbOvGrid">
         ${cards}
         <button type="button" class="nb-ov-add" id="nbOvAdd">
           <span style="font-size:26px;line-height:1">＋</span>
@@ -595,6 +734,7 @@ button,input,select{font:inherit}
           <small style="opacity:.75">${esc(texById(nextTex).label)}</small>
         </button>
       </div>
+      <div class="nb-ov-hint">Tap to jump · Hold &amp; drag any page to reorder · Duplicate copies ink &amp; extra pad</div>
     </div>`;
     document.body.appendChild(ov);
     ov.onclick = e => { if (e.target === ov) ov.remove(); };
@@ -603,32 +743,163 @@ button,input,select{font:inherit}
       ov.remove();
       document.getElementById("nbAddPgBottom")?.click();
     };
+    ov.querySelectorAll("[data-ov-dup]").forEach(btn => btn.onclick = async e => {
+      e.stopPropagation();
+      const pi = Number(btn.dataset.ovDup);
+      ov.remove();
+      await duplicatePageAt(pi);
+      renderEditor();
+      openPagesOverview();
+    });
     ov.querySelectorAll("[data-ov-del]").forEach(btn => btn.onclick = e => {
       e.stopPropagation();
       const pi = Number(btn.dataset.ovDel);
       if (totalPages <= 1) return;
-      if (!confirm(`Delete Page ${pi + 1}?`)) return;
-      const cur = getActive();
-      const pts = Array.isArray(cur.pageTextures) ? [...cur.pageTextures] : Array.from({ length: totalPages }, () => cur.texture || "ruled");
-      const pads = Array.isArray(cur.pagePads) ? [...cur.pagePads] : Array.from({ length: totalPages }, () => null);
-      pts.splice(pi, 1);
-      pads.splice(pi, 1);
-      updateActive({ pages: totalPages - 1, pageTextures: pts, pagePads: pads });
-      state.pageIdx = Math.max(0, Math.min(totalPages - 2, state.pageIdx));
-      ov.remove();
-      renderEditor();
-    });
-    ov.querySelectorAll("[data-ov-go]").forEach(card => card.onclick = () => {
-      const pi = Number(card.dataset.ovGo);
-      state.pageIdx = pi;
-      ov.remove();
-      if (state.scrollMode) {
-        const target = document.getElementById(`nbPgBlock_${pi}`);
-        if (target) target.scrollIntoView({ behavior: "smooth", block: "start" });
-      } else {
+      const pTex = texById(getPageTex(nb, pi));
+      const hasPad = Boolean(getPagePad(nb, pi));
+      showDeletePageModal(pi, totalPages, pTex.label, hasPad, async () => {
+        ov.remove();
+        await performDeletePageAt(pi);
         renderEditor();
-      }
+        openPagesOverview();
+      });
     });
+
+    // Hold-and-drag reorder with smooth animated ghost & live target highlight
+    let dragJustHappened = false;
+    const gridEl = ov.querySelector("#nbOvGrid");
+    ov.querySelectorAll(".nb-ov-card").forEach(card => {
+      const fromIdx = Number(card.dataset.ovGo);
+      let holdTimer = null;
+      let startX = 0, startY = 0;
+      let ghost = null;
+      let offsetX = 0, offsetY = 0;
+      let targetIdx = fromIdx;
+      let activeDrag = false;
+      let pid = null;
+
+      const cleanup = () => {
+        if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; }
+        if (ghost) { ghost.remove(); ghost = null; }
+        card.classList.remove("dragging-src");
+        ov.querySelectorAll(".nb-ov-card.drag-over").forEach(el => el.classList.remove("drag-over"));
+        activeDrag = false;
+        pid = null;
+      };
+
+      const startDrag = (clientX, clientY) => {
+        activeDrag = true;
+        dragJustHappened = true;
+        const r = card.getBoundingClientRect();
+        offsetX = clientX - r.left;
+        offsetY = clientY - r.top;
+        ghost = card.cloneNode(true);
+        ghost.className = "nb-ov-ghost";
+        ghost.style.width = r.width + "px";
+        ghost.style.height = r.height + "px";
+        ghost.style.left = r.left + "px";
+        ghost.style.top = r.top + "px";
+        document.body.appendChild(ghost);
+        card.classList.add("dragging-src");
+        try { navigator.vibrate?.(18); } catch {}
+      };
+
+      card.addEventListener("pointerdown", e => {
+        if (e.target.closest("button")) return;
+        startX = e.clientX;
+        startY = e.clientY;
+        pid = e.pointerId;
+        targetIdx = fromIdx;
+        dragJustHappened = false;
+        holdTimer = setTimeout(() => {
+          holdTimer = null;
+          startDrag(startX, startY);
+          try { card.setPointerCapture(pid); } catch {}
+        }, 165);
+      });
+
+      card.addEventListener("pointermove", e => {
+        if (pid === null || e.pointerId !== pid) return;
+        if (!activeDrag) {
+          if (Math.hypot(e.clientX - startX, e.clientY - startY) > 10) {
+            if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; }
+          }
+          return;
+        }
+        e.preventDefault();
+        if (ghost) {
+          ghost.style.left = (e.clientX - offsetX) + "px";
+          ghost.style.top = (e.clientY - offsetY) + "px";
+        }
+        // Hit-test target card beneath pointer
+        let found = fromIdx;
+        ov.querySelectorAll(".nb-ov-card").forEach(other => {
+          other.classList.remove("drag-over");
+          if (other === card) return;
+          const rr = other.getBoundingClientRect();
+          if (e.clientX >= rr.left && e.clientX <= rr.right && e.clientY >= rr.top && e.clientY <= rr.bottom) {
+            found = Number(other.dataset.ovGo);
+            other.classList.add("drag-over");
+          }
+        });
+        targetIdx = found;
+        // Auto-scroll grid near top/bottom edges
+        if (gridEl) {
+          const gr = gridEl.getBoundingClientRect();
+          if (e.clientY < gr.top + 44) gridEl.scrollTop -= 12;
+          else if (e.clientY > gr.bottom - 44) gridEl.scrollTop += 12;
+        }
+      });
+
+      const endDrag = async e => {
+        if (pid === null || e.pointerId !== pid) return;
+        const wasDragging = activeDrag;
+        const toIdx = targetIdx;
+        cleanup();
+        if (!wasDragging) return;
+        setTimeout(() => { dragJustHappened = false; }, 120);
+        if (toIdx === fromIdx) return;
+        // Commit reorder (textures, extra pads & IndexedDB ink!)
+        const cur = getActive();
+        if (!cur) return;
+        const total = Math.max(1, Number(cur.pages) || 1);
+        const pts = Array.isArray(cur.pageTextures) ? [...cur.pageTextures] : Array.from({ length: total }, () => cur.texture || "ruled");
+        const pads = Array.isArray(cur.pagePads) ? [...cur.pagePads] : Array.from({ length: total }, () => null);
+        while (pts.length < total) pts.push(cur.texture || "ruled");
+        while (pads.length < total) pads.push(null);
+        const order = Array.from({ length: total }, (_, idx) => idx);
+        const [movedIdx] = order.splice(fromIdx, 1);
+        order.splice(toIdx, 0, movedIdx);
+        const newPts = order.map(k => pts[k]);
+        const newPads = order.map(k => pads[k]);
+        const newActiveIdx = order.indexOf(state.pageIdx);
+        try { window.StylusInk?.unmount?.(); } catch {}
+        await remapNotebookPageInk(cur.id, total, order);
+        updateActive({ pageTextures: newPts, pagePads: newPads });
+        state.pageIdx = newActiveIdx >= 0 ? newActiveIdx : toIdx;
+        ov.remove();
+        renderEditor();
+        openPagesOverview();
+        toast(`Moved Page ${fromIdx + 1} → Page ${toIdx + 1}`);
+      };
+
+      card.addEventListener("pointerup", endDrag);
+      card.addEventListener("pointercancel", () => cleanup());
+
+      card.onclick = () => {
+        if (dragJustHappened) return;
+        const pi = Number(card.dataset.ovGo);
+        state.pageIdx = pi;
+        ov.remove();
+        if (state.scrollMode) {
+          const target = document.getElementById(`nbPgBlock_${pi}`);
+          if (target) target.scrollIntoView({ behavior: "smooth", block: "start" });
+        } else {
+          renderEditor();
+        }
+      };
+    });
+
     // Render live page thumbnails into lightweight <img> (always renders sharply on WebView & mobile)
     ov.querySelectorAll("img[data-ov-thumb]").forEach(async img => {
       const i = Number(img.dataset.ovThumb);
@@ -811,15 +1082,12 @@ button,input,select{font:inherit}
     root.querySelectorAll("[data-pg-del]").forEach(btn => btn.onclick = () => {
       const pi = Number(btn.dataset.pgDel);
       if (totalPages <= 1) return;
-      if (!confirm(`Delete Page ${pi + 1}?`)) return;
-      const cur = getActive();
-      const pts = Array.isArray(cur.pageTextures) ? [...cur.pageTextures] : Array.from({ length: totalPages }, () => cur.texture || "ruled");
-      const pads = Array.isArray(cur.pagePads) ? [...cur.pagePads] : Array.from({ length: totalPages }, () => null);
-      pts.splice(pi, 1);
-      pads.splice(pi, 1);
-      updateActive({ pages: totalPages - 1, pageTextures: pts, pagePads: pads });
-      state.pageIdx = Math.max(0, Math.min(totalPages - 2, state.pageIdx));
-      renderEditor();
+      const pTex = texById(getPageTex(nb, pi));
+      const hasPad = Boolean(getPagePad(nb, pi));
+      showDeletePageModal(pi, totalPages, pTex.label, hasPad, async () => {
+        await performDeletePageAt(pi);
+        renderEditor();
+      });
     });
 
     // Independent Extra Pad wiring (100% separate canvas & storage key from the page!)

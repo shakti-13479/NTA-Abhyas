@@ -1692,10 +1692,12 @@
       lassoBarEl = document.createElement("div");
       lassoBarEl.className = "sh-ink-lasso-bar";
       const ico = global.StylusIcons?.svg || (() => "");
+      const dupSvg = `<svg class="sh-ink-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>`;
       lassoBarEl.innerHTML = [
         ...["#1a1612", "#1d4ed8", "#b91c1c", "#15803d", "#7e22ce"].map(c =>
           `<button type="button" class="sh-ink-lasso-sw" data-lcolor="${c}" style="background:${c}" title="Recolor"></button>`
         ),
+        `<button type="button" data-ldup title="Duplicate selected">${dupSvg}</button>`,
         `<button type="button" class="danger" data-ldel title="Delete selected">${ico("trash", 14)}</button>`,
         `<button type="button" data-lclose title="Done">${ico("close", 14)}</button>`
       ].join("");
@@ -1709,6 +1711,61 @@
           }
           scheduleFlush(lassoSel.key);
           renderZoneByKey(lassoSel.key);
+          return;
+        }
+        if (ev.target.closest("[data-ldup]") && lassoSel) {
+          const z = zoneEls.get(lassoSel.key);
+          if (!z) return;
+          const r = getRecord(lassoSel.key);
+          const zr = z.getBoundingClientRect();
+          const zw = Math.max(1, zr.width);
+          const zh = Math.max(1, zr.height);
+          const picked = r.strokes.filter(s => lassoSel.ids.has(s.id));
+          if (!picked.length) return;
+          let bx0 = Infinity, by0 = Infinity, bx1 = -Infinity, by1 = -Infinity;
+          for (const s of picked) {
+            const b = strokeBBox(s, zw);
+            if (b.minX < bx0) bx0 = b.minX;
+            if (b.minY < by0) by0 = b.minY;
+            if (b.maxX > bx1) bx1 = b.maxX;
+            if (b.maxY > by1) by1 = b.maxY;
+          }
+          const selW = Math.max(12, bx1 - bx0);
+          const selH = Math.max(12, by1 - by0);
+          const gap = 18;
+          let ox = 0, oy = 0;
+          if (by1 + selH + gap <= zh - 6) {
+            oy = selH + gap; // just below
+          } else if (bx1 + selW + gap <= zw - 6) {
+            ox = selW + gap; // just next to it (right)
+          } else if (bx0 - selW - gap >= 6) {
+            ox = -(selW + gap); // left side fallback
+          } else {
+            ox = Math.min(24, Math.max(0, zw - bx1 - 6));
+            oy = Math.min(24, Math.max(0, zh - by1 - 6));
+            if (ox === 0 && oy === 0) { ox = -20; oy = -20; }
+          }
+          const dx = ox / zw;
+          const dy = oy / zw;
+          pushUndo(r);
+          const newIds = new Set();
+          for (const s of picked) {
+            const clone = JSON.parse(JSON.stringify(s));
+            clone.id = uid();
+            if (clone.type === "text" || clone.type === "chem") {
+              clone.x += dx; clone.y += dy;
+            } else if (clone.type === "shape" || (clone.type === "tape" && clone.mode !== "freeform")) {
+              clone.x1 += dx; clone.y1 += dy; clone.x2 += dx; clone.y2 += dy;
+            } else if (Array.isArray(clone.pts)) {
+              for (const p of clone.pts) { p[0] += dx; p[1] += dy; }
+            }
+            r.strokes.push(clone);
+            newIds.add(clone.id);
+          }
+          lassoSel = { key: lassoSel.key, ids: newIds };
+          scheduleFlush(lassoSel.key);
+          renderZoneByKey(lassoSel.key);
+          positionLassoBar();
           return;
         }
         if (ev.target.closest("[data-ldel]") && lassoSel) {
