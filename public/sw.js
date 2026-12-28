@@ -1,4 +1,4 @@
-const CACHE_NAME = 'qhub-shell-v107';
+const CACHE_NAME = 'qhub-shell-v108';
 const SHELL_ASSETS = [
   '/favicon.svg',
   '/icon-192.png',
