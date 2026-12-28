@@ -129,11 +129,13 @@ button,input,select{font:inherit}
 /* Fullscreen Notes & Memes Slide Gallery */
 .npcm-gal-body{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding:12px;background:#14110e;-webkit-overflow-scrolling:touch}
 .npcm-gal-list{display:flex;flex-direction:column;align-items:center;gap:14px;width:100%}
-.npcm-gal-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;width:100%;align-items:start}
+.npcm-gal-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));column-gap:10px;row-gap:0;width:100%;align-items:start;padding-bottom:24px}
 @media(max-width:560px){.npcm-gal-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
-.npcm-slide{margin:0;width:100%;max-width:860px;background:#1f1a15;border:2px solid rgba(224,178,74,.5);border-radius:8px;overflow:hidden;box-shadow:0 8px 24px rgba(0,0,0,.45);box-sizing:border-box;display:flex;flex-direction:column}
-.npcm-gal-grid .npcm-slide{max-width:none;height:112px;cursor:pointer;transition:transform .12s,border-color .12s}
-.npcm-gal-grid .npcm-slide:hover{transform:translateY(-2px);border-color:#f5c35e}
+.npcm-slide{margin:0;width:100%;max-width:860px;background:#1f1a15;border:2px solid rgba(224,178,74,.55);border-radius:8px;overflow:hidden;box-shadow:0 8px 24px rgba(0,0,0,.45);box-sizing:border-box;display:flex;flex-direction:column}
+.npcm-gal-grid .npcm-slide{max-width:none;height:230px;margin-bottom:-115px;position:relative;box-shadow:0 -8px 18px rgba(0,0,0,.62),0 4px 14px rgba(0,0,0,.45);cursor:pointer;transition:transform .14s ease,border-color .14s ease}
+.npcm-gal-grid .npcm-slide:nth-last-child(-n+3){margin-bottom:0}
+@media(max-width:560px){.npcm-gal-grid .npcm-slide:nth-last-child(-n+3){margin-bottom:-115px}.npcm-gal-grid .npcm-slide:nth-last-child(-n+2){margin-bottom:0}}
+.npcm-gal-grid .npcm-slide:hover,.npcm-gal-grid .npcm-slide:active{transform:translateY(-6px);border-color:#f5c35e;z-index:5}
 .npcm-slide-hd{flex:none;display:flex;align-items:center;justify-content:space-between;padding:5px 9px;background:#27201c;color:#e0b24a;font:700 10px "Space Mono",monospace}
 .npcm-slide img{display:block;width:100%;height:auto;background:#fff;object-fit:contain}
 .npcm-gal-grid .npcm-slide img{flex:1;min-height:0;width:100%;height:100%;object-fit:cover;object-position:top center;background:#fff}
