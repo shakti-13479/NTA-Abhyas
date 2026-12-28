@@ -119,8 +119,201 @@
       .qhub-3d-bar button{padding:5px 9px;border:1px solid rgba(212,155,53,.45);background:#2a231b;color:#f2e9d8;font:700 9.5px "Space Mono",monospace;border-radius:5px;cursor:pointer;box-shadow:none}
       .qhub-3d-bar button.on{background:#d49b35;color:#18140f;border-color:#d49b35}
       .qhub-3d-hint{font-size:9px;color:#a89b84}
+
+      /* Universal Pinch-to-Zoom Stage */
+      .qhub-zoom-stage{position:relative;overflow:hidden;touch-action:pan-y}
+      .qhub-zoom-stage.is-zoomed{touch-action:none;cursor:grab}
+      .qhub-zoom-stage > *{transform-origin:center center;transition:transform .08s ease-out;will-change:transform}
+      .qhub-zoom-badge{position:absolute;right:6px;bottom:6px;z-index:3;padding:2px 6px;border-radius:999px;background:rgba(24,20,15,.82);border:1px solid rgba(212,155,53,.65);color:#f5c35e;font:700 9px "Space Mono",monospace;cursor:pointer;display:none}
+      .qhub-zoom-stage.is-zoomed .qhub-zoom-badge{display:inline-flex;align-items:center;gap:4px}
     `;
     document.head.appendChild(st);
+  }
+
+  // ===== Science Library (Synced via cloud-sync.js: qhubScienceLibraryV1) =====
+  const SCI_LIB_KEY = "qhubScienceLibraryV1";
+  const SCI_LIB_MAX = 120;
+
+  function loadLibrary() {
+    try {
+      const a = JSON.parse(localStorage.getItem(SCI_LIB_KEY) || "[]");
+      return Array.isArray(a) ? a : [];
+    } catch { return []; }
+  }
+  function saveLibrary(list) {
+    try { localStorage.setItem(SCI_LIB_KEY, JSON.stringify(list.slice(0, SCI_LIB_MAX))); } catch {}
+  }
+  function addToLibrary(type, raw, title) {
+    if (!raw || !["fbd", "orbital", "punnett"].includes(type)) return;
+    const body = String(raw).trim();
+    const keyStr = `${type}|${body.replace(/\s+/g, " ").slice(0, 260)}`;
+    const list = loadLibrary().filter(item => item.key !== keyStr);
+    list.unshift({
+      id: `sl_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      key: keyStr,
+      type,
+      title: String(title || type.toUpperCase()).slice(0, 80),
+      body,
+      createdAt: Date.now()
+    });
+    saveLibrary(list);
+  }
+  function removeFromLibrary(id) {
+    saveLibrary(loadLibrary().filter(item => String(item.id) !== String(id)));
+  }
+  function updateLibraryItem(id, patch) {
+    const list = loadLibrary();
+    const idx = list.findIndex(item => String(item.id) === String(id));
+    if (idx < 0) return;
+    if (patch.title != null) list[idx].title = String(patch.title).trim() || list[idx].title;
+    if (patch.tag != null) list[idx].tag = String(patch.tag).trim();
+    saveLibrary(list);
+  }
+
+  // ===== Universal StylusHub Bridge =====
+  function sendSvgToStylusHub(title, svgEl, labels, btn) {
+    if (!svgEl) return;
+    const svgStr = new XMLSerializer().serializeToString(svgEl);
+    const payload = {
+      title: String(title || "Diagram"),
+      smiles: "",
+      reaction: null,
+      arrow: "",
+      labels: Array.isArray(labels) ? labels.map(String) : [],
+      svgs: [svgStr],
+      copiedAt: Date.now()
+    };
+    const old = btn ? btn.textContent : "";
+    try {
+      localStorage.setItem("qhubChemClipboardV1", JSON.stringify(payload));
+      if (btn) {
+        btn.textContent = "✓ Ready!";
+        btn.classList.add("on");
+        setTimeout(() => { btn.textContent = old || "↗ StylusHub"; btn.classList.remove("on"); }, 1600);
+      }
+    } catch {
+      if (btn) {
+        btn.textContent = "Too large";
+        setTimeout(() => { btn.textContent = old || "↗ StylusHub"; }, 1400);
+      }
+    }
+  }
+
+  function punnettToSvgString(title, p1, p2, grid, phenoMap, genoSummary, phenoSummary) {
+    const p = palette();
+    const cellW = 74, cellH = 44, hdrW = 54, hdrH = 34, pad = 16;
+    const cols = p2.length, rows = p1.length;
+    const W = pad * 2 + hdrW + cols * cellW;
+    const H = pad * 2 + 24 + hdrH + rows * cellH + 46;
+    let s = `<rect x="0" y="0" width="${W}" height="${H}" fill="${p.bg}" rx="8"/>`;
+    s += svgText(W / 2, pad + 10, title, { size: 12, fill: p.accent, halo: false });
+    const ox = pad, oy = pad + 24;
+    s += `<rect x="${ox}" y="${oy}" width="${hdrW}" height="${hdrH}" fill="${p.surface}" stroke="${p.border}"/>`;
+    s += svgText(ox + hdrW / 2, oy + hdrH / 2, "×", { size: 13, halo: false });
+    p2.forEach((g, ci) => {
+      const x = ox + hdrW + ci * cellW;
+      s += `<rect x="${x}" y="${oy}" width="${cellW}" height="${hdrH}" fill="${p.surface}" stroke="${p.border}"/>`;
+      s += svgText(x + cellW / 2, oy + hdrH / 2, g, { size: 11, fill: p.accent, halo: false });
+    });
+    grid.forEach((row, ri) => {
+      const y = oy + hdrH + ri * cellH;
+      s += `<rect x="${ox}" y="${y}" width="${hdrW}" height="${cellH}" fill="${p.surface}" stroke="${p.border}"/>`;
+      s += svgText(ox + hdrW / 2, y + cellH / 2, p1[ri], { size: 11, fill: p.accent, halo: false });
+      row.forEach((c, ci) => {
+        const x = ox + hdrW + ci * cellW;
+        s += `<rect x="${x}" y="${y}" width="${cellW}" height="${cellH}" fill="${p.boxBg}" stroke="${p.border}"/>`;
+        s += svgText(x + cellW / 2, y + (phenoMap ? 16 : cellH / 2), c.geno, { size: 11, halo: false });
+        if (phenoMap) s += svgText(x + cellW / 2, y + 31, String(c.pk).slice(0, 12), { size: 8, fill: p.muted, halo: false });
+      });
+    });
+    const ry = oy + hdrH + rows * cellH + 16;
+    s += svgText(pad, ry, `Geno: ${genoSummary}`.slice(0, 74), { size: 9, anchor: "start", fill: p.text, halo: false });
+    s += svgText(pad, ry + 16, `Pheno: ${phenoSummary}`.slice(0, 74), { size: 9, anchor: "start", fill: p.muted, halo: false });
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">${s}</svg>`;
+  }
+
+  // ===== Universal Pinch-to-Zoom + Pan + Double-Tap Reset =====
+  function attachPinchZoom(stage) {
+    if (!stage || stage.dataset.qzBound === "1") return;
+    ensureStyles();
+    stage.dataset.qzBound = "1";
+    stage.classList.add("qhub-zoom-stage");
+
+    let scale = 1, tx = 0, ty = 0;
+    let startDist = 0, startScale = 1, startX = 0, startY = 0, startTx = 0, startTy = 0;
+    let lastTap = 0;
+
+    let badge = stage.querySelector(".qhub-zoom-badge");
+    if (!badge) {
+      badge = document.createElement("button");
+      badge.type = "button";
+      badge.className = "qhub-zoom-badge";
+      badge.title = "Tap to reset zoom";
+      badge.textContent = "1.0× ↺";
+      stage.appendChild(badge);
+    }
+
+    const targets = () => [...stage.children].filter(el => el !== badge);
+    const apply = () => {
+      const zoomed = scale > 1.04;
+      if (!zoomed) { scale = 1; tx = 0; ty = 0; }
+      stage.classList.toggle("is-zoomed", zoomed);
+      targets().forEach(el => {
+        el.style.transform = zoomed ? `translate(${tx.toFixed(1)}px, ${ty.toFixed(1)}px) scale(${scale.toFixed(3)})` : "";
+      });
+      badge.textContent = `${scale.toFixed(1)}× ↺`;
+    };
+    badge.addEventListener("click", e => { e.stopPropagation(); scale = 1; tx = 0; ty = 0; apply(); });
+
+    const touchDist = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+
+    stage.addEventListener("touchstart", e => {
+      if (e.touches.length === 2) {
+        startDist = touchDist(e.touches) || 1;
+        startScale = scale;
+      } else if (e.touches.length === 1) {
+        const now = Date.now();
+        if (now - lastTap < 280) {
+          scale = scale > 1.2 ? 1 : 2.2;
+          tx = 0; ty = 0;
+          apply();
+          lastTap = 0;
+          return;
+        }
+        lastTap = now;
+        if (scale > 1.04) {
+          startX = e.touches[0].clientX;
+          startY = e.touches[0].clientY;
+          startTx = tx;
+          startTy = ty;
+        }
+      }
+    }, { passive: true });
+
+    stage.addEventListener("touchmove", e => {
+      if (e.touches.length === 2 && startDist > 0) {
+        e.preventDefault();
+        const d = touchDist(e.touches);
+        scale = Math.max(1, Math.min(4.2, startScale * (d / startDist)));
+        apply();
+      } else if (e.touches.length === 1 && scale > 1.04) {
+        e.preventDefault();
+        tx = startTx + (e.touches[0].clientX - startX);
+        ty = startTy + (e.touches[0].clientY - startY);
+        apply();
+      }
+    }, { passive: false });
+
+    stage.addEventListener("touchend", e => {
+      if (e.touches.length < 2) startDist = 0;
+    }, { passive: true });
+
+    stage.addEventListener("wheel", e => {
+      if (!e.ctrlKey && !e.metaKey) return;
+      e.preventDefault();
+      scale = Math.max(1, Math.min(4.2, scale + (e.deltaY < 0 ? 0.25 : -0.25)));
+      apply();
+    }, { passive: false });
   }
 
   // ===== Block Extraction / Restoration =====
@@ -556,10 +749,12 @@
     else if (body === "circuit") svg = renderFbdCircuit(spec, p);
     else svg = renderFbdMechanics(spec, p, uid);
 
+    if (!card.hasAttribute("data-sci-nolib")) addToLibrary("fbd", raw, title);
     card.innerHTML = `
       <div class="qhub-sci-hd">
         <span class="qhub-sci-title">⚡ ${escHtml(title)}</span>
         <span class="qhub-sci-btns">
+          <button type="button" class="qhub-sci-btn" data-sci-stylus title="Send diagram to StylusHub">↗ StylusHub</button>
           <button type="button" class="qhub-sci-btn" data-sci-copy>Copy JSON</button>
           <button type="button" class="qhub-sci-btn" data-sci-dl>↓ SVG</button>
         </span>
@@ -568,6 +763,10 @@
       ${badgesHtml(spec.labels)}
     `;
     wireHeaderButtons(card, raw, title);
+    card.querySelector("[data-sci-stylus]")?.addEventListener("click", e => {
+      sendSvgToStylusHub(title, card.querySelector(".qhub-sci-stage svg"), spec.labels, e.target);
+    });
+    attachPinchZoom(card.querySelector(".qhub-sci-stage"));
   }
 
   // =========================================================================
@@ -749,10 +948,12 @@
       card.innerHTML = `<div class="qhub-sci-err">${escHtml(res.err)}</div>`;
       return;
     }
+    if (!card.hasAttribute("data-sci-nolib")) addToLibrary("orbital", raw, title);
     card.innerHTML = `
       <div class="qhub-sci-hd">
         <span class="qhub-sci-title">⚛ ${escHtml(title)}</span>
         <span class="qhub-sci-btns">
+          <button type="button" class="qhub-sci-btn" data-sci-stylus title="Send diagram to StylusHub">↗ StylusHub</button>
           <button type="button" class="qhub-sci-btn" data-sci-copy>Copy JSON</button>
           <button type="button" class="qhub-sci-btn" data-sci-dl>↓ SVG</button>
         </span>
@@ -761,6 +962,10 @@
       ${badgesHtml(spec.labels, res.badges)}
     `;
     wireHeaderButtons(card, raw, title);
+    card.querySelector("[data-sci-stylus]")?.addEventListener("click", e => {
+      sendSvgToStylusHub(title, card.querySelector(".qhub-sci-stage svg"), spec.labels, e.target);
+    });
+    attachPinchZoom(card.querySelector(".qhub-sci-stage"));
   }
 
   // =========================================================================
@@ -876,10 +1081,14 @@
       ).join("")}</tr>`).join("")}</tbody>
     </table>`;
 
+    const genoSummary = simplify(genoCounts);
+    const phenoSummary = simplify(phenoCounts);
+    if (!card.hasAttribute("data-sci-nolib")) addToLibrary("punnett", raw, title);
     card.innerHTML = `
       <div class="qhub-sci-hd">
         <span class="qhub-sci-title">🧬 ${escHtml(title)}</span>
         <span class="qhub-sci-btns">
+          <button type="button" class="qhub-sci-btn" data-sci-stylus title="Send Punnett square to StylusHub">↗ StylusHub</button>
           <button type="button" class="qhub-sci-btn" data-sci-reset>Reset</button>
           <button type="button" class="qhub-sci-btn" data-sci-copy>Copy JSON</button>
         </span>
@@ -887,12 +1096,18 @@
       <div class="qhub-pun-wrap">${tblHtml}</div>
       <div class="qhub-pun-status">Tap any cell to highlight matching genotypes</div>
       <div class="qhub-pun-ratios">
-        <div><b>Genotypic (${total}):</b> ${escHtml(simplify(genoCounts))}</div>
-        <div><b>Phenotypic (${total}):</b> ${escHtml(simplify(phenoCounts))}</div>
+        <div><b>Genotypic (${total}):</b> ${escHtml(genoSummary)}</div>
+        <div><b>Phenotypic (${total}):</b> ${escHtml(phenoSummary)}</div>
       </div>
       ${badgesHtml(spec.labels)}
     `;
     wireHeaderButtons(card, raw, title);
+    card.querySelector("[data-sci-stylus]")?.addEventListener("click", e => {
+      const svgStr = punnettToSvgString(title, p1, p2, grid, phenoMap, genoSummary, phenoSummary);
+      const tmp = document.createElement("div");
+      tmp.innerHTML = svgStr;
+      sendSvgToStylusHub(title, tmp.querySelector("svg"), spec.labels, e.target);
+    });
 
     let selectedGeno = "";
     const statusEl = card.querySelector(".qhub-pun-status");
@@ -1097,5 +1312,20 @@
     enhanceChem3d(container);
   }
 
-  global.QHubScience = { extractBlocks, restoreBlocks, hydrate, enhanceChem3d, open3dViewer, _gametesFromParent: gametesFromParent, _combineGametes: combineGametes };
+  global.QHubScience = {
+    extractBlocks,
+    restoreBlocks,
+    hydrate,
+    enhanceChem3d,
+    open3dViewer,
+    attachPinchZoom,
+    sendSvgToStylusHub,
+    SCI_LIB_KEY,
+    loadLibrary,
+    addToLibrary,
+    removeFromLibrary,
+    updateLibraryItem,
+    _gametesFromParent: gametesFromParent,
+    _combineGametes: combineGametes
+  };
 })(window);

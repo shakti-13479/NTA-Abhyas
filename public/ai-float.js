@@ -129,6 +129,11 @@
       engine = engine === 'api' ? 'aiguru' : 'api';
       syncApiUi();
     };
+    document.addEventListener('pointerdown', e => {
+      if (!apiPop.classList.contains('on')) return;
+      if (apiPop.contains(e.target) || apiBtn.contains(e.target)) return;
+      apiPop.classList.remove('on');
+    }, true);
     window.__afGetEngine = () => ({ engine, apiProvider });
     document.getElementById('afImgBtn').onclick = () => document.getElementById('afFileInput').click();
     function setAttachedDataUrl(dataUrl, label) {

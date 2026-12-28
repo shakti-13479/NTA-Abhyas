@@ -65,6 +65,7 @@
     "qhubThemeModeV1",
     "qhubChemLibraryV1",
     "qhubRichLibraryV1",
+    "qhubScienceLibraryV1",
     "geminiApiKeyV1",
     "groqApiKeyV1",
     "openrouterApiKeyV1",

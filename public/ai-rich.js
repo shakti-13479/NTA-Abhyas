@@ -415,11 +415,13 @@
         <div class="qhub-rich-hd">
           <span class="qhub-rich-title">◈ Pathway / Flowchart</span>
           <span class="qhub-rich-btns">
+            <button type="button" class="qhub-rich-btn" data-mmd-stylus title="Copy flowchart for StylusHub">↗ StylusHub</button>
             <button type="button" class="qhub-rich-btn" data-mmd-copy>Copy Code</button>
             <button type="button" class="qhub-rich-btn" data-mmd-dl>↓ SVG</button>
           </span>
         </div>
         <div class="qhub-mermaid-stage">${svg}</div>`;
+      const mmdStage = card.querySelector(".qhub-mermaid-stage");
       const svgEl = card.querySelector(".qhub-mermaid-stage svg");
       if (svgEl) {
         const vb = (svgEl.getAttribute("viewBox") || "").trim().split(/[\s,]+/).map(Number);
@@ -434,6 +436,12 @@
           svgEl.style.minHeight = "120px";
         }
       }
+      if (mmdStage && global.QHubScience?.attachPinchZoom) global.QHubScience.attachPinchZoom(mmdStage);
+      card.querySelector("[data-mmd-stylus]")?.addEventListener("click", (e) => {
+        if (global.QHubScience?.sendSvgToStylusHub) {
+          global.QHubScience.sendSvgToStylusHub(inferMermaidTitle(code), card.querySelector(".qhub-mermaid-stage svg"), [], e.target);
+        }
+      });
       card.querySelector("[data-mmd-copy]")?.addEventListener("click", (e) => {
         try { navigator.clipboard.writeText(code); e.target.textContent = "Copied!"; setTimeout(() => { e.target.textContent = "Copy Code"; }, 1200); } catch {}
       });

@@ -197,6 +197,7 @@
       <div class="qhub-chem-hd">
         <span class="qhub-chem-title">⬡ ${escHtml(title)}</span>
         <span class="qhub-chem-btns">
+          <button type="button" class="qhub-chem-btn qhub-chem-3d-btn" data-chem-3d title="Open interactive 3D rotatable model (loads only on tap)">🧊 3D</button>
           <button type="button" class="qhub-chem-btn" data-chem-stylus title="Copy structure + title + labels for StylusHub">↗ StylusHub</button>
           <button type="button" class="qhub-chem-btn" data-chem-copy>Copy SMILES</button>
           <button type="button" class="qhub-chem-btn" data-chem-dl>↓ SVG</button>
@@ -227,6 +228,16 @@
       }
     }
     await renderStage();
+    if (global.QHubScience?.attachPinchZoom) global.QHubScience.attachPinchZoom(stage);
+
+    card.querySelector("[data-chem-3d]")?.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const firstSmiles = smilesList[0] || "";
+      if (!firstSmiles) return;
+      if (global.QHubScience?.open3dViewer) {
+        global.QHubScience.open3dViewer({ smiles: firstSmiles, title });
+      }
+    });
 
     card.querySelector("[data-chem-stylus]")?.addEventListener("click", (e) => {
       const svgs = [...stage.querySelectorAll("svg")].map(el => new XMLSerializer().serializeToString(el));

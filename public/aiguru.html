@@ -790,7 +790,8 @@ button.violet{background:var(--violet);color:#fff}
     function getAllLibItems() {
       const chemLib = (window.QHubChem?.loadLibrary ? window.QHubChem.loadLibrary() : []).map(it => ({ ...it, __kind: 'chem' }));
       const richLib = (window.QHubRich?.loadLibrary ? window.QHubRich.loadLibrary() : []).map(it => ({ ...it, __kind: it.type }));
-      return [...chemLib, ...richLib].sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
+      const sciLib = (window.QHubScience?.loadLibrary ? window.QHubScience.loadLibrary() : []).map(it => ({ ...it, __kind: it.type }));
+      return [...chemLib, ...richLib, ...sciLib].sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
     }
     function renderStructuresList(listEl) {
       const combined = getAllLibItems();
@@ -808,7 +809,7 @@ button.violet{background:var(--violet);color:#fff}
         return;
       }
       listEl.innerHTML = filtered.map(it => {
-        const libKind = it.__kind === 'chem' ? 'chem' : 'rich';
+        const libKind = it.__kind === 'chem' ? 'chem' : (['fbd', 'orbital', 'punnett'].includes(it.__kind) ? 'sci' : 'rich');
         const tagText = String(it.tag || '').trim();
         const metaBar = editingId === it.id
           ? `<div class="ag-hist-edit-row" data-edit-box="${esc(it.id)}">
@@ -836,6 +837,11 @@ button.violet{background:var(--violet);color:#fff}
             <div class="qhub-rich-card qhub-mermaid-card" ${cardAttr} data-rich-mermaid="${esc(it.body)}" data-rich-nolib="1"><div class="qhub-rich-err">Rendering diagram…</div></div>
           </div>`;
         }
+        if (['fbd', 'orbital', 'punnett'].includes(it.__kind)) {
+          return `<div class="ag-hist-str-wrap">${delBtn}${metaBar}
+            <div class="qhub-sci-card" ${cardAttr} data-sci-type="${esc(it.__kind)}" data-sci="${esc(it.body)}" data-sci-nolib="1"><div class="qhub-sci-err">Rendering ${esc(it.__kind)}…</div></div>
+          </div>`;
+        }
         return `<div class="ag-hist-str-wrap">${delBtn}${metaBar}
           <div class="qhub-rich-card qhub-plot-card" ${cardAttr} data-rich-plot="${esc(it.body)}" data-rich-nolib="1"><div class="qhub-rich-err">Rendering graph…</div></div>
         </div>`;
@@ -844,6 +850,7 @@ button.violet{background:var(--violet);color:#fff}
         btn.onclick = (ev) => {
           ev.stopPropagation();
           if (btn.dataset.libKind === 'chem') window.QHubChem?.removeFromLibrary?.(btn.dataset.libDel);
+          else if (btn.dataset.libKind === 'sci') window.QHubScience?.removeFromLibrary?.(btn.dataset.libDel);
           else window.QHubRich?.removeFromLibrary?.(btn.dataset.libDel);
           renderModal();
         };
@@ -865,6 +872,7 @@ button.violet{background:var(--violet);color:#fff}
           const newTitle = box?.querySelector('[data-ed-title]')?.value || '';
           const newTag = box?.querySelector('[data-ed-tag]')?.value || '';
           if (btn.dataset.edKind === 'chem') window.QHubChem?.updateLibraryItem?.(btn.dataset.edSave, { title: newTitle, tag: newTag });
+          else if (btn.dataset.edKind === 'sci') window.QHubScience?.updateLibraryItem?.(btn.dataset.edSave, { title: newTitle, tag: newTag });
           else window.QHubRich?.updateLibraryItem?.(btn.dataset.edSave, { title: newTitle, tag: newTag });
           editingId = '';
           renderStructuresList(listEl);
@@ -881,6 +889,9 @@ button.violet{background:var(--violet);color:#fff}
       const chemCnt = allLib.filter(x => x.__kind === 'chem').length;
       const mmdCnt = allLib.filter(x => x.__kind === 'mermaid').length;
       const plotCnt = allLib.filter(x => x.__kind === 'plot').length;
+      const fbdCnt = allLib.filter(x => x.__kind === 'fbd').length;
+      const orbCnt = allLib.filter(x => x.__kind === 'orbital').length;
+      const punCnt = allLib.filter(x => x.__kind === 'punnett').length;
       const P = window.QHubAiProviders;
       const extraProvs = (P?.PROVIDERS || []).filter(p => p.id !== 'gemini' && p.id !== 'groq');
       const isMorePicker = tab === 'more';
@@ -924,8 +935,11 @@ button.violet{background:var(--violet);color:#fff}
           <div class="ag-hist-filter-row">
             <button type="button" class="ag-hist-fpill ${libFilter === 'all' ? 'on' : ''}" data-lib-f="all">All (${libCount})</button>
             <button type="button" class="ag-hist-fpill ${libFilter === 'chem' ? 'on' : ''}" data-lib-f="chem">Chem (${chemCnt})</button>
-            <button type="button" class="ag-hist-fpill ${libFilter === 'mermaid' ? 'on' : ''}" data-lib-f="mermaid">Flowcharts (${mmdCnt})</button>
+            <button type="button" class="ag-hist-fpill ${libFilter === 'mermaid' ? 'on' : ''}" data-lib-f="mermaid">Flow (${mmdCnt})</button>
             <button type="button" class="ag-hist-fpill ${libFilter === 'plot' ? 'on' : ''}" data-lib-f="plot">Graphs (${plotCnt})</button>
+            <button type="button" class="ag-hist-fpill ${libFilter === 'fbd' ? 'on' : ''}" data-lib-f="fbd">FBD (${fbdCnt})</button>
+            <button type="button" class="ag-hist-fpill ${libFilter === 'orbital' ? 'on' : ''}" data-lib-f="orbital">Orbitals (${orbCnt})</button>
+            <button type="button" class="ag-hist-fpill ${libFilter === 'punnett' ? 'on' : ''}" data-lib-f="punnett">Punnett (${punCnt})</button>
           </div>
           <div class="ag-hist-list" id="agStrList"></div>
         </div>`;
