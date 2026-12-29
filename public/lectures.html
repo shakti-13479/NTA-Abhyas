@@ -78,9 +78,10 @@ button,input,select,textarea{font:inherit}
 @media(min-width:861px){.lc-video-wrap{flex:1;aspect-ratio:auto;min-height:220px}}
 .lc-video-wrap video{width:100%;height:100%;object-fit:contain;border:0;background:#000}
 .lc-video-wrap iframe{width:100%;height:100%;border:0;background:#000;display:block}
-/* Temporary transparent stylus-only annotation overlay on the lecture video (always active for instant stylus ink!) */
-.lc-video-ink-zone{position:absolute!important;inset:0;z-index:15;margin:0!important;padding:0!important;border:0!important;background:transparent!important;pointer-events:auto!important;touch-action:none;overflow:hidden}
-.lc-video-ink-zone.ink-draw-on{pointer-events:auto!important;touch-action:none}
+/* Temporary transparent stylus-only annotation overlay on the lecture video.
+   Leaves top (56px) & bottom (60px) YouTube native control strips 100% clickable when unlocked! */
+.lc-video-ink-zone{position:absolute!important;left:0;right:0;top:56px;bottom:60px;z-index:15;margin:0!important;padding:0!important;border:0!important;background:transparent!important;pointer-events:auto!important;touch-action:none;overflow:hidden}
+.lc-video-ink-zone.locked-full,.lc-video-ink-zone.ink-draw-on{top:0;bottom:0;pointer-events:auto!important;touch-action:none}
 .lc-video-ink-zone > .sh-ink-canvas{pointer-events:none;z-index:1}
 .lc-video-ink-zone .sh-pad-launcher,.lc-video-ink-zone .sh-pad-collapsed{display:none!important}
 .lc-stage:fullscreen,.lc-stage:-webkit-full-screen{width:100vw!important;height:100vh!important;background:#000}
@@ -674,6 +675,7 @@ button,input,select,textarea{font:inherit}
     reparentInkUiTo(document.body);
     try { delete window.__onStylusInkPrefsChange; } catch {}
     try { delete window.__onStylusInkAction; } catch {}
+    try { player?.cleanupHistoryMsg?.(); } catch {}
     try { window.StylusInk?.stopReplay?.(); } catch {}
     try { window.StylusInk?.unmount?.(); } catch {}
     if (player?.tempInkId) {
@@ -775,17 +777,45 @@ button,input,select,textarea{font:inherit}
       } catch {}
     };
     window.__onStylusInkPrefsChange = syncPrefsToNotesFrame;
-    // Route Undo & Redo from the shared toolbar ALWAYS to My Notes (never the temporary YouTube overlay!)
-    window.__onStylusInkAction = (action) => {
+    // Route Undo, Redo, Replay, Image, Stamps, Tape Peek/Cover, Clear Q & Clear All ALWAYS to My Notes!
+    window.__onStylusInkAction = (action, payload) => {
       const f = ov.querySelector(".lc-side-notes-frame");
       if (!f?.contentWindow) return false;
+      if (action === "insertImage") {
+        const inp = document.createElement("input");
+        inp.type = "file";
+        inp.accept = "image/*";
+        inp.onchange = () => {
+          const file = inp.files?.[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = () => {
+            try {
+              f.contentWindow?.postMessage({
+                type: "SH_INK_ACTION",
+                action: "insertImageFile",
+                payload: { dataUrl: reader.result, name: file.name, type: file.type }
+              }, location.origin);
+            } catch {}
+          };
+          reader.readAsDataURL(file);
+        };
+        inp.click();
+        return true;
+      }
       try {
-        f.contentWindow.postMessage({ type: "SH_INK_ACTION", action }, location.origin);
+        f.contentWindow.postMessage({ type: "SH_INK_ACTION", action, payload }, location.origin);
         return true;
       } catch {
         return false;
       }
     };
+    const onNotesHistoryMsg = (ev) => {
+      if (ev.origin !== location.origin || !ev.data || ev.data.type !== "SH_INK_HISTORY_SYNC") return;
+      try { window.StylusInk?.setExternalHistory?.({ canUndo: ev.data.canUndo, canRedo: ev.data.canRedo }); } catch {}
+    };
+    window.addEventListener("message", onNotesHistoryMsg);
+    player.cleanupHistoryMsg = () => window.removeEventListener("message", onNotesHistoryMsg);
     const snapInkBarToBottom = () => {
       const bar = document.querySelector(".sh-ink-bar");
       if (!bar) return;
@@ -953,12 +983,12 @@ button,input,select,textarea{font:inherit}
         wrap.appendChild(shield);
         lockBtn.textContent = "🔓 Unlock";
         lockBtn.classList.add("gold");
-        // Keep stylus annotating working even while video touches are locked!
-        inkZone?.classList.add("ink-draw-on");
+        // Cover full video frame when locked so accidental finger taps can't hit YouTube controls
+        inkZone?.classList.add("locked-full", "ink-draw-on");
       } else {
         lockBtn.textContent = "🔒 Lock";
         lockBtn.classList.remove("gold");
-        inkZone?.classList.toggle("ink-draw-on", Boolean(player.inkDrawOn));
+        inkZone?.classList.remove("locked-full", "ink-draw-on");
       }
     };
     lockBtn.onclick = () => setVideoLocked(!player.locked);

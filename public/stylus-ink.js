@@ -3121,12 +3121,124 @@
   }
 
   function updateHistoryButtons() {
-    if (!barEl) return;
     const rec = lastActiveKey ? qMap.get(lastActiveKey) : null;
+    const canUndo = Boolean(rec && rec.undo.length);
+    const canRedo = Boolean(rec && rec.redo.length);
+    try {
+      if (typeof global.__onStylusInkHistoryChange === "function") {
+        global.__onStylusInkHistoryChange({ canUndo, canRedo });
+      }
+    } catch {}
+    if (!barEl) return;
+    if (typeof global.__onStylusInkAction === "function") return;
     const u = barEl.querySelector('[data-ink-act="undo"]');
     const r = barEl.querySelector('[data-ink-act="redo"]');
-    if (u) u.disabled = !(rec && rec.undo.length);
-    if (r) r.disabled = !(rec && rec.redo.length);
+    if (u) u.disabled = !canUndo;
+    if (r) r.disabled = !canRedo;
+  }
+
+  function setExternalHistory(st) {
+    if (!barEl || !st) return;
+    const u = barEl.querySelector('[data-ink-act="undo"]');
+    const r = barEl.querySelector('[data-ink-act="redo"]');
+    if (u) u.disabled = !st.canUndo;
+    if (r) r.disabled = !st.canRedo;
+  }
+
+  function insertStampKind(kind) {
+    const targetKey = lastActiveKey || [...zoneEls.keys()][0];
+    const z = targetKey ? zoneEls.get(targetKey) : null;
+    if (!z) return;
+    const zr = z.getBoundingClientRect();
+    const zw = Math.max(200, zr.width);
+    const rec = getRecord(targetKey);
+    const visTop = Math.max(12, Math.min(zr.height - 180, -zr.top + Math.min(180, window.innerHeight * 0.25)));
+    const cx = 0.5;
+    const topY = visTop / zw;
+    const col = prefs.pen.color || "#1a1612";
+    const mkLine = (x1, y1, x2, y2, k = "line") => ({
+      id: uid(), type: "shape", kind: k, color: col, fill: "none", fillOpacity: 0, size: 2.2, refW: zw, x1, y1, x2, y2
+    });
+    const shapes = [];
+    if (kind === "axis") {
+      const halfW = 0.24, h = 0.34, cy = topY + h * 0.5;
+      shapes.push(mkLine(cx - halfW, cy, cx + halfW, cy, "arrow"));
+      shapes.push(mkLine(cx, topY + h, cx, topY, "arrow"));
+      for (let t = -3; t <= 3; t++) {
+        if (t === 0) continue;
+        const tx = cx + t * (halfW * 0.28);
+        shapes.push(mkLine(tx, cy - 0.01, tx, cy + 0.01));
+        const ty = cy - t * (h * 0.13);
+        shapes.push(mkLine(cx - 0.01, ty, cx + 0.01, ty));
+      }
+    } else if (kind === "numline") {
+      const halfW = 0.34, cy = topY + 0.09;
+      shapes.push(mkLine(cx - halfW, cy, cx + halfW, cy, "darrow"));
+      for (let t = -4; t <= 4; t++) {
+        const tx = cx + t * (halfW * 0.22);
+        shapes.push(mkLine(tx, cy - (t === 0 ? 0.022 : 0.014), tx, cy + (t === 0 ? 0.022 : 0.014)));
+      }
+    } else if (kind === "table") {
+      const x0 = cx - 0.30, x1 = cx + 0.30, y0 = topY, rows = 3, cols = 3, rh = 0.068, h = rows * rh;
+      for (let r = 0; r <= rows; r++) shapes.push(mkLine(x0, y0 + r * rh, x1, y0 + r * rh));
+      for (let c = 0; c <= cols; c++) shapes.push(mkLine(x0 + c * ((x1 - x0) / cols), y0, x0 + c * ((x1 - x0) / cols), y0 + h));
+    }
+    if (shapes.length) {
+      pushUndo(rec);
+      const newIds = new Set();
+      for (const sh of shapes) { rec.strokes.push(sh); newIds.add(sh.id); }
+      lassoSel = { key: targetKey, ids: newIds };
+      prefs.tool = "lasso";
+      savePrefs();
+      refreshToolbar();
+      scheduleFlush(targetKey);
+      renderZoneByKey(targetKey);
+      positionLassoBar();
+    }
+  }
+
+  function toggleAllTape(reveal) {
+    const targetKey = lastActiveKey || [...zoneEls.keys()][0];
+    if (!targetKey) return;
+    const rec = getRecord(targetKey);
+    let changed = false;
+    for (const s of rec.strokes) {
+      if (s.type === "tape" && s.revealed !== reveal) {
+        s.revealed = reveal;
+        if (!reveal && s.texture === "foil") s.scratches = [];
+        changed = true;
+      }
+    }
+    if (changed) { haptic(14); scheduleFlush(targetKey); renderZoneByKey(targetKey); }
+  }
+
+  function clearCurrentZone() {
+    const targetKey = lastActiveKey || [...zoneEls.keys()][0];
+    if (!targetKey) return;
+    const rec = getRecord(targetKey);
+    if (rec.strokes.length) { pushUndo(rec); rec.strokes = []; scheduleFlush(targetKey); renderZoneByKey(targetKey); }
+    clearLassoSelection();
+  }
+
+  function runAction(action, payload) {
+    if (action === "undo") return undo();
+    if (action === "redo") return redo();
+    if (action === "replay") {
+      const targetKey = lastActiveKey || [...zoneEls.keys()][0];
+      if (targetKey) replayZone(targetKey, 2);
+      return;
+    }
+    if (action === "stamp" && payload?.kind) return insertStampKind(payload.kind);
+    if (action === "tapePeekAll") return toggleAllTape(true);
+    if (action === "tapeCoverAll") return toggleAllTape(false);
+    if (action === "clearQ") return clearCurrentZone();
+    if (action === "clearAll") return openClearAllConfirm();
+    if (action === "insertImageFile" && payload?.dataUrl) {
+      fetch(payload.dataUrl).then(r => r.blob()).then(blob => {
+        const f = new File([blob], payload.name || "image.png", { type: payload.type || blob.type || "image/png" });
+        compressAndInsertImageFile(f);
+      }).catch(() => {});
+    }
   }
 
   // ===== Floating Draggable Thin Horizontal Toolbar =====
@@ -3858,11 +3970,13 @@
       }
       else if (b.hasAttribute("data-more-replay")) {
         closePopover();
+        if (typeof global.__onStylusInkAction === "function" && global.__onStylusInkAction("replay") === true) return;
         const targetKey = lastActiveKey || [...zoneEls.keys()][0];
         if (targetKey) replayZone(targetKey, 2);
       }
       else if (b.hasAttribute("data-more-img")) {
         closePopover();
+        if (typeof global.__onStylusInkAction === "function" && global.__onStylusInkAction("insertImage") === true) return;
         const inp = document.createElement("input");
         inp.type = "file";
         inp.accept = "image/*";
@@ -3871,57 +3985,9 @@
       }
       else if (b.dataset.moreStamp) {
         const kind = b.dataset.moreStamp;
-        const targetKey = lastActiveKey || [...zoneEls.keys()][0];
-        const z = targetKey ? zoneEls.get(targetKey) : null;
-        if (z) {
-          const zr = z.getBoundingClientRect();
-          const zw = Math.max(200, zr.width);
-          const rec = getRecord(targetKey);
-          const visTop = Math.max(12, Math.min(zr.height - 180, -zr.top + Math.min(180, window.innerHeight * 0.25)));
-          const cx = 0.5;
-          const topY = visTop / zw;
-          const col = prefs.pen.color || "#1a1612";
-          const mkLine = (x1, y1, x2, y2, k = "line") => ({
-            id: uid(), type: "shape", kind: k, color: col, fill: "none", fillOpacity: 0, size: 2.2, refW: zw, x1, y1, x2, y2
-          });
-          const shapes = [];
-          if (kind === "axis") {
-            const halfW = 0.24, h = 0.34, cy = topY + h * 0.5;
-            shapes.push(mkLine(cx - halfW, cy, cx + halfW, cy, "arrow"));
-            shapes.push(mkLine(cx, topY + h, cx, topY, "arrow"));
-            for (let t = -3; t <= 3; t++) {
-              if (t === 0) continue;
-              const tx = cx + t * (halfW * 0.28);
-              shapes.push(mkLine(tx, cy - 0.01, tx, cy + 0.01));
-              const ty = cy - t * (h * 0.13);
-              shapes.push(mkLine(cx - 0.01, ty, cx + 0.01, ty));
-            }
-          } else if (kind === "numline") {
-            const halfW = 0.34, cy = topY + 0.09;
-            shapes.push(mkLine(cx - halfW, cy, cx + halfW, cy, "darrow"));
-            for (let t = -4; t <= 4; t++) {
-              const tx = cx + t * (halfW * 0.22);
-              shapes.push(mkLine(tx, cy - (t === 0 ? 0.022 : 0.014), tx, cy + (t === 0 ? 0.022 : 0.014)));
-            }
-          } else if (kind === "table") {
-            const x0 = cx - 0.30, x1 = cx + 0.30, y0 = topY, rows = 3, cols = 3, rh = 0.068, h = rows * rh;
-            for (let r = 0; r <= rows; r++) shapes.push(mkLine(x0, y0 + r * rh, x1, y0 + r * rh));
-            for (let c = 0; c <= cols; c++) shapes.push(mkLine(x0 + c * ((x1 - x0) / cols), y0, x0 + c * ((x1 - x0) / cols), y0 + h));
-          }
-          if (shapes.length) {
-            pushUndo(rec);
-            const newIds = new Set();
-            for (const sh of shapes) { rec.strokes.push(sh); newIds.add(sh.id); }
-            lassoSel = { key: targetKey, ids: newIds };
-            prefs.tool = "lasso";
-            savePrefs();
-            refreshToolbar();
-            scheduleFlush(targetKey);
-            renderZoneByKey(targetKey);
-            positionLassoBar();
-          }
-        }
         closePopover();
+        if (typeof global.__onStylusInkAction === "function" && global.__onStylusInkAction("stamp", { kind }) === true) return;
+        insertStampKind(kind);
       }
       else if (b.hasAttribute("data-more-chem")) {
         if (loadChemClipboard()) {
@@ -3948,13 +4014,9 @@
       else if (b.dataset.tpColor) { prefs.tape.color = b.dataset.tpColor; prefs.tool = "tape"; savePrefs(); refreshToolbar(); openPopoverAgain("tape"); }
       else if (b.hasAttribute("data-tp-peekall") || b.hasAttribute("data-tp-coverall")) {
         const reveal = b.hasAttribute("data-tp-peekall");
-        const targetKey = lastActiveKey || [...zoneEls.keys()][0];
-        if (targetKey) {
-          const rec = getRecord(targetKey);
-          let changed = false;
-          for (const s of rec.strokes) { if (s.type === "tape" && s.revealed !== reveal) { s.revealed = reveal; if (!reveal && s.texture === "foil") s.scratches = []; changed = true; } }
-          if (changed) { haptic(14); scheduleFlush(targetKey); renderZoneByKey(targetKey); }
-        }
+        const act = reveal ? "tapePeekAll" : "tapeCoverAll";
+        if (typeof global.__onStylusInkAction === "function" && global.__onStylusInkAction(act) === true) return;
+        toggleAllTape(reveal);
       }
       else if (b.dataset.cpOpen && global.StylusColorPicker?.renderInto) {
         const target = b.dataset.cpOpen;
@@ -3974,15 +4036,12 @@
         flipPopoverToColorPicker(backTool, target, init);
       }
       else if (b.hasAttribute("data-e-clear-q")) {
-        const targetKey = lastActiveKey || [...zoneEls.keys()][0];
-        if (targetKey) {
-          const rec = getRecord(targetKey);
-          if (rec.strokes.length) { pushUndo(rec); rec.strokes = []; scheduleFlush(targetKey); renderZoneByKey(targetKey); }
-          clearLassoSelection();
-        }
         closePopover();
+        if (typeof global.__onStylusInkAction === "function" && global.__onStylusInkAction("clearQ") === true) return;
+        clearCurrentZone();
       } else if (b.hasAttribute("data-e-clear-all")) {
         closePopover();
+        if (typeof global.__onStylusInkAction === "function" && global.__onStylusInkAction("clearAll") === true) return;
         openClearAllConfirm();
       }
     });
@@ -4434,6 +4493,7 @@
             if (eraserTapTimer) { clearTimeout(eraserTapTimer); eraserTapTimer = null; }
             eraserTapAt = 0;
             closePopover();
+            if (typeof global.__onStylusInkAction === "function" && global.__onStylusInkAction("clearAll") === true) return;
             openClearAllConfirm();
             return;
           }
@@ -5091,6 +5151,8 @@
     replayZone,
     stopReplay,
     applyExternalPrefs,
+    setExternalHistory,
+    runAction,
     getPrefs: () => prefs,
     undo: () => undo(),
     redo: () => redo()

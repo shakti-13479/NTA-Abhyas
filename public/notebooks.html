@@ -195,14 +195,15 @@ button,input,select{font:inherit}
     const st = document.createElement("style");
     st.textContent = ".sh-ink-bar, .sh-ink-fab { display: none !important; }";
     document.head.appendChild(st);
+    window.__onStylusInkHistoryChange = (st) => {
+      try { parent.postMessage({ type: "SH_INK_HISTORY_SYNC", ...st }, location.origin); } catch {}
+    };
     window.addEventListener("message", (ev) => {
       if (ev.origin !== location.origin || !ev.data) return;
       if (ev.data.type === "SH_INK_PREFS_SYNC" && ev.data.prefs) {
         try { window.StylusInk?.applyExternalPrefs?.(ev.data.prefs); } catch {}
       } else if (ev.data.type === "SH_INK_ACTION") {
-        const a = ev.data.action;
-        if (a === "undo") try { window.StylusInk?.undo?.(); } catch {}
-        else if (a === "redo") try { window.StylusInk?.redo?.(); } catch {}
+        try { window.StylusInk?.runAction?.(ev.data.action, ev.data.payload); } catch {}
       }
     });
   }
