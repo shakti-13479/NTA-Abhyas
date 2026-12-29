@@ -1,0 +1,844 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lecture Roadmap — Q-Hub</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;700;800&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f5ebd7;--card:#fffaf0;--tan:#f4eddc;--ink:#1e1a17;--muted:#6b6254;--gold:#e0b24a;--shade:#dcc58f;--red:#b3261e;--green:#15803d;--blue:#1d4ed8;--purple:#7e22ce;--teal:#0f766e}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{margin:0;min-height:100dvh;color:var(--ink);font:11.5px/1.45 "Space Mono","Courier New",monospace;background-color:var(--bg);background-image:linear-gradient(rgba(30,26,23,.04) 1px,transparent 1px),linear-gradient(90deg,rgba(30,26,23,.04) 1px,transparent 1px);background-size:18px 18px;display:flex;flex-direction:column}
+button,input,select,textarea{font:inherit}
+/* Slim Header */
+.lc-bar{position:sticky;top:0;z-index:50;display:flex;align-items:center;gap:7px;flex-wrap:wrap;min-height:38px;padding:5px 10px;background:#27201c;color:#e0b24a;border-bottom:2px solid #e0b24a;box-shadow:0 2px 0 #1e1a17}
+.lc-brand{font:800 12.5px "Inter",sans-serif;letter-spacing:.04em;margin-right:auto}
+.lc-btn{appearance:none;border:1.5px solid #e0b24a;background:#18140f;color:#e0b24a;height:28px;padding:0 9px;font:800 9.5px "Space Mono",monospace;cursor:pointer;white-space:nowrap;display:inline-flex;align-items:center;gap:4px}
+.lc-btn:hover,.lc-btn.on{background:#e0b24a;color:#18140f}
+.lc-btn.gold{background:#e0b24a;color:#18140f}
+.lc-btn.red{border-color:#ff6b6b;color:#ff8a80}
+.lc-icon-btn{width:28px;height:28px;padding:0;display:inline-flex;align-items:center;justify-content:center;border:1.5px solid #e0b24a;background:#18140f;color:#e0b24a;cursor:pointer}
+.lc-icon-btn svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2.2}
+/* Stats Dashboard Strip */
+.lc-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:7px;padding:9px 12px;background:#f4eddc;border-bottom:2px solid #1e1a17}
+.lc-stat{border:2px solid #1e1a17;background:#fffaf0;padding:6px 9px;box-shadow:2px 2px 0 #dcc58f;display:flex;flex-direction:column;gap:2px}
+.lc-stat small{font-size:8.5px;color:#6b6254;font-weight:700;text-transform:uppercase}
+.lc-stat b{font:800 13px "Inter",sans-serif;color:#1e1a17}
+.lc-stat input{width:54px;border:1.5px solid #1e1a17;background:#fffdf8;padding:0 4px;font:800 11px "Space Mono",monospace;text-align:center}
+/* Main Progress Bar */
+.lc-prog-wrap{height:7px;background:#e4d6bc;border-bottom:1.5px solid #1e1a17;overflow:hidden}
+.lc-prog-fill{height:100%;background:linear-gradient(90deg,#15803d,#e0b24a);transition:width .25s ease}
+/* Subject Tabs + Filter Bar */
+.lc-controls{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:8px 12px;background:#efe4ce;border-bottom:2px solid #1e1a17}
+.lc-tab{border:2px solid #1e1a17;background:#fffaf0;color:#1e1a17;padding:5px 11px;font:800 10px "Space Mono",monospace;cursor:pointer;box-shadow:2px 2px 0 #dcc58f}
+.lc-tab.on{background:#27201c;color:#e0b24a;border-color:#1e1a17;box-shadow:2px 2px 0 #000}
+.lc-search{flex:1;min-width:150px;height:30px;padding:0 9px;border:2px solid #1e1a17;background:#fffaf0;font:700 10.5px "Space Mono",monospace;outline:none}
+.lc-fchip{border:1.5px solid #1e1a17;background:#fffaf0;color:#1e1a17;padding:3px 8px;border-radius:999px;font:800 9px "Space Mono",monospace;cursor:pointer}
+.lc-fchip.on{background:#e0b24a}
+/* Content Area */
+.lc-wrap{width:100%;max-width:1180px;margin:0 auto;padding:12px 12px 56px;display:flex;flex-direction:column;gap:9px;flex:1}
+/* Track Banner for Chemistry parallel study */
+.lc-track-legend{display:flex;gap:7px;flex-wrap:wrap;padding:7px 10px;background:#fffaf0;border:2px solid #1e1a17;font-size:9.5px;box-shadow:3px 3px 0 #dcc58f}
+.lc-badge{display:inline-flex;align-items:center;padding:1px 6px;border-radius:4px;font:800 8px "Space Mono",monospace;text-transform:uppercase;color:#fff;white-space:nowrap}
+.b-main{background:#27201c;color:#e0b24a}.b-org{background:#7e22ce}.b-phy{background:#1d4ed8}.b-shared{background:#b45309}.b-done{background:#15803d}.b-prog{background:#0f766e}
+/* Chapter Card */
+.lc-ch{border:2px solid #1e1a17;background:#fffaf0;box-shadow:3px 3px 0 #dcc58f;display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:9px;padding:9px 11px;align-items:center;transition:transform .08s,box-shadow .08s}
+.lc-ch:hover{transform:translate(-1px,-1px);box-shadow:4px 4px 0 #1e1a17}
+.lc-ch.done{background:#f0fdf4;border-color:#15803d;box-shadow:3px 3px 0 rgba(21,128,61,.25)}
+.lc-ch.prog{border-color:#0f766e}
+.lc-ch.t-org{border-left:5px solid #7e22ce}
+.lc-ch.t-phy{border-left:5px solid #1d4ed8}
+.lc-ch.t-main{border-left:5px solid #27201c}
+.lc-num{width:30px;height:30px;border:2px solid #1e1a17;background:#27201c;color:#e0b24a;display:grid;place-items:center;font:800 11px "Space Mono",monospace;flex:none}
+.lc-ch.done .lc-num{background:#15803d;color:#fff;border-color:#15803d}
+.lc-ch-body{min-width:0;display:flex;flex-direction:column;gap:3px}
+.lc-ch-title{font:800 13px/1.25 "Inter",sans-serif;color:#1e1a17;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.lc-ch-sub{font-size:9.5px;color:#5c5346;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lc-ch-mini-bar{height:4px;background:#e5dbc8;border-radius:999px;overflow:hidden;margin-top:3px;max-width:340px}
+.lc-ch-mini-bar i{display:block;height:100%;background:#0f766e}
+.lc-ch.done .lc-ch-mini-bar i{background:#15803d}
+.lc-ch-acts{display:flex;align-items:center;gap:5px;flex-wrap:wrap;justify-content:flex-end}
+.lc-play{border:2px solid #1e1a17;background:#e0b24a;color:#18140f;padding:5px 10px;font:800 10px "Space Mono",monospace;cursor:pointer;box-shadow:2px 2px 0 #1e1a17;white-space:nowrap}
+.lc-play:hover{background:#f5c35e}
+.lc-chk{width:28px;height:28px;border:2px solid #1e1a17;background:#fffaf0;color:#1e1a17;font:900 13px/1 sans-serif;cursor:pointer;display:grid;place-items:center}
+.lc-chk.on{background:#15803d;color:#fff;border-color:#15803d}
+@media(max-width:620px){.lc-ch{grid-template-columns:30px minmax(0,1fr)}.lc-ch-acts{grid-column:1/-1;justify-content:flex-start}}
+/* Fullscreen Player Modal */
+.lc-pov{position:fixed;inset:0;z-index:200;background:rgba(10,8,6,.96);color:#f5ebd7;display:flex;flex-direction:column;overflow:hidden}
+.lc-phd{display:flex;align-items:center;gap:7px;padding:7px 10px;background:#18140f;border-bottom:1.5px solid #e0b24a;flex:none;flex-wrap:wrap}
+.lc-phd b{flex:1;min-width:140px;font:800 12px "Inter",sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lc-pbody{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 300px;overflow:hidden}
+@media(max-width:860px){.lc-pbody{grid-template-columns:1fr;grid-template-rows:minmax(220px,auto) minmax(0,1fr)}}
+.lc-stage{position:relative;background:#000;display:flex;flex-direction:column;min-height:0}
+.lc-video-wrap{position:relative;flex:1;min-height:220px;display:grid;place-items:center;background:#000;overflow:hidden}
+.lc-video-wrap video,.lc-video-wrap iframe{width:100%;height:100%;border:0;background:#000}
+.lc-msg{position:absolute;inset:0;display:grid;place-items:center;background:rgba(0,0,0,.78);color:#e0b24a;font:700 11px "Space Mono",monospace;text-align:center;padding:18px;pointer-events:none}
+/* Touch Lock Shield */
+.lc-lock-shield{position:absolute;inset:0;z-index:30;background:transparent;touch-action:none}
+.lc-lock-pill{position:fixed;right:14px;bottom:14px;z-index:240;border:2px solid #e0b24a;background:rgba(24,20,15,.92);color:#e0b24a;padding:7px 12px;border-radius:999px;font:800 10px "Space Mono",monospace;cursor:pointer;box-shadow:0 8px 24px rgba(0,0,0,.65);user-select:none}
+/* Player Controls Bar */
+.lc-pctrl{padding:7px 10px;background:#18140f;border-top:1px solid rgba(224,178,74,.35);display:flex;flex-direction:column;gap:6px;flex:none}
+.lc-prow{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.lc-sp{border:1px solid rgba(224,178,74,.5);background:#221d18;color:#f5ebd7;padding:3px 7px;font:800 9.5px "Space Mono",monospace;cursor:pointer;border-radius:4px}
+.lc-sp.on{background:#e0b24a;color:#18140f;border-color:#f5c35e}
+.lc-scrub{flex:1;min-width:100px;accent-color:#e0b24a}
+/* Side Panel: Bookmarks + Notes + Up Next */
+.lc-side{background:#15120e;border-left:1.5px solid rgba(224,178,74,.35);display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.lc-side-bd{flex:1;overflow:auto;padding:10px;display:flex;flex-direction:column;gap:8px}
+.lc-bm-row{display:flex;align-items:flex-start;gap:6px;padding:6px 8px;background:#221d18;border:1px solid rgba(224,178,74,.28);border-radius:4px;font-size:10px}
+.lc-bm-ts{border:1px solid #e0b24a;background:#18140f;color:#e0b24a;padding:1px 5px;font:800 9px "Space Mono",monospace;cursor:pointer;flex:none}
+.lc-note-box{display:flex;gap:5px}
+.lc-note-box input{flex:1;min-width:0;padding:5px 7px;border:1.5px solid #e0b24a;background:#221d18;color:#f5ebd7;font:700 10px "Space Mono",monospace;outline:none}
+/* Modal */
+.lc-ov{position:fixed;inset:0;z-index:260;display:grid;place-items:center;padding:14px;background:rgba(12,10,8,.8);backdrop-filter:blur(4px)}
+.lc-modal{width:100%;max-width:460px;background:#18140f;border:2px solid #e0b24a;color:#f5ebd7;box-shadow:0 24px 60px rgba(0,0,0,.88);overflow:hidden}
+.lc-modal-hd{padding:10px 14px;border-bottom:1px solid rgba(224,178,74,.35);display:flex;justify-content:space-between;align-items:center;font:800 11.5px "Space Mono",monospace;color:#e0b24a}
+.lc-modal-bd{padding:14px;display:flex;flex-direction:column;gap:9px}
+.lc-modal-bd input,.lc-modal-bd select{width:100%;padding:7px 9px;border:1.5px solid #e0b24a;background:#221d18;color:#f5ebd7;font:700 11px "Space Mono",monospace;outline:none}
+.lc-toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:320;padding:7px 14px;background:#27201c;color:#e0b24a;border:2px solid #e0b24a;font:700 10.5px "Space Mono",monospace;box-shadow:0 8px 24px rgba(0,0,0,.6)}
+</style>
+</head>
+<body>
+<div id="lcRoot" style="display:flex;flex-direction:column;flex:1;min-height:0"></div>
+<script>
+(() => {
+  "use strict";
+  try { if (!window.CloudSync && parent && parent !== window && parent.CloudSync) window.CloudSync = parent.CloudSync; } catch {}
+  try { if (!window.BackupManager && parent && parent !== window && parent.BackupManager) window.BackupManager = parent.BackupManager; } catch {}
+
+  const STORE_KEY = "qhubLecturesV1";
+  const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const toast = msg => {
+    document.querySelector(".lc-toast")?.remove();
+    const el = document.createElement("div");
+    el.className = "lc-toast";
+    el.textContent = msg;
+    document.body.appendChild(el);
+    setTimeout(() => el.remove(), 2200);
+  };
+  const parseDur = str => {
+    const p = String(str || "").split(":").map(Number);
+    if (p.length === 3) return p[0] * 3600 + p[1] * 60 + p[2];
+    if (p.length === 2) return p[0] * 60 + p[1];
+    return 0;
+  };
+  const fmtSec = sec => {
+    sec = Math.max(0, Math.floor(Number(sec) || 0));
+    const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
+    return h > 0 ? `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}` : `${m}:${String(s).padStart(2, "0")}`;
+  };
+  const fmtHrs = sec => {
+    const h = Math.max(0, sec) / 3600;
+    return h >= 10 ? `${h.toFixed(1)}h` : `${h.toFixed(2)}h`;
+  };
+
+  // ===== ALL 73 REAL VIDEOS FROM YOUR 5 PLAYLISTS =====
+  const VIDEOS = {
+    // Inorganic (6)
+    UZqGF3y_lVs: { id: "UZqGF3y_lVs", dur: "6:44:35", subj: "Inorganic", title: "Periodic Table in ONE SHOT || NEET 2026" },
+    WEj8nkbsCfs: { id: "WEj8nkbsCfs", dur: "8:12:06", subj: "Inorganic", title: "Chemical Bonding in ONE SHOT || NEET 2026" },
+    ouRnLp7ge_A: { id: "ouRnLp7ge-A", dur: "9:00:00", subj: "Inorganic", title: "Coordination Compounds in ONE SHOT || NEET 2026" },
+    Nt65fN3n32I: { id: "Nt65fN3n32I", dur: "3:17:38", subj: "Inorganic", title: "d&f Block Elements in ONE SHOT || NEET 2026" },
+    Yyft23ZUrZI: { id: "Yyft23ZUrZI", dur: "6:51:15", subj: "Inorganic", title: "P Block Element & Salt Analysis in ONE SHOT || NEET 2026" },
+    m_inorg_all: { id: "-yv8-T96haE", dur: "8:05:15", subj: "Inorganic", title: "Complete INORGANIC CHEMISTRY in 1 Shot (Maharevision)" },
+    // Biology (18)
+    Qbg54zDKBck: { id: "Qbg54zDKBck", dur: "11:20:25", subj: "Biology", title: "CELL STRUCTURE AND FUNCTION - Complete Unit One Shot || Vipin Sir" },
+    kyG9dH681Ao: { id: "kyG9dH681Ao", dur: "10:42:36", subj: "Biology", title: "DIVERSITY IN LIVING WORLD - Complete Unit One Shot || Vipin Sir" },
+    vAkC_HkEql4: { id: "vAkC-HkEql4", dur: "9:04:40", subj: "Biology", title: "PLANT PHYSIOLOGY - Complete Unit One Shot || Vipin Sir" },
+    Sydlo51d8QA: { id: "Sydlo51d8QA", dur: "7:18:55", subj: "Biology", title: "ECOLOGY - Complete Unit One Shot || Vipin Sir" },
+    tKNjCRdnWwo: { id: "tKNjCRdnWwo", dur: "3:40:36", subj: "Biology", title: "Structural Organisation in Animals & Plants - One Shot || Vipin Sir" },
+    TeZb_rRvT2c: { id: "TeZb-rRvT2c", dur: "3:29:46", subj: "Biology", title: "Human Physiology (Part 1) - One Shot || Vipin Sir" },
+    M_H9I027lAI: { id: "M-H9I027lAI", dur: "4:05:00", subj: "Biology", title: "Biotechnology - Complete Unit One Shot || Vipin Sir" },
+    qtWHPOShMlI: { id: "qtWHPOShMlI", dur: "3:22:31", subj: "Biology", title: "Human Physiology (Part 2) - One Shot || Vipin Sir" },
+    sddZDYyvasg: { id: "sddZDYyvasg", dur: "3:01:41", subj: "Biology", title: "Human Physiology (Part 3) - One Shot || Vipin Sir" },
+    LVyfqVB_wV0: { id: "LVyfqVB_wV0", dur: "2:02:20", subj: "Biology", title: "Human Physiology (Part 4) - One Shot || Vipin Sir" },
+    PGVGE_l2lfA: { id: "PGVGE-l2lfA", dur: "3:27:07", subj: "Biology", title: "Human Physiology (Part 5) - One Shot || Vipin Sir" },
+    v_0L09dh:    { id: "0L09dhQLcts", dur: "3:40:11", subj: "Biology", title: "Genetics (Part 1) - Complete Unit One Shot || Vipin Sir" },
+    pmri1Q2j928: { id: "pmri1Q2j928", dur: "7:53:45", subj: "Biology", title: "Genetics (Part 3) - Complete Unit One Shot || Vipin Sir" },
+    v_0ifwCQ:    { id: "0ifwCQdKviw", dur: "4:39:06", subj: "Biology", title: "Biology in Human Welfare - Complete Unit One Shot || Vipin Sir" },
+    v_b1Qhnd:    { id: "_b-1QhndGZ8", dur: "7:52:00", subj: "Biology", title: "Reproduction - Complete Unit One Shot || Vipin Sir" },
+    SvaIGfXLbl8: { id: "SvaIGfXLbl8", dur: "8:44:14", subj: "Biology", title: "Structural Organisation in Plant & Animal - One Shot || Vipin Sir" },
+    KyN_ClKuoeI: { id: "KyN-ClKuoeI", dur: "7:53:33", subj: "Biology", title: "Evolution, Animal Kingdom (Phyla), Plant Hormones - 1 Shot || Vipin Sir" },
+    UIT0hOhVdqE: { id: "UIT0hOhVdqE", dur: "9:34:16", subj: "Biology", title: "Complete ZOOLOGY in 1 Shot (Maharevision)" },
+    // Organic (11)
+    xsy4rJAqW0c: { id: "xsy4rJAqW0c", dur: "3:52:26", subj: "Organic", title: "IUPAC Nomenclature in ONE SHOT || NEET 2026" },
+    mFY1RfhBjI4: { id: "mFY1RfhBjI4", dur: "5:02:56", subj: "Organic", title: "Isomerism in ONE SHOT || NEET 2026" },
+    v_3wkY8o:    { id: "3wkY8oXmcF0", dur: "5:47:16", subj: "Organic", title: "GOC in ONE SHOT || NEET 2026" },
+    eXJcEH9NYqo: { id: "eXJcEH9NYqo", dur: "4:59:21", subj: "Organic", title: "HYDROCARBON in ONE SHOT || NEET 2026" },
+    glYMj_T545s: { id: "glYMj_T545s", dur: "1:34:12", subj: "Organic", title: "HALOALKANES AND HALOARENES in ONE SHOT || NEET 2026" },
+    v_7HBgTa:    { id: "7HBgTabzMQo", dur: "3:50:23", subj: "Organic", title: "ALCOHOLS, ETHERS & PHENOLS in ONE SHOT || NEET 2026" },
+    QHe_TDqosys: { id: "QHe-TDqosys", dur: "4:21:30", subj: "Organic", title: "ALDEHYDES, KETONES & CARBOXYLIC ACIDS in ONE SHOT || NEET 2026" },
+    ZYFDUCmgHyo: { id: "ZYFDUCmgHyo", dur: "2:27:18", subj: "Organic", title: "AMINES & DIAZONIUM SALT in ONE SHOT || NEET 2026" },
+    zlvFEPV1ybw: { id: "zlvFEPV1ybw", dur: "3:32:33", subj: "Organic", title: "BIOMOLECULES (Chemistry) in ONE SHOT || NEET 2026" },
+    o4sEMck0Z2U: { id: "o4sEMck0Z2U", dur: "3:01:50", subj: "Organic", title: "POC + Purification, QL, QN Analysis in ONE SHOT || NEET 2026" },
+    pLKEGxGCNVM: { id: "pLKEGxGCNVM", dur: "11:34:31", subj: "Organic", title: "Complete ORGANIC CHEMISTRY in 1 Shot (Maharevision)" },
+    // Physical (9)
+    v_18cJgw:    { id: "18cJgws6_7k", dur: "4:38:41", subj: "Physical", title: "Mole Concept in ONE SHOT || NEET 2026" },
+    v_1gczXf:    { id: "1gczXfYR9N8", dur: "4:35:46", subj: "Physical", title: "Solutions in ONE SHOT || NEET 2026" },
+    iXzlssc_1BM: { id: "iXzlssc_1BM", dur: "1:41:51", subj: "Physical", title: "Redox Reaction & Volumetric Analysis in ONE SHOT || NEET 2026" },
+    v_5hhMVi:    { id: "5hhMVicgPfQ", dur: "3:27:02", subj: "Physical", title: "Thermodynamics (Chem) in ONE SHOT || NEET 2026" },
+    J3qcYJAhCMY: { id: "J3qcYJAhCMY", dur: "9:00:11", subj: "Physical", title: "Equilibrium in ONE SHOT || NEET 2026" },
+    SXO6tT_94J8: { id: "SXO6tT-94J8", dur: "6:02:03", subj: "Physical", title: "Electrochemistry in ONE SHOT || NEET 2026" },
+    vNl85HO6Qi0: { id: "vNl85HO6Qi0", dur: "5:20:49", subj: "Physical", title: "Chemical Kinetics in ONE SHOT || NEET 2026" },
+    Lr4XfN9aiPg: { id: "Lr4XfN9aiPg", dur: "4:16:59", subj: "Physical", title: "Structure of Atom in ONE SHOT || NEET 2026" },
+    O_BlSANrhD8: { id: "O-BlSANrhD8", dur: "11:14:29", subj: "Physical", title: "Complete PHYSICAL CHEMISTRY in 1 Shot (Maharevision)" },
+    // Physics (29)
+    hbga_xhCB4E: { id: "hbga-xhCB4E", dur: "5:25:46", subj: "Physics", title: "UNITS & MEASUREMENT in ONE SHOT || Ummeed NEET" },
+    l0Is0odX8NE: { id: "l0Is0odX8NE", dur: "8:10:21", subj: "Physics", title: "Motion in a Straight Line in ONE SHOT || NEET 2026" },
+    LFCEwdfUubI: { id: "LFCEwdfUubI", dur: "7:25:15", subj: "Physics", title: "Motion in a Plane in ONE SHOT || NEET 2026" },
+    lCZbjs6_UZk: { id: "lCZbjs6_UZk", dur: "8:44:26", subj: "Physics", title: "Laws of Motion and Friction in ONE SHOT || NEET 2026" },
+    ZQI1veD_Ui0: { id: "ZQI1veD_Ui0", dur: "5:20:50", subj: "Physics", title: "Circular Motion in ONE SHOT || NEET 2026" },
+    OvgeC6FnvZY: { id: "OvgeC6FnvZY", dur: "7:38:34", subj: "Physics", title: "Work, Energy & Power in ONE SHOT || NEET 2026" },
+    f_A3d4Yf6OA: { id: "f-A3d4Yf6OA", dur: "9:01:51", subj: "Physics", title: "Centre of Mass in ONE SHOT || NEET 2026" },
+    MYqNQb20Duw: { id: "MYqNQb20Duw", dur: "6:40:41", subj: "Physics", title: "Rotational Motion in ONE SHOT || NEET 2026" },
+    bP5bBx1ezuw: { id: "bP5bBx1ezuw", dur: "7:45:31", subj: "Physics", title: "Gravitation in ONE SHOT || NEET 2026" },
+    Pv00gzDiSb0: { id: "Pv00gzDiSb0", dur: "2:51:38", subj: "Physics", title: "Mechanical Properties of Solids in ONE SHOT || NEET 2026" },
+    v_4IuPJq:    { id: "4IuPJqHuFzg", dur: "7:21:11", subj: "Physics", title: "Thermal Properties of Matter in ONE SHOT || NEET 2026" },
+    UoPhBFMyC4Y: { id: "UoPhBFMyC4Y", dur: "7:21:33", subj: "Physics", title: "Kinetic Theory & Thermodynamics in ONE SHOT || NEET 2026" },
+    DA_QBYon_sM: { id: "DA_QBYon_sM", dur: "4:06:28", subj: "Physics", title: "Dual Nature & Photoelectric Effect in ONE SHOT || NEET 2026" },
+    dreFqN_YNKM: { id: "dreFqN-YNKM", dur: "2:21:50", subj: "Physics", title: "Atomic Physics in ONE SHOT || NEET 2026" },
+    pGIUnJ_O2GM: { id: "pGIUnJ_O2GM", dur: "3:20:48", subj: "Physics", title: "Nuclei in ONE SHOT || NEET 2026" },
+    m_semi:      { id: "-4X9On6Weuc", dur: "6:00:10", subj: "Physics", title: "Semiconductor Electronics in ONE SHOT || NEET 2026" },
+    U_zmi7uj0YU: { id: "U_zmi7uj0YU", dur: "7:13:54", subj: "Physics", title: "Simple Harmonic Motion (Oscillations) in ONE SHOT || NEET 2026" },
+    aoKls2aPvSc: { id: "aoKls2aPvSc", dur: "10:08:31", subj: "Physics", title: "Ray Optics & Optical Instruments in ONE SHOT || NEET 2026" },
+    MMV1mvBogsY: { id: "MMV1mvBogsY", dur: "2:29:11", subj: "Physics", title: "Electromagnetic Waves in ONE SHOT || NEET 2026" },
+    UsZF9X_YCag: { id: "UsZF9X_YCag", dur: "4:45:04", subj: "Physics", title: "Wave Optics in ONE SHOT || NEET 2026" },
+    r7bxq7keBpo: { id: "r7bxq7keBpo", dur: "8:43:20", subj: "Physics", title: "Electric Charges and Fields in ONE SHOT || NEET 2026" },
+    HL_1JvjQTK0: { id: "HL-1JvjQTK0", dur: "5:09:02", subj: "Physics", title: "Electric Potential & Capacitance in ONE SHOT || NEET 2026" },
+    ucy3B7IR398: { id: "ucy3B7IR398", dur: "5:40:19", subj: "Physics", title: "Capacitance in ONE SHOT || NEET 2026" },
+    v_30zx6G:    { id: "30zx6GKG-xk", dur: "7:53:48", subj: "Physics", title: "Current Electricity in ONE SHOT || NEET 2026" },
+    vbpWeNwjGZY: { id: "vbpWeNwjGZY", dur: "7:07:11", subj: "Physics", title: "Moving Charges & Magnetism in ONE SHOT || NEET 2026" },
+    Grc2asN_xpk: { id: "Grc2asN_xpk", dur: "3:23:42", subj: "Physics", title: "Magnetism and Matter in ONE SHOT || NEET 2026" },
+    j8V8ke5uQeg: { id: "j8V8ke5uQeg", dur: "7:01:04", subj: "Physics", title: "Electromagnetic Induction in ONE SHOT || NEET 2026" },
+    ZHAatA7i0Tk: { id: "ZHAatA7i0Tk", dur: "5:32:02", subj: "Physics", title: "Alternating Current in ONE SHOT || NEET 2026" },
+    PZZV7vHXaDc: { id: "PZZV7vHXaDc", dur: "3:02:26", subj: "Physics", title: "Complete PHYSICS Class 12th in 1 Shot (Maharevision)" }
+  };
+
+  // ===== YOUR EXACT CUSTOM NEET STUDY ROADMAP SEQUENCES =====
+  const ROADMAP = {
+    biology: [
+      { id: "b01", name: "Cell: The Unit of Life", vid: "Qbg54zDKBck", shared: "Unit: Cell Structure & Function" },
+      { id: "b02", name: "Cell Cycle and Cell Division", vid: "Qbg54zDKBck", shared: "Unit: Cell Structure & Function" },
+      { id: "b03", name: "Animal Tissues (Structural Organisation)", vid: "SvaIGfXLbl8", altVid: "tKNjCRdnWwo", shared: "Unit: Structural Organisation" },
+      { id: "b04", name: "Biomolecules (Biology)", vid: "Qbg54zDKBck", shared: "Unit: Cell Structure & Function" },
+      { id: "b05", name: "Biomolecules (Chemistry)", vid: "zlvFEPV1ybw" },
+      { id: "b06", name: "Principles of Inheritance and Variation", vid: "v_0L09dh", shared: "Unit: Genetics Part 1" },
+      { id: "b07", name: "Molecular Basis of Inheritance", vid: "pmri1Q2j928", shared: "Unit: Genetics Part 3" },
+      { id: "b08", name: "Biotechnology: Principles & Processes", vid: "M_H9I027lAI", shared: "Unit: Biotechnology" },
+      { id: "b09", name: "Biotechnology and its Applications", vid: "M_H9I027lAI", shared: "Unit: Biotechnology" },
+      { id: "b10", name: "Breathing and Exchange of Gases", vid: "TeZb_rRvT2c", shared: "Human Physiology Part 1" },
+      { id: "b11", name: "Body Fluids and Circulation", vid: "qtWHPOShMlI", shared: "Human Physiology Part 2" },
+      { id: "b12", name: "Excretory Products & Elimination", vid: "sddZDYyvasg", shared: "Human Physiology Part 3" },
+      { id: "b13", name: "Locomotion and Movement", vid: "LVyfqVB_wV0", shared: "Human Physiology Part 4" },
+      { id: "b14", name: "Neural Control and Coordination", vid: "PGVGE_l2lfA", shared: "Human Physiology Part 5" },
+      { id: "b15", name: "Chemical Control and Coordination", vid: "PGVGE_l2lfA", shared: "Human Physiology Part 5" },
+      { id: "b16", name: "Human Reproduction", vid: "v_b1Qhnd", shared: "Unit: Reproduction" },
+      { id: "b17", name: "Reproductive Health", vid: "v_b1Qhnd", shared: "Unit: Reproduction" },
+      { id: "b18", name: "Human Health and Disease", vid: "v_0ifwCQ", shared: "Unit: Biology in Human Welfare" },
+      { id: "b19", name: "Microbes in Human Welfare", vid: "v_0ifwCQ", shared: "Unit: Biology in Human Welfare" },
+      { id: "b20", name: "Organisms and Populations", vid: "Sydlo51d8QA", shared: "Unit: Ecology" },
+      { id: "b21", name: "Ecosystem", vid: "Sydlo51d8QA", shared: "Unit: Ecology" },
+      { id: "b22", name: "Biodiversity and Conservation", vid: "Sydlo51d8QA", shared: "Unit: Ecology" },
+      { id: "b23", name: "Plant Kingdom", vid: "kyG9dH681Ao", shared: "Unit: Diversity in Living World" },
+      { id: "b24", name: "Morphology of Flowering Plants", vid: "SvaIGfXLbl8", altVid: "tKNjCRdnWwo", shared: "Unit: Structural Organisation" },
+      { id: "b25", name: "Anatomy of Flowering Plants", vid: "SvaIGfXLbl8", altVid: "tKNjCRdnWwo", shared: "Unit: Structural Organisation" },
+      { id: "b26", name: "Photosynthesis in Higher Plants", vid: "vAkC_HkEql4", shared: "Unit: Plant Physiology" },
+      { id: "b27", name: "Respiration in Plants", vid: "vAkC_HkEql4", shared: "Unit: Plant Physiology" },
+      { id: "b28", name: "Plant Growth & Hormones", vid: "KyN_ClKuoeI", altVid: "vAkC_HkEql4", shared: "Evolution / Phyla / Plant Hormones" },
+      { id: "b29", name: "Sexual Reproduction in Flowering Plants", vid: "v_b1Qhnd", shared: "Unit: Reproduction" },
+      { id: "b30", name: "The Living World", vid: "kyG9dH681Ao", shared: "Unit: Diversity in Living World" },
+      { id: "b31", name: "Biological Classification", vid: "kyG9dH681Ao", shared: "Unit: Diversity in Living World" },
+      { id: "b32", name: "Animal Kingdom (Phyla)", vid: "KyN_ClKuoeI", shared: "Evolution / Phyla / Plant Hormones" },
+      { id: "b33", name: "Evolution", vid: "KyN_ClKuoeI", shared: "Evolution / Phyla / Plant Hormones" }
+    ],
+    physics: [
+      { id: "p01", name: "Units and Measurements", vid: "hbga_xhCB4E" },
+      { id: "p02", name: "Motion in a Straight Line", vid: "l0Is0odX8NE" },
+      { id: "p03", name: "Motion in a Plane", vid: "LFCEwdfUubI" },
+      { id: "p04", name: "Laws of Motion & Friction", vid: "lCZbjs6_UZk" },
+      { id: "p05", name: "Work, Energy and Power", vid: "OvgeC6FnvZY" },
+      { id: "p06", name: "Centre of Mass & System of Particles", vid: "f_A3d4Yf6OA", altVid: "ZQI1veD_Ui0" },
+      { id: "p07", name: "Rotational Motion", vid: "MYqNQb20Duw" },
+      { id: "p08", name: "Gravitation", vid: "bP5bBx1ezuw" },
+      { id: "p09", name: "Mechanical Properties of Solids", vid: "Pv00gzDiSb0" },
+      { id: "p10", name: "Mechanical Properties of Fluids", vid: null, note: "No video in playlist yet — tap + Add to link one!" },
+      { id: "p11", name: "Thermal Properties of Matter", vid: "v_4IuPJq" },
+      { id: "p12", name: "Structure of Atom (Chem bridge)", vid: "Lr4XfN9aiPg" },
+      { id: "p13", name: "Dual Nature of Radiation & Matter", vid: "DA_QBYon_sM" },
+      { id: "p14", name: "Atoms", vid: "dreFqN_YNKM" },
+      { id: "p15", name: "Nuclei", vid: "pGIUnJ_O2GM" },
+      { id: "p16", name: "Ray Optics & Optical Instruments", vid: "aoKls2aPvSc" },
+      { id: "p17", name: "Semiconductor Electronics", vid: "m_semi" },
+      { id: "p18", name: "Oscillations (SHM)", vid: "U_zmi7uj0YU" },
+      { id: "p19", name: "Waves", vid: null, note: "No video in playlist yet — tap + Add to link one!" },
+      { id: "p20", name: "Electromagnetic Waves", vid: "MMV1mvBogsY" },
+      { id: "p21", name: "Wave Optics", vid: "UsZF9X_YCag" },
+      { id: "p22", name: "Electric Charges and Fields", vid: "r7bxq7keBpo" },
+      { id: "p23", name: "Capacitance & Potential", vid: "ucy3B7IR398", altVid: "HL_1JvjQTK0" },
+      { id: "p24", name: "Displacement Current (EM Waves)", vid: "MMV1mvBogsY", shared: "Covered in EM Waves" },
+      { id: "p25", name: "Current Electricity", vid: "v_30zx6G" },
+      { id: "p26", name: "Moving Charges & Magnetism", vid: "vbpWeNwjGZY", altVid: "Grc2asN_xpk" },
+      { id: "p27", name: "Electromagnetic Induction", vid: "j8V8ke5uQeg" },
+      { id: "p28", name: "Alternating Current", vid: "ZHAatA7i0Tk" }
+    ],
+    chemistry: [
+      // Main Inorganic / Core Track
+      { id: "c01", name: "Classification of Elements (Periodic Table)", vid: "UZqGF3y_lVs", track: "main" },
+      { id: "c02", name: "p-Block Elements & Salt Analysis", vid: "Yyft23ZUrZI", track: "main" },
+      { id: "c03", name: "d & f-Block Elements", vid: "Nt65fN3n32I", track: "main" },
+      { id: "c04", name: "Redox Reactions & Volumetric Analysis", vid: "iXzlssc_1BM", track: "main" },
+      { id: "c05", name: "Electrochemistry", vid: "SXO6tT_94J8", track: "main" },
+      { id: "c06", name: "Chemical Bonding", vid: "WEj8nkbsCfs", track: "main" },
+      { id: "c07", name: "Coordination Compounds", vid: "ouRnLp7ge_A", track: "main" },
+      // Parallel Track B — Organic (starts right after Chemical Bonding!)
+      { id: "c08", name: "GOC (General Organic Chemistry)", vid: "v_3wkY8o", altVid: "xsy4rJAqW0c", track: "org", shared: "Parallel Track · After Chemical Bonding" },
+      { id: "c09", name: "Hydrocarbons", vid: "eXJcEH9NYqo", track: "org", shared: "Parallel Track · Organic" },
+      { id: "c10", name: "Optical & Structural Isomerism", vid: "mFY1RfhBjI4", track: "org", shared: "Parallel Track · Organic" },
+      { id: "c11", name: "Haloalkanes & Haloarenes", vid: "glYMj_T545s", track: "org", shared: "Parallel Track · Organic" },
+      { id: "c12", name: "Alcohols, Phenols & Ethers", vid: "v_7HBgTa", track: "org", shared: "Parallel Track · Organic" },
+      { id: "c13", name: "Aldehydes, Ketones & Carboxylic Acids", vid: "QHe_TDqosys", track: "org", shared: "Parallel Track · Organic" },
+      { id: "c14", name: "Amines & Diazonium Salts", vid: "ZYFDUCmgHyo", track: "org", shared: "Parallel Track · Organic" },
+      // Parallel Track C — Physical (starts alongside Coordination Compounds!)
+      { id: "c15", name: "Thermodynamics (Chemistry)", vid: "v_5hhMVi", track: "phy", shared: "Parallel Track · With Coordination" },
+      { id: "c16", name: "Thermodynamics (Physics)", vid: "UoPhBFMyC4Y", track: "phy", shared: "Parallel Track · KTG + Thermo" },
+      { id: "c17", name: "Kinetic Theory of Gases (KTG)", vid: "UoPhBFMyC4Y", track: "phy", shared: "Parallel Track · KTG + Thermo" },
+      { id: "c18", name: "Equilibrium", vid: "J3qcYJAhCMY", track: "phy", shared: "Parallel Track · Physical" },
+      { id: "c19", name: "Chemical Kinetics", vid: "vNl85HO6Qi0", track: "phy", shared: "Parallel Track · Physical" },
+      { id: "c20", name: "Some Basic Concepts (Mole Concept)", vid: "v_18cJgw", track: "phy", shared: "Parallel Track · Physical" },
+      { id: "c21", name: "Solutions", vid: "v_1gczXf", track: "phy", shared: "Parallel Track · Physical" },
+      { id: "c22", name: "Purification & POC (QL/QN Analysis)", vid: "o4sEMck0Z2U", track: "phy", shared: "Parallel Track · Organic/Practical" },
+      { id: "c23", name: "Practical Chemistry", vid: "o4sEMck0Z2U", track: "phy", shared: "Covered in POC & Salt Analysis" }
+    ]
+  };
+
+  // Persistent State (synced via qhubLecturesV1)
+  function loadStore() {
+    try {
+      const s = JSON.parse(localStorage.getItem(STORE_KEY) || "null");
+      if (s && typeof s === "object") {
+        return {
+          done: s.done || {},         // chapterId -> true
+          progress: s.progress || {}, // videoId -> { pos, dur, pct, updatedAt }
+          notes: s.notes || {},       // videoId -> [{ t, text, ts }]
+          custom: Array.isArray(s.custom) ? s.custom : [], // custom playlists/videos
+          speed: Number(s.speed) || 2.0,
+          dailyHrs: Number(s.dailyHrs) || 3,
+          quality: Number(s.quality) || 480,
+          engine: s.engine === "iframe" ? "iframe" : "native"
+        };
+      }
+    } catch {}
+    return { done: {}, progress: {}, notes: {}, custom: [], speed: 2.0, dailyHrs: 3, quality: 480, engine: "native" };
+  }
+  function saveStore() {
+    try {
+      localStorage.setItem(STORE_KEY, JSON.stringify(store));
+      try { (window.CloudSync || parent.CloudSync)?.schedulePush?.(STORE_KEY); } catch {}
+      try { (window.BackupManager || parent.BackupManager)?.markDirty?.(); } catch {}
+    } catch {}
+  }
+
+  let store = loadStore();
+  let ui = { tab: "biology", filter: "all", search: "", maximized: false };
+  let player = null; // active player state
+
+  function getStats() {
+    const allChapters = [...ROADMAP.biology, ...ROADMAP.physics, ...ROADMAP.chemistry];
+    const doneCh = allChapters.filter(c => store.done[c.id]).length;
+    const uniqueVids = new Set(allChapters.map(c => c.vid).filter(Boolean).map(k => VIDEOS[k]?.id).filter(Boolean));
+    let totalSec = 0, watchedSec = 0;
+    for (const vidKey of Object.keys(VIDEOS)) {
+      const v = VIDEOS[vidKey];
+      if (!uniqueVids.has(v.id)) continue;
+      const d = parseDur(v.dur);
+      totalSec += d;
+      const pr = store.progress[v.id];
+      if (pr?.pos) watchedSec += Math.min(d, pr.pos);
+    }
+    const remSecReal = Math.max(0, totalSec - watchedSec);
+    const remSecAtSpeed = remSecReal / Math.max(0.5, store.speed);
+    const daysLeft = remSecAtSpeed / (Math.max(0.5, store.dailyHrs) * 3600);
+    const pct = totalSec > 0 ? Math.min(100, (watchedSec / totalSec) * 100) : 0;
+    return { doneCh, totalCh: allChapters.length, totalVids: uniqueVids.size, totalSec, watchedSec, remSecAtSpeed, daysLeft, pct };
+  }
+
+  function render() {
+    const root = document.getElementById("lcRoot");
+    const st = getStats();
+    const etaDate = new Date(Date.now() + Math.ceil(st.daysLeft) * 86400000).toLocaleDateString(undefined, { day: "numeric", month: "short" });
+    const q = ui.search.trim().toLowerCase();
+
+    let bodyHtml = "";
+    if (ui.tab === "all") {
+      const grouped = ["Biology", "Physics", "Inorganic", "Organic", "Physical"];
+      bodyHtml = grouped.map(subj => {
+        const list = Object.values(VIDEOS).filter(v => v.subj === subj && (!q || v.title.toLowerCase().includes(q)));
+        if (!list.length) return "";
+        return `<div style="font:800 12px Inter,sans-serif;padding:6px 2px 2px;border-bottom:2px solid #1e1a17;margin-top:8px">${subj} (${list.length} videos)</div>` +
+          list.map((v, idx) => {
+            const pr = store.progress[v.id];
+            const pct = pr?.pct || 0;
+            return `<div class="lc-ch${pct >= 95 ? " done" : (pct > 0 ? " prog" : "")}">
+              <div class="lc-num">${idx + 1}</div>
+              <div class="lc-ch-body">
+                <div class="lc-ch-title">${esc(v.title)}</div>
+                <div class="lc-ch-sub">Duration: ${esc(v.dur)}${pr?.pos ? ` · Last: ${fmtSec(pr.pos)} (${Math.round(pct)}%)` : ""} · @${store.speed}×: ${fmtSec(parseDur(v.dur) / store.speed)}</div>
+                ${pct > 0 ? `<div class="lc-ch-mini-bar"><i style="width:${Math.min(100, pct)}%"></i></div>` : ""}
+              </div>
+              <div class="lc-ch-acts">
+                <button type="button" class="lc-play" data-play-vid="${esc(v.id)}" data-play-title="${esc(v.title)}" data-play-dur="${esc(v.dur)}">▶ Play</button>
+              </div>
+            </div>`;
+          }).join("");
+      }).join("");
+    } else if (ui.tab === "custom") {
+      bodyHtml = `<div style="display:flex;justify-content:space-between;align-items:center;padding:6px 0">
+        <b>Your Added Playlists &amp; Videos (${store.custom.length})</b>
+        <button type="button" class="lc-play" id="lcAddCustomBtn">+ Add Playlist / Video</button>
+      </div>` + (store.custom.length ? store.custom.map((item, i) => {
+        const pr = store.progress[item.id];
+        return `<div class="lc-ch">
+          <div class="lc-num">${i + 1}</div>
+          <div class="lc-ch-body">
+            <div class="lc-ch-title">${esc(item.title)}</div>
+            <div class="lc-ch-sub">${esc(item.dur || "")}${pr?.pos ? ` · Last: ${fmtSec(pr.pos)}` : ""}</div>
+          </div>
+          <div class="lc-ch-acts">
+            <button type="button" class="lc-play" data-play-vid="${esc(item.id)}" data-play-title="${esc(item.title)}" data-play-dur="${esc(item.dur || "")}">▶ Play</button>
+            <button type="button" class="lc-btn red" data-rm-custom="${i}" style="height:28px">×</button>
+          </div>
+        </div>`;
+      }).join("") : `<div style="padding:28px;text-align:center;opacity:.7;border:2px dashed #8a6418">No custom videos added yet — tap <b>+ Add Playlist / Video</b> above!</div>`);
+    } else {
+      const list = ROADMAP[ui.tab] || [];
+      const legend = ui.tab === "chemistry" ? `<div class="lc-track-legend">
+        <span><span class="lc-badge b-main">Main</span> Inorganic/Core (1–7)</span>
+        <span><span class="lc-badge b-org">Parallel B</span> Organic (starts after Chemical Bonding!)</span>
+        <span><span class="lc-badge b-phy">Parallel C</span> Physical (starts alongside Coordination!)</span>
+      </div>` : "";
+      const filtered = list.filter(c => {
+        const isDone = Boolean(store.done[c.id]);
+        const vObj = c.vid ? VIDEOS[c.vid] : null;
+        const pr = vObj ? store.progress[vObj.id] : null;
+        const isProg = !isDone && pr && pr.pos > 15;
+        if (ui.filter === "pending" && isDone) return false;
+        if (ui.filter === "prog" && !isProg) return false;
+        if (ui.filter === "done" && !isDone) return false;
+        if (q && !c.name.toLowerCase().includes(q) && !(vObj?.title || "").toLowerCase().includes(q)) return false;
+        return true;
+      });
+      bodyHtml = legend + filtered.map(c => {
+        const idx = list.indexOf(c) + 1;
+        const isDone = Boolean(store.done[c.id]);
+        const vObj = c.vid ? VIDEOS[c.vid] : null;
+        const altObj = c.altVid ? VIDEOS[c.altVid] : null;
+        const pr = vObj ? store.progress[vObj.id] : null;
+        const pct = pr?.pct || 0;
+        const trCls = c.track ? ` t-${c.track}` : "";
+        return `<article class="lc-ch${isDone ? " done" : (pct > 0 ? " prog" : "")}${trCls}">
+          <div class="lc-num">${isDone ? "✓" : idx}</div>
+          <div class="lc-ch-body">
+            <div class="lc-ch-title">
+              <span>${esc(c.name)}</span>
+              ${c.track === "org" ? `<span class="lc-badge b-org">Organic Parallel</span>` : ""}
+              ${c.track === "phy" ? `<span class="lc-badge b-phy">Physical Parallel</span>` : ""}
+              ${c.shared ? `<span class="lc-badge b-shared">${esc(c.shared)}</span>` : ""}
+            </div>
+            <div class="lc-ch-sub">${vObj ? `${esc(vObj.title)} · ${esc(vObj.dur)} (@${store.speed}×: ${fmtSec(parseDur(vObj.dur) / store.speed)})` : esc(c.note || "No video linked yet")}</div>
+            ${vObj && (pr?.pos || isDone) ? `<div class="lc-ch-mini-bar"><i style="width:${isDone ? 100 : Math.min(100, pct)}%"></i></div>` : ""}
+          </div>
+          <div class="lc-ch-acts">
+            ${vObj ? `<button type="button" class="lc-play" data-play-vid="${esc(vObj.id)}" data-play-title="${esc(c.name + " — " + vObj.title)}" data-play-dur="${esc(vObj.dur)}" data-play-ch="${esc(c.id)}">${pr?.pos > 15 ? `▶ ${fmtSec(pr.pos)}` : "▶ Play"}</button>` : ""}
+            ${altObj ? `<button type="button" class="lc-btn" data-play-vid="${esc(altObj.id)}" data-play-title="${esc(c.name + " (Alt) — " + altObj.title)}" data-play-dur="${esc(altObj.dur)}" style="height:28px;border-color:#1e1a17;color:#1e1a17;background:#fffaf0">Alt</button>` : ""}
+            <button type="button" class="lc-chk${isDone ? " on" : ""}" data-done-ch="${esc(c.id)}" title="${isDone ? "Mark pending" : "Mark chapter Done"}">${isDone ? "✓" : ""}</button>
+          </div>
+        </article>`;
+      }).join("");
+    }
+
+    root.innerHTML = `
+      <header class="lc-bar">
+        <span class="lc-brand">🎬 LECTURE ROADMAP</span>
+        <button type="button" class="lc-btn gold" id="lcAddBtn">+ Add</button>
+        <button type="button" class="lc-btn ${store.engine === "native" ? "on" : ""}" id="lcEngBtn" title="Switch between Native >2× (yt-dlp) and YouTube Iframe">${store.engine === "native" ? "Native 4×" : "YT Iframe"}</button>
+        <button type="button" class="lc-icon-btn" id="lcMaxBtn" title="Maximize"><svg viewBox="0 0 24 24"><path d="M8 3H3v5M16 3h5v5M3 16v5h5M21 16v5h-5"/></svg></button>
+      </header>
+      <section class="lc-stats">
+        <div class="lc-stat"><small>Chapters Done</small><b>${st.doneCh} / ${st.totalCh}</b></div>
+        <div class="lc-stat"><small>Watched / Total</small><b>${fmtHrs(st.watchedSec)} / ${fmtHrs(st.totalSec)}</b></div>
+        <div class="lc-stat"><small>Left @ ${store.speed}×</small><b>${fmtHrs(st.remSecAtSpeed)}</b></div>
+        <div class="lc-stat"><small>Daily Goal (hrs)</small><b><input id="lcDailyInp" type="number" min="0.5" max="16" step="0.5" value="${store.dailyHrs}"> · ETA ${esc(etaDate)}</b></div>
+        <div class="lc-stat"><small>Default Speed</small><b><select id="lcDefSpd" style="border:1.5px solid #1e1a17;background:#fffdf8;font:800 10.5px monospace">${[1, 1.5, 1.75, 2, 2.25, 2.5, 3, 3.5, 4].map(s => `<option value="${s}"${store.speed === s ? " selected" : ""}>${s}×</option>`).join("")}</select></b></div>
+      </section>
+      <div class="lc-prog-wrap"><div class="lc-prog-fill" style="width:${st.pct.toFixed(1)}%"></div></div>
+      <nav class="lc-controls">
+        ${[["biology", "🧬 Bio (33)"], ["physics", "⚡ Phys (28)"], ["chemistry", "🧪 Chem (23)"], ["all", "📋 All Videos (73)"], ["custom", "➕ Custom"]].map(([k, lb]) => `<button type="button" class="lc-tab${ui.tab === k ? " on" : ""}" data-lc-tab="${k}">${lb}</button>`).join("")}
+        <input class="lc-search" id="lcSearch" type="search" placeholder="Search chapter or lecture…" value="${esc(ui.search)}">
+        ${ui.tab !== "all" && ui.tab !== "custom" ? [["all", "All"], ["pending", "Pending"], ["prog", "Watching"], ["done", "Done"]].map(([k, lb]) => `<button type="button" class="lc-fchip${ui.filter === k ? " on" : ""}" data-lc-f="${k}">${lb}</button>`).join("") : ""}
+      </nav>
+      <main class="lc-wrap">${bodyHtml}</main>
+    `;
+
+    root.querySelector("#lcMaxBtn").onclick = () => {
+      ui.maximized = !ui.maximized;
+      try { parent.postMessage({ type: "LECTURES_SET_MAXIMIZED", maximized: ui.maximized }, location.origin); } catch {}
+    };
+    root.querySelector("#lcEngBtn").onclick = () => {
+      store.engine = store.engine === "native" ? "iframe" : "native";
+      saveStore();
+      render();
+      toast(store.engine === "native" ? "Native <video> engine (up to 4× via yt-dlp)" : "YouTube Iframe engine (0.5×–2×)");
+    };
+    root.querySelector("#lcAddBtn").onclick = openAddModal;
+    root.querySelector("#lcAddCustomBtn")?.addEventListener("click", openAddModal);
+    root.querySelector("#lcDailyInp").onchange = e => {
+      store.dailyHrs = Math.max(0.5, Math.min(16, Number(e.target.value) || 3));
+      saveStore();
+      render();
+    };
+    root.querySelector("#lcDefSpd").onchange = e => {
+      store.speed = Number(e.target.value) || 2;
+      saveStore();
+      render();
+    };
+    root.querySelectorAll("[data-lc-tab]").forEach(b => b.onclick = () => { ui.tab = b.dataset.lcTab; render(); });
+    root.querySelectorAll("[data-lc-f]").forEach(b => b.onclick = () => { ui.filter = b.dataset.lcF; render(); });
+    const si = root.querySelector("#lcSearch");
+    if (si) si.oninput = () => { const p = si.selectionStart || 0; ui.search = si.value; render(); const n = document.getElementById("lcSearch"); if (n) { n.focus(); try { n.setSelectionRange(p, p); } catch {} } };
+    root.querySelectorAll("[data-done-ch]").forEach(b => b.onclick = () => {
+      const id = b.dataset.doneCh;
+      store.done[id] = !store.done[id];
+      saveStore();
+      render();
+    });
+    root.querySelectorAll("[data-play-vid]").forEach(b => b.onclick = () => {
+      openPlayer(b.dataset.playVid, b.dataset.playTitle, b.dataset.playDur, b.dataset.playCh || "");
+    });
+    root.querySelectorAll("[data-rm-custom]").forEach(b => b.onclick = () => {
+      store.custom.splice(Number(b.dataset.rmCustom), 1);
+      saveStore();
+      render();
+    });
+  }
+
+  // ===== Add Playlist / Single Video Modal =====
+  function openAddModal() {
+    document.getElementById("lcAddModal")?.remove();
+    const ov = document.createElement("div");
+    ov.id = "lcAddModal";
+    ov.className = "lc-ov";
+    ov.innerHTML = `<div class="lc-modal" role="dialog" aria-modal="true">
+      <div class="lc-modal-hd"><span>+ ADD YOUTUBE PLAYLIST OR VIDEO</span><button type="button" class="lc-btn red" id="lcAddX" style="height:24px">×</button></div>
+      <div class="lc-modal-bd">
+        <input type="text" id="lcAddUrl" placeholder="Paste YouTube video or playlist URL…">
+        <input type="text" id="lcAddTitle" placeholder="Custom title (optional for playlist)">
+        <button type="button" class="lc-btn gold" id="lcAddGo" style="justify-content:center;height:32px">Fetch &amp; Add</button>
+      </div>
+    </div>`;
+    document.body.appendChild(ov);
+    ov.onclick = e => { if (e.target === ov) ov.remove(); };
+    ov.querySelector("#lcAddX").onclick = () => ov.remove();
+    ov.querySelector("#lcAddGo").onclick = async () => {
+      const url = ov.querySelector("#lcAddUrl").value.trim();
+      const customTitle = ov.querySelector("#lcAddTitle").value.trim();
+      if (!url) return;
+      const listM = url.match(/[?&]list=([a-zA-Z0-9_-]+)/);
+      if (listM) {
+        toast("Fetching playlist…");
+        try {
+          const r = await fetch(`/api/yt-stream?action=playlist&list=${encodeURIComponent(listM[1])}`);
+          const j = await r.json();
+          if (j.ok && Array.isArray(j.videos) && j.videos.length) {
+            for (const v of j.videos) store.custom.push({ id: v.id, title: v.title, dur: v.dur || "" });
+            saveStore();
+            ov.remove();
+            ui.tab = "custom";
+            render();
+            toast(`✓ Added ${j.videos.length} videos!`);
+            return;
+          }
+          toast(j.error || "Could not fetch playlist.");
+        } catch { toast("Failed to fetch playlist."); }
+        return;
+      }
+      const vidM = url.match(/(?:v=|youtu\.be\/|embed\/|shorts\/)([a-zA-Z0-9_-]{11})/) || (url.length === 11 ? [url, url] : null);
+      if (!vidM) { toast("Invalid YouTube link."); return; }
+      store.custom.unshift({ id: vidM[1], title: customTitle || `Lecture ${vidM[1]}`, dur: "" });
+      saveStore();
+      ov.remove();
+      ui.tab = "custom";
+      render();
+      toast("✓ Added video!");
+    };
+  }
+
+  // ===== Fullscreen Supercharged Video Player (Option A: Native <video> up to 4× + Iframe Fallback) =====
+  function closePlayer() {
+    if (player?.vidEl) {
+      try { savePos(player.videoId, player.vidEl.currentTime, player.vidEl.duration || parseDur(player.durStr)); } catch {}
+      try { player.vidEl.pause(); player.vidEl.src = ""; } catch {}
+    }
+    if (player?.audEl) {
+      try { player.audEl.pause(); player.audEl.src = ""; } catch {}
+    }
+    document.getElementById("lcPlayerOv")?.remove();
+    document.getElementById("lcLockPill")?.remove();
+    player = null;
+    render();
+  }
+
+  function savePos(vidId, pos, dur) {
+    if (!vidId || !Number.isFinite(pos) || pos < 2) return;
+    const d = Number.isFinite(dur) && dur > 0 ? dur : (store.progress[vidId]?.dur || 0);
+    const pct = d > 0 ? Math.min(100, (pos / d) * 100) : 0;
+    store.progress[vidId] = { pos, dur: d, pct, updatedAt: Date.now() };
+    saveStore();
+  }
+
+  async function openPlayer(videoId, title, durStr, chapterId = "") {
+    closePlayer();
+    const saved = store.progress[videoId];
+    const startAt = saved?.pos && saved.pct < 96 ? Math.floor(saved.pos) : 0;
+    const ov = document.createElement("div");
+    ov.id = "lcPlayerOv";
+    ov.className = "lc-pov";
+    ov.innerHTML = `
+      <header class="lc-phd">
+        <b>${esc(title)}</b>
+        ${chapterId ? `<button type="button" class="lc-btn ${store.done[chapterId] ? "gold" : ""}" id="lcPDone">${store.done[chapterId] ? "✓ Done" : "Mark Done"}</button>` : ""}
+        <button type="button" class="lc-btn" id="lcPLock" title="Lock touch controls (anti-palm/stylus)">🔒 Lock</button>
+        <button type="button" class="lc-btn" id="lcPEng">${store.engine === "native" ? "Native 4×" : "YT Iframe"}</button>
+        <button type="button" class="lc-btn red" id="lcPClose">✕ Close</button>
+      </header>
+      <div class="lc-pbody">
+        <section class="lc-stage">
+          <div class="lc-video-wrap" id="lcVWrap">
+            <div class="lc-msg" id="lcVMsg">Resolving direct stream for ${store.speed}× playback…</div>
+          </div>
+          <div class="lc-pctrl" id="lcPCtrl">
+            <div class="lc-prow">
+              <button type="button" class="lc-sp" id="lcPlayBtn">▶</button>
+              <button type="button" class="lc-sp" id="lcBack10">-10s</button>
+              <button type="button" class="lc-sp" id="lcFwd10">+10s</button>
+              <span id="lcCurTime" style="font-size:9.5px;min-width:52px">0:00</span>
+              <input type="range" class="lc-scrub" id="lcScrub" min="0" max="100" step="0.1" value="0">
+              <span id="lcTotTime" style="font-size:9.5px;min-width:52px;text-align:right">${esc(durStr || "--:--")}</span>
+            </div>
+            <div class="lc-prow">
+              ${[1, 1.5, 2, 2.25, 2.5, 3, 3.5, 4].map(sp => `<button type="button" class="lc-sp${store.speed === sp ? " on" : ""}" data-sp="${sp}">${sp}×</button>`).join("")}
+              <select id="lcQual" class="lc-sp" style="margin-left:auto" title="Stream Quality">
+                ${[360, 480, 720].map(q => `<option value="${q}"${store.quality === q ? " selected" : ""}>${q}p</option>`).join("")}
+              </select>
+              <button type="button" class="lc-sp" id="lcLoopA" title="Set A-B loop start">A</button>
+              <button type="button" class="lc-sp" id="lcLoopB" title="Set A-B loop end">B</button>
+              <button type="button" class="lc-sp" id="lcPipBtn" title="Picture in Picture">PiP</button>
+              <button type="button" class="lc-sp" id="lcFsBtn" title="Fullscreen">⛶</button>
+            </div>
+          </div>
+        </section>
+        <aside class="lc-side">
+          <div style="padding:8px 10px;border-bottom:1px solid rgba(224,178,74,.35);font:800 10px monospace;color:#e0b24a">📌 TIMESTAMPED NOTES &amp; BOOKMARKS</div>
+          <div class="lc-side-bd" id="lcSideBd">
+            <div class="lc-note-box">
+              <input type="text" id="lcBmInp" placeholder="e.g. Important formula…">
+              <button type="button" class="lc-btn gold" id="lcBmAdd" style="height:28px">+ Pin</button>
+            </div>
+            <div id="lcBmList" style="display:flex;flex-direction:column;gap:5px"></div>
+          </div>
+        </aside>
+      </div>`;
+    document.body.appendChild(ov);
+
+    player = { videoId, title, durStr, chapterId, vidEl: null, loopA: null, loopB: null, locked: false };
+
+    const renderBms = () => {
+      const box = ov.querySelector("#lcBmList");
+      const list = store.notes[videoId] || [];
+      box.innerHTML = list.length ? list.map((b, i) => `<div class="lc-bm-row">
+        <button type="button" class="lc-bm-ts" data-bm-go="${b.t}">${fmtSec(b.t)}</button>
+        <span style="flex:1;word-break:break-word">${esc(b.text)}</span>
+        <button type="button" data-bm-del="${i}" style="border:0;background:transparent;color:#ff8a80;cursor:pointer;font-weight:800">×</button>
+      </div>`).join("") : `<div style="font-size:10px;opacity:.55;padding:12px 0">Pin key formulas or derivations at the exact timestamp!</div>`;
+      box.querySelectorAll("[data-bm-go]").forEach(b => b.onclick = () => {
+        const t = Number(b.dataset.bmGo);
+        if (player?.vidEl) { player.vidEl.currentTime = t; player.vidEl.play().catch(() => {}); }
+        else toast(`Jump to ${fmtSec(t)}`);
+      });
+      box.querySelectorAll("[data-bm-del]").forEach(b => b.onclick = () => {
+        store.notes[videoId].splice(Number(b.dataset.bmDel), 1);
+        saveStore();
+        renderBms();
+      });
+    };
+    renderBms();
+
+    ov.querySelector("#lcBmAdd").onclick = () => {
+      const inp = ov.querySelector("#lcBmInp");
+      const txt = inp.value.trim() || "Bookmark";
+      const t = Math.floor(player?.vidEl?.currentTime || store.progress[videoId]?.pos || 0);
+      if (!Array.isArray(store.notes[videoId])) store.notes[videoId] = [];
+      store.notes[videoId].push({ t, text: txt, ts: Date.now() });
+      store.notes[videoId].sort((a, b) => a.t - b.t);
+      saveStore();
+      inp.value = "";
+      renderBms();
+      toast(`Pinned @ ${fmtSec(t)}`);
+    };
+    ov.querySelector("#lcPClose").onclick = closePlayer;
+    ov.querySelector("#lcPDone")?.addEventListener("click", e => {
+      store.done[chapterId] = !store.done[chapterId];
+      saveStore();
+      e.currentTarget.textContent = store.done[chapterId] ? "✓ Done" : "Mark Done";
+      e.currentTarget.classList.toggle("gold", Boolean(store.done[chapterId]));
+    });
+    ov.querySelector("#lcPEng").onclick = () => {
+      store.engine = store.engine === "native" ? "iframe" : "native";
+      saveStore();
+      openPlayer(videoId, title, durStr, chapterId);
+    };
+
+    // Screen Touch-Lock Mode (anti-palm / anti-stylus accidental taps!)
+    ov.querySelector("#lcPLock").onclick = () => {
+      if (player.locked) return;
+      player.locked = true;
+      const shield = document.createElement("div");
+      shield.className = "lc-lock-shield";
+      ov.appendChild(shield);
+      const pill = document.createElement("button");
+      pill.id = "lcLockPill";
+      pill.type = "button";
+      pill.className = "lc-lock-pill";
+      pill.textContent = "🔒 Locked · Double-tap to unlock";
+      pill.ondblclick = () => { player.locked = false; shield.remove(); pill.remove(); toast("Controls unlocked"); };
+      document.body.appendChild(pill);
+      toast("Screen locked — double-tap bottom pill to unlock");
+    };
+
+    const wrap = ov.querySelector("#lcVWrap");
+    const msg = ov.querySelector("#lcVMsg");
+
+    const loadIframe = (reason) => {
+      msg.remove();
+      const startParam = startAt > 5 ? `&start=${startAt}` : "";
+      wrap.innerHTML = `<iframe src="https://www.youtube.com/embed/${encodeURIComponent(videoId)}?autoplay=1&rel=0&playsinline=1${startParam}" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen></iframe>`;
+      if (reason) toast(reason);
+    };
+
+    if (store.engine === "iframe") {
+      loadIframe("Playing via YouTube embed (max 2× speed)");
+      return;
+    }
+
+    // Try Native <video> via /api/yt-stream (true >2× playback!)
+    try {
+      const r = await fetch(`/api/yt-stream?id=${encodeURIComponent(videoId)}&q=${store.quality}`);
+      const j = await r.json();
+      if (!j.ok || !j.url) {
+        loadIframe("Using YouTube embed fallback (yt-dlp unavailable here)");
+        return;
+      }
+      msg.remove();
+      const v = document.createElement("video");
+      v.src = j.url;
+      v.playsInline = true;
+      v.preload = "auto";
+      v.preservesPitch = true;
+      v.controls = false;
+      wrap.appendChild(v);
+      player.vidEl = v;
+
+      // Sync separate M4A audio stream cleanly when YouTube serves DASH video-only + audio-only
+      let aud = null;
+      if (j.audioUrl) {
+        aud = document.createElement("audio");
+        aud.src = j.audioUrl;
+        aud.preload = "auto";
+        aud.preservesPitch = true;
+        wrap.appendChild(aud);
+        player.audEl = aud;
+        v.muted = true; // audio comes exclusively from M4A track
+      }
+
+      const applySpeed = sp => {
+        store.speed = sp;
+        v.playbackRate = sp;
+        v.preservesPitch = true;
+        if (aud) { aud.playbackRate = sp; aud.preservesPitch = true; }
+        saveStore();
+        ov.querySelectorAll("[data-sp]").forEach(b => b.classList.toggle("on", Number(b.dataset.sp) === sp));
+      };
+      v.addEventListener("loadedmetadata", () => {
+        if (startAt > 5 && startAt < v.duration - 5) {
+          v.currentTime = startAt;
+          if (aud) aud.currentTime = startAt;
+        }
+        applySpeed(store.speed);
+        ov.querySelector("#lcTotTime").textContent = fmtSec(v.duration);
+        v.play().catch(() => {});
+      });
+      v.addEventListener("play", () => {
+        ov.querySelector("#lcPlayBtn").textContent = "⏸";
+        if (aud) { aud.currentTime = v.currentTime; aud.play().catch(() => {}); }
+      });
+      v.addEventListener("pause", () => {
+        ov.querySelector("#lcPlayBtn").textContent = "▶";
+        if (aud) aud.pause();
+        savePos(videoId, v.currentTime, v.duration);
+      });
+      v.addEventListener("seeking", () => {
+        if (aud && Math.abs(aud.currentTime - v.currentTime) > 0.12) aud.currentTime = v.currentTime;
+      });
+      v.addEventListener("waiting", () => { if (aud && !aud.paused) aud.pause(); });
+      v.addEventListener("playing", () => { if (aud && aud.paused && !v.paused) { aud.currentTime = v.currentTime; aud.play().catch(() => {}); } });
+      let lastSave = 0;
+      v.addEventListener("timeupdate", () => {
+        if (aud && !v.paused && Math.abs(aud.currentTime - v.currentTime) > 0.22) {
+          aud.currentTime = v.currentTime;
+        }
+        if (player.loopA !== null && player.loopB !== null && v.currentTime >= player.loopB) {
+          v.currentTime = player.loopA;
+          if (aud) aud.currentTime = player.loopA;
+        }
+        const pct = v.duration ? (v.currentTime / v.duration) * 100 : 0;
+        ov.querySelector("#lcScrub").value = pct;
+        ov.querySelector("#lcCurTime").textContent = fmtSec(v.currentTime);
+        if (Date.now() - lastSave > 5000) { lastSave = Date.now(); savePos(videoId, v.currentTime, v.duration); }
+      });
+      v.onclick = () => { if (v.paused) v.play().catch(() => {}); else v.pause(); };
+
+      ov.querySelector("#lcPlayBtn").onclick = () => { if (v.paused) v.play().catch(() => {}); else v.pause(); };
+      ov.querySelector("#lcBack10").onclick = () => { v.currentTime = Math.max(0, v.currentTime - 10); };
+      ov.querySelector("#lcFwd10").onclick = () => { v.currentTime = Math.min(v.duration || 0, v.currentTime + 10); };
+      ov.querySelector("#lcScrub").oninput = e => { if (v.duration) v.currentTime = (Number(e.target.value) / 100) * v.duration; };
+      ov.querySelectorAll("[data-sp]").forEach(b => b.onclick = () => applySpeed(Number(b.dataset.sp)));
+      ov.querySelector("#lcQual").onchange = e => {
+        store.quality = Number(e.target.value) || 480;
+        saveStore();
+        openPlayer(videoId, title, durStr, chapterId);
+      };
+      ov.querySelector("#lcLoopA").onclick = e => {
+        if (player.loopA === null) { player.loopA = v.currentTime; e.currentTarget.classList.add("on"); toast(`Loop A: ${fmtSec(player.loopA)}`); }
+        else { player.loopA = null; player.loopB = null; e.currentTarget.classList.remove("on"); ov.querySelector("#lcLoopB").classList.remove("on"); toast("Loop cleared"); }
+      };
+      ov.querySelector("#lcLoopB").onclick = e => {
+        if (player.loopA === null) { toast("Set A first"); return; }
+        player.loopB = Math.max(player.loopA + 2, v.currentTime);
+        e.currentTarget.classList.add("on");
+        toast(`Loop B: ${fmtSec(player.loopB)}`);
+      };
+      ov.querySelector("#lcPipBtn").onclick = () => { v.requestPictureInPicture?.().catch(() => toast("PiP unavailable")); };
+      ov.querySelector("#lcFsBtn").onclick = () => {
+        if (document.fullscreenElement) document.exitFullscreen?.();
+        else wrap.requestFullscreen?.().catch(() => {});
+      };
+    } catch {
+      loadIframe("Stream lookup failed — switched to YouTube embed");
+    }
+  }
+
+  render();
+})();
+</script>
+</body>
+</html>
