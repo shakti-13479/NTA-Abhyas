@@ -112,8 +112,16 @@ button,input,select{font:inherit}
 /* Pages Overview Modal (Apple Notes / GoodNotes style) */
 .nb-ov-modal{width:100%;max-width:860px;max-height:86dvh;display:flex;flex-direction:column;background:#18140f;border:2px solid #e0b24a;color:#f5ebd7;box-shadow:0 24px 60px rgba(0,0,0,.85);overflow:hidden}
 .nb-ov-grid{padding:14px;display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:12px;overflow:auto;flex:1;-webkit-overflow-scrolling:touch;position:relative;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
-.nb-ov-card{border:2px solid rgba(224,178,74,.38);background:#221d18;overflow:hidden;cursor:grab;display:flex;flex-direction:column;transition:transform .18s cubic-bezier(.22,1,.36,1),border-color .15s,box-shadow .18s,opacity .15s;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-user-drag:none;touch-action:pan-y;position:relative}
+.nb-ov-card{border:2px solid rgba(224,178,74,.38);background:#221d18;overflow:visible;cursor:grab;display:flex;flex-direction:column;transition:transform .18s cubic-bezier(.22,1,.36,1),border-color .15s,box-shadow .18s,opacity .15s;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-user-drag:none;touch-action:pan-y;position:relative}
 .nb-ov-card *{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-user-drag:none}
+.nb-ov-ins{position:absolute;top:50%;right:-13px;transform:translateY(-50%);z-index:8;width:16px;height:36px;padding:0;border:1.5px solid #e0b24a;border-radius:999px;background:#27201c;color:#e0b24a;font:800 12px/1 "Space Mono",monospace;cursor:pointer;display:grid;place-items:center;opacity:.72;box-shadow:0 2px 6px rgba(0,0,0,.45);transition:opacity .12s,transform .12s,background .12s}
+.nb-ov-ins:hover,.nb-ov-ins:active{opacity:1;background:#e0b24a;color:#18140f;transform:translateY(-50%) scale(1.12)}
+/* Right-edge quick page scrub dots (for 4+ page notebooks) */
+.nb-scrub{position:fixed;right:5px;top:52%;transform:translateY(-50%);z-index:48;display:flex;flex-direction:column;align-items:center;gap:5px;padding:7px 4px;border-radius:999px;background:rgba(24,20,15,.68);border:1px solid rgba(224,178,74,.45);backdrop-filter:blur(4px);touch-action:none;user-select:none;-webkit-user-select:none}
+.nb-scrub-dot{width:6px;height:6px;border-radius:50%;background:rgba(245,235,215,.42);transition:transform .14s,background .14s,height .14s;pointer-events:none}
+.nb-scrub-dot.bm{background:#fbbf24;box-shadow:0 0 5px rgba(251,191,36,.75)}
+.nb-scrub-dot.on{height:16px;border-radius:999px;background:#e0b24a;transform:scale(1.15)}
+.nb-scrub-tip{position:fixed;right:26px;top:50%;transform:translateY(-50%);z-index:60;padding:3px 9px;border-radius:6px;background:#27201c;border:1.5px solid #e0b24a;color:#f5ebd7;font:800 10px "Space Mono",monospace;pointer-events:none;box-shadow:0 6px 18px rgba(0,0,0,.45)}
 .nb-ov-card:hover{transform:translateY(-2px);border-color:#e0b24a}
 .nb-ov-card.cur{border-color:#f5c35e;box-shadow:0 0 0 2px rgba(224,178,74,.55)}
 .nb-ov-card.is-picked{display:none!important}
@@ -775,6 +783,33 @@ button,input,select{font:inherit}
     document.body.appendChild(ov);
   }
 
+  async function insertBlankPageAfter(pi) {
+    const cur = getActive();
+    if (!cur) return;
+    const total = Math.max(1, Number(cur.pages) || 1);
+    const chosenTex = state.nextPageTex || cur.nextPageTex || cur.texture || "ruled";
+    const pts = Array.isArray(cur.pageTextures) ? [...cur.pageTextures] : Array.from({ length: total }, () => cur.texture || "ruled");
+    const pads = Array.isArray(cur.pagePads) ? [...cur.pagePads] : Array.from({ length: total }, () => null);
+    const bms = Array.isArray(cur.pageBookmarks) ? [...cur.pageBookmarks] : Array.from({ length: total }, () => false);
+    while (pts.length < total) pts.push(cur.texture || "ruled");
+    while (pads.length < total) pads.push(null);
+    while (bms.length < total) bms.push(false);
+    const pos = Math.max(0, Math.min(total, pi + 1));
+    pts.splice(pos, 0, chosenTex);
+    pads.splice(pos, 0, null);
+    bms.splice(pos, 0, false);
+    const order = [];
+    for (let i = 0; i < total; i++) {
+      order.push(i);
+      if (i === pi) order.push(null); // new blank page inserted cleanly here!
+    }
+    try { window.StylusInk?.unmount?.(); } catch {}
+    await remapNotebookPageInk(cur.id, total, order);
+    updateActive({ pages: total + 1, pageTextures: pts, pagePads: pads, pageBookmarks: bms, nextPageTex: chosenTex });
+    state.pageIdx = pos;
+    toast(`Inserted Page ${pos + 1} (${texById(chosenTex).label})`);
+  }
+
   async function duplicatePageAt(pi) {
     const cur = getActive();
     if (!cur) return;
@@ -848,6 +883,7 @@ button,input,select{font:inherit}
           </div>
         </div>
         <div class="nb-ov-ft"><span>Page ${i + 1}</span><span style="color:#e0b24a">${esc(pTex.label)}</span></div>
+        ${filterMode === "all" ? `<button type="button" class="nb-ov-ins" data-ov-ins="${i}" title="Insert blank page after Page ${i + 1}">+</button>` : ""}
       </div>`;
     }).join("");
     ov.innerHTML = `<div class="nb-ov-modal" role="dialog" aria-modal="true" aria-label="All pages overview">
@@ -886,6 +922,14 @@ button,input,select{font:inherit}
     ov.querySelector("#nbOvAdd")?.addEventListener("click", () => {
       ov.remove();
       document.getElementById("nbAddPgBottom")?.click();
+    });
+    ov.querySelectorAll("[data-ov-ins]").forEach(btn => btn.onclick = async e => {
+      e.stopPropagation();
+      const pi = Number(btn.dataset.ovIns);
+      ov.remove();
+      await insertBlankPageAfter(pi);
+      renderEditor();
+      openPagesOverview(filterMode);
     });
     ov.querySelectorAll("[data-ov-dup]").forEach(btn => btn.onclick = async e => {
       e.stopPropagation();
@@ -1300,6 +1344,7 @@ button,input,select{font:inherit}
         ${pagesHtml}
         <button type="button" class="nb-add-page-bar" id="nbAddPgBottom">＋ Add Page (${esc(nextTexObj.label)})</button>
       </div>
+      ${state.scrollMode && totalPages >= 4 ? `<nav class="nb-scrub" id="nbScrub" aria-label="Quick page scrub">${Array.from({ length: totalPages }, (_, i) => `<span class="nb-scrub-dot${i === state.pageIdx ? " on" : ""}${Array.isArray(nb.pageBookmarks) && nb.pageBookmarks[i] ? " bm" : ""}" data-scrub-i="${i}"></span>`).join("")}</nav>` : ""}
     </div>`;
 
     const addNewPage = () => {
@@ -1438,8 +1483,13 @@ button,input,select{font:inherit}
       handle.addEventListener("pointercancel", end);
     });
 
-    // Track active page while scrolling for the Pages Overview highlight
+    // Track active page while scrolling + sync right-edge Quick Page Scrub Dots
     const stage = root.querySelector("#nbStage");
+    const scrubEl = root.querySelector("#nbScrub");
+    const syncScrubDots = idx => {
+      if (!scrubEl) return;
+      scrubEl.querySelectorAll(".nb-scrub-dot").forEach((d, k) => d.classList.toggle("on", k === idx));
+    };
     if (stage && state.scrollMode) {
       let scrollRaf = 0;
       stage.addEventListener("scroll", () => {
@@ -1451,10 +1501,46 @@ button,input,select{font:inherit}
             const el = document.getElementById(`nbPgBlock_${i}`);
             if (!el) continue;
             const r = el.getBoundingClientRect();
-            if (r.top <= mid && r.bottom >= mid) { state.pageIdx = i; break; }
+            if (r.top <= mid && r.bottom >= mid) { state.pageIdx = i; syncScrubDots(i); break; }
           }
         });
       }, { passive: true });
+    }
+    if (scrubEl) {
+      let scrubbing = false;
+      let tip = null;
+      const jumpToClientY = (clientY) => {
+        const sr = scrubEl.getBoundingClientRect();
+        const ratio = Math.max(0, Math.min(0.9999, (clientY - sr.top) / Math.max(1, sr.height)));
+        const idx = Math.min(totalPages - 1, Math.floor(ratio * totalPages));
+        state.pageIdx = idx;
+        syncScrubDots(idx);
+        document.getElementById(`nbPgBlock_${idx}`)?.scrollIntoView({ behavior: "auto", block: "start" });
+        if (!tip) {
+          tip = document.createElement("div");
+          tip.className = "nb-scrub-tip";
+          document.body.appendChild(tip);
+        }
+        tip.textContent = `Pg ${idx + 1} / ${totalPages}`;
+        tip.style.top = Math.max(52, Math.min(window.innerHeight - 36, clientY)) + "px";
+      };
+      scrubEl.addEventListener("pointerdown", e => {
+        e.preventDefault();
+        scrubbing = true;
+        try { scrubEl.setPointerCapture(e.pointerId); } catch {}
+        jumpToClientY(e.clientY);
+      });
+      scrubEl.addEventListener("pointermove", e => {
+        if (!scrubbing) return;
+        e.preventDefault();
+        jumpToClientY(e.clientY);
+      });
+      const endScrub = () => {
+        scrubbing = false;
+        if (tip) { tip.remove(); tip = null; }
+      };
+      scrubEl.addEventListener("pointerup", endScrub);
+      scrubEl.addEventListener("pointercancel", endScrub);
     }
 
     // Mount the 100% identical QHubStylusInk toolbar & engine (never touches StylusHub cards list!)

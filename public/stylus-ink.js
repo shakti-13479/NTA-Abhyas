@@ -31,7 +31,7 @@
     pen: { style: "fountain", color: "#1d4ed8", size: 3.2, thinning: 0.65, smoothing: 0.55, curve: "normal", nibAngle: -40, nibRatio: 2.4, presets: DEFAULT_PEN_PRESETS },
     highlighter: { color: "#fde047", size: 18, opacity: 0.36, straight: false },
     eraser: { mode: "stroke", size: 18, autoReturn: false, hlOnly: false },
-    shapes: { kind: "line", color: "#b91c1c", size: 2.6, fill: "none", fillOpacity: 0.22, holdSnap: true },
+    shapes: { kind: "line", color: "#b91c1c", size: 2.6, fill: "none", fillOpacity: 0.22, holdSnap: true, angleGuide: true },
     laser: { color: "#ef4444", size: 6, duration: 900, glow: true },
     text: { style: "sticky", color: "#1a1612", bg: "#fef3c7", size: 13, bold: true, italic: false, align: "left" },
     tape: { mode: "straight", texture: "stripes", color: "#eab308", height: 24 },
@@ -1194,10 +1194,111 @@
     ctx.restore();
   }
 
+  // Lightweight cached image layer renderer (0% lag during drawing!)
+  const stampImgCache = new Map();
+  function drawImageStamp(ctx, s, w, zone) {
+    if (!s || !s.src) return;
+    const x = s.x * w, y = s.y * w;
+    const iw = (s.wNorm || 0.5) * w;
+    const ih = (s.hNorm || 0.35) * w;
+    s._bw = s.wNorm || 0.5;
+    s._bh = s.hNorm || 0.35;
+    let im = stampImgCache.get(s.src);
+    if (!im) {
+      im = new Image();
+      im.decoding = "async";
+      im.onload = () => { if (zone && document.body.contains(zone)) renderZone(zone); };
+      im.src = s.src;
+      if (stampImgCache.size > 40) stampImgCache.clear();
+      stampImgCache.set(s.src, im);
+    }
+    ctx.save();
+    if (im.complete && im.naturalWidth > 0) {
+      ctx.save();
+      if (s.flipH || s.flipV) {
+        ctx.translate(x + iw / 2, y + ih / 2);
+        ctx.scale(s.flipH ? -1 : 1, s.flipV ? -1 : 1);
+        ctx.drawImage(im, -iw / 2, -ih / 2, iw, ih);
+      } else {
+        ctx.drawImage(im, x, y, iw, ih);
+      }
+      ctx.restore();
+    } else {
+      ctx.fillStyle = "rgba(224,178,74,0.12)";
+      ctx.strokeStyle = "rgba(224,178,74,0.55)";
+      ctx.lineWidth = 1.2;
+      ctx.fillRect(x, y, iw, ih);
+      ctx.strokeRect(x, y, iw, ih);
+    }
+    ctx.restore();
+  }
+
+  function compressAndInsertImageFile(file) {
+    if (!file || !String(file.type || "").startsWith("image/")) return;
+    const targetKey = lastActiveKey || [...zoneEls.keys()][0];
+    const z = targetKey ? zoneEls.get(targetKey) : null;
+    if (!z) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const im = new Image();
+      im.onload = () => {
+        const maxSide = 1000;
+        let tw = im.naturalWidth || 600, th = im.naturalHeight || 400;
+        if (tw > maxSide || th > maxSide) {
+          const r = maxSide / Math.max(tw, th);
+          tw = Math.max(1, Math.round(tw * r));
+          th = Math.max(1, Math.round(th * r));
+        }
+        const cv = document.createElement("canvas");
+        cv.width = tw; cv.height = th;
+        const cctx = cv.getContext("2d");
+        cctx.fillStyle = "#ffffff";
+        cctx.fillRect(0, 0, tw, th);
+        cctx.drawImage(im, 0, 0, tw, th);
+        let dataUrl = "";
+        try { dataUrl = cv.toDataURL("image/webp", 0.80); } catch {}
+        if (!dataUrl || !dataUrl.startsWith("data:image/")) {
+          try { dataUrl = cv.toDataURL("image/jpeg", 0.82); } catch {}
+        }
+        if (!dataUrl) return;
+        const zr = z.getBoundingClientRect();
+        const zw = Math.max(200, zr.width);
+        const wNorm = Math.min(0.76, Math.max(0.28, (tw * 0.7) / zw));
+        const hNorm = wNorm * (th / Math.max(1, tw));
+        const visTop = Math.max(14, Math.min(zr.height - hNorm * zw - 20, -zr.top + Math.min(160, window.innerHeight * 0.22)));
+        const stamp = {
+          id: uid(),
+          type: "img",
+          x: Math.max(0.04, (1 - wNorm) * 0.5),
+          y: Math.max(0.02, visTop / zw),
+          wNorm,
+          hNorm,
+          _bw: wNorm,
+          _bh: hNorm,
+          src: dataUrl,
+          refW: zw
+        };
+        const rec = getRecord(targetKey);
+        pushUndo(rec);
+        // Insert BEFORE ink strokes so you can write & highlight right on top!
+        rec.strokes.unshift(stamp);
+        lassoSel = { key: targetKey, ids: new Set([stamp.id]) };
+        prefs.tool = "lasso";
+        savePrefs();
+        refreshToolbar();
+        scheduleFlush(targetKey);
+        renderZoneByKey(targetKey);
+        positionLassoBar();
+      };
+      im.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  }
+
   function strokeBBox(s, w) {
-    if (s.type === "text" || s.type === "chem") {
+    if (s.type === "text" || s.type === "chem" || s.type === "img") {
       const minX = s.x * w, minY = s.y * w;
-      return { minX, minY, maxX: minX + (s._bw || 0.25) * w, maxY: minY + (s._bh || 0.12) * w };
+      return { minX, minY, maxX: minX + (s.wNorm || s._bw || 0.25) * w, maxY: minY + (s.hNorm || s._bh || 0.12) * w };
     }
     if (s.type === "shape" || (s.type === "tape" && s.mode !== "freeform")) {
       const minX = Math.min(s.x1, s.x2) * w, maxX = Math.max(s.x1, s.x2) * w;
@@ -1417,6 +1518,11 @@
 
   function hitTestStroke(s, px, py, radius, w) {
     const hitR = radius + (s.size || 3) * 0.6;
+    if (s.type === "img") {
+      const x = s.x * w, y = s.y * w;
+      const bw = (s.wNorm || s._bw || 0.4) * w, bh = (s.hNorm || s._bh || 0.3) * w;
+      return px >= x - radius && px <= x + bw + radius && py >= y - radius && py <= y + bh + radius;
+    }
     if (s.type === "shape") {
       const x1 = s.x1 * w, y1 = s.y1 * w, x2 = s.x2 * w, y2 = s.y2 * w;
       if (s.kind === "line" || s.kind === "arrow" || s.kind === "darrow") return distToSegment(px, py, x1, y1, x2, y2) <= hitR;
@@ -1515,7 +1621,12 @@
     ctx.rect(0, 0, w, h);
     ctx.clip();
 
+    // Draw image layers FIRST so ink/highlighter strokes always appear cleanly on top!
     for (const s of rec.strokes) {
+      if (s.type === "img") drawImageStamp(ctx, s, w, zone);
+    }
+    for (const s of rec.strokes) {
+      if (s.type === "img") continue;
       if (s.type === "shape") drawShape(ctx, s, w);
       else if (s.type === "text") drawTextNote(ctx, s, w);
       else if (s.type === "tape") drawTapeStrip(ctx, s, w);
@@ -1526,9 +1637,42 @@
     // Active preview stroke
     if (activeSession && activeSession.key === key) {
       if (activeSession.mode === "draw" && activeSession.stroke) {
-        if (activeSession.stroke.type === "shape") drawShape(ctx, activeSession.stroke, w);
-        else if (activeSession.stroke.type === "tape") drawTapeStrip(ctx, activeSession.stroke, w);
-        else drawFreehand(ctx, activeSession.stroke, w, false);
+        const as = activeSession.stroke;
+        if (as.type === "shape") {
+          drawShape(ctx, as, w);
+          // Live floating angle degree pill for lines/arrows when Angle Guide toggle is ON!
+          if (prefs.shapes.angleGuide !== false && (as.kind === "line" || as.kind === "arrow" || as.kind === "carrow" || as.kind === "darrow")) {
+            const dxp = (as.x2 - as.x1) * w, dyp = (as.y2 - as.y1) * w;
+            if (Math.hypot(dxp, dyp) > 16) {
+              let deg = Math.round(Math.abs(Math.atan2(-dyp, dxp) * 180 / Math.PI));
+              if (deg > 180) deg = 360 - deg;
+              const isStd = [0, 30, 45, 60, 90, 120, 135, 150, 180].includes(deg);
+              const px = as.x2 * w + 14, py = as.y2 * w - 22;
+              const label = `${deg}°`;
+              ctx.save();
+              ctx.font = "800 11px 'Space Mono', monospace";
+              const tw = ctx.measureText(label).width;
+              const pw = tw + 12, ph = 20;
+              const bx = Math.max(4, Math.min(w - pw - 4, px));
+              const by = Math.max(4, Math.min(h - ph - 4, py));
+              ctx.fillStyle = isStd ? "#e0b24a" : "rgba(24,20,15,0.88)";
+              ctx.strokeStyle = isStd ? "#18140f" : "#e0b24a";
+              ctx.lineWidth = 1.4;
+              ctx.beginPath();
+              if (ctx.roundRect) ctx.roundRect(bx, by, pw, ph, 5);
+              else ctx.rect(bx, by, pw, ph);
+              ctx.fill();
+              ctx.stroke();
+              ctx.fillStyle = isStd ? "#18140f" : "#f5ebd7";
+              ctx.textAlign = "center";
+              ctx.textBaseline = "middle";
+              ctx.fillText(label, bx + pw / 2, by + ph / 2 + 0.5);
+              ctx.restore();
+            }
+          }
+        }
+        else if (as.type === "tape") drawTapeStrip(ctx, as, w);
+        else drawFreehand(ctx, as, w, false);
       } else if (activeSession.mode === "lasso" && activeSession.poly?.length > 1) {
         ctx.save();
         ctx.strokeStyle = "#d97706";
@@ -1811,7 +1955,7 @@
           for (const s of picked) {
             const clone = JSON.parse(JSON.stringify(s));
             clone.id = uid();
-            if (clone.type === "text" || clone.type === "chem") {
+            if (clone.type === "text" || clone.type === "chem" || clone.type === "img") {
               clone.x += dx; clone.y += dy;
             } else if (clone.type === "shape" || (clone.type === "tape" && clone.mode !== "freeform")) {
               clone.x1 += dx; clone.y1 += dy; clone.x2 += dx; clone.y2 += dy;
@@ -1847,7 +1991,9 @@
           const cy = (by0 + by1) * 0.5 / zw;
           pushUndo(r);
           for (const s of picked) {
-            if (s.type === "text" || s.type === "chem") {
+            if (s.type === "img") {
+              if (isH) s.flipH = !s.flipH; else s.flipV = !s.flipV;
+            } else if (s.type === "text" || s.type === "chem") {
               if (isH) s.x = 2 * cx - s.x; else s.y = 2 * cy - s.y;
             } else if (s.type === "shape" || (s.type === "tape" && s.mode !== "freeform")) {
               if (isH) { s.x1 = 2 * cx - s.x1; s.x2 = 2 * cx - s.x2; }
@@ -2600,10 +2746,14 @@
         const ax = activeSession.anchorNx, ay = activeSession.anchorNy;
         for (const item of activeSession.snapshots) {
           const s = item.ref, o = item.orig;
-          if (s.type === "text" || s.type === "chem") {
+          if (s.type === "text" || s.type === "chem" || s.type === "img") {
             s.x = ax + (o.x - ax) * sc;
             s.y = ay + (o.y - ay) * sc;
-            if (s.type === "chem") s.scaleFactor = Math.max(0.3, Math.min(4.0, (Number(o.scaleFactor) || 1) * sc));
+            if (s.type === "img") {
+              s.wNorm = Math.max(0.08, Math.min(1.4, (o.wNorm || o._bw || 0.4) * sc));
+              s.hNorm = Math.max(0.05, Math.min(1.8, (o.hNorm || o._bh || 0.3) * sc));
+              s._bw = s.wNorm; s._bh = s.hNorm;
+            } else if (s.type === "chem") s.scaleFactor = Math.max(0.3, Math.min(4.0, (Number(o.scaleFactor) || 1) * sc));
             else if (s.type === "text") s.size = Math.max(7, Math.min(48, Math.round((Number(o.size) || 13) * sc)));
           } else if (s.type === "shape" || (s.type === "tape" && s.mode !== "freeform")) {
             s.x1 = ax + (o.x1 - ax) * sc;
@@ -2642,7 +2792,7 @@
           activeSession.moved = true;
           for (const s of rec.strokes) {
             if (!lassoSel?.ids.has(s.id)) continue;
-            if (s.type === "text" || s.type === "chem") {
+            if (s.type === "text" || s.type === "chem" || s.type === "img") {
               s.x += dx; s.y += dy;
             } else if (s.type === "shape" || (s.type === "tape" && s.mode !== "freeform")) {
               s.x1 += dx; s.y1 += dy; s.x2 += dx; s.y2 += dy;
@@ -2663,8 +2813,26 @@
         const s = activeSession.stroke;
         if (s.type === "shape" || (s.type === "tape" && s.mode !== "freeform")) {
           const pt = zonePoint(zone, e);
-          s.x2 = pt.nx;
-          s.y2 = pt.ny;
+          let tx = pt.nx, ty = pt.ny;
+          // Soft Physics angle snap (0°, 30°, 45°, 60°, 90°, 120°, 135°, 150°, 180°) when Angle Guide is ON
+          if (s.type === "shape" && prefs.shapes.angleGuide !== false && (s.kind === "line" || s.kind === "arrow" || s.kind === "carrow" || s.kind === "darrow")) {
+            const dx = tx - s.x1, dy = ty - s.y1;
+            const len = Math.hypot(dx, dy);
+            if (len > 0.03) {
+              const rawDeg = (Math.atan2(-dy, dx) * 180) / Math.PI; // -180..180
+              const snapTargets = [0, 30, 45, 60, 90, 120, 135, 150, 180, -30, -45, -60, -90, -120, -135, -150, -180];
+              for (const t of snapTargets) {
+                if (Math.abs(rawDeg - t) <= 3.5) {
+                  const rad = (t * Math.PI) / 180;
+                  tx = s.x1 + Math.cos(rad) * len;
+                  ty = s.y1 - Math.sin(rad) * len;
+                  break;
+                }
+              }
+            }
+          }
+          s.x2 = tx;
+          s.y2 = ty;
         } else if (s.straight) {
           const pt = zonePoint(zone, e);
           s.pts = [s.pts[0], [pt.nx, pt.ny, pt.p]];
@@ -3264,6 +3432,7 @@
         </div>
         <div class="sh-ink-pop-sec">
           <label class="sh-ink-toggle-row"><span>Hold-to-snap (Draw &amp; Hold)</span><input type="checkbox" data-s-holdsnap ${prefs.shapes.holdSnap !== false ? "checked" : ""}></label>
+          <label class="sh-ink-toggle-row" style="margin-top:4px"><span>Angle readout &amp; snap (30°/45°/90°)</span><input type="checkbox" data-s-angleguide ${prefs.shapes.angleGuide !== false ? "checked" : ""}></label>
         </div>`;
     } else if (tool === "laser") {
       title = "Laser Pointer";
@@ -3303,6 +3472,7 @@
               <button type="button" class="sh-ink-more-btn" data-more-stamp="numline" style="justify-content:center;padding:6px 4px;font-size:10px" title="Stamp editable Number Line">Num Line</button>
               <button type="button" class="sh-ink-more-btn" data-more-stamp="table" style="justify-content:center;padding:6px 4px;font-size:10px" title="Stamp editable 3×3 Blank Table">Table</button>
             </div>
+            <button type="button" class="sh-ink-more-btn" style="grid-column:1 / -1" data-more-img title="Insert image or diagram (annotate on top)"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg> Insert Image / Diagram</button>
             <button type="button" class="sh-ink-more-btn ${curTool === "chem" ? "on" : ""}" style="grid-column:1 / -1" data-more-chem ${chemClip ? "" : "disabled"}>${ico("chem", 16)} ${chemClip ? `Paste: ${String(chemClip.title || "Structure").slice(0, 22)}` : "Paste Structure (empty)"}</button>
             <button type="button" class="sh-ink-more-btn" style="grid-column:1 / -1" data-more-refresh title="Refresh page"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg> Refresh Page</button>
           </div>
@@ -3532,6 +3702,14 @@
         closePopover();
         location.reload();
       }
+      else if (b.hasAttribute("data-more-img")) {
+        closePopover();
+        const inp = document.createElement("input");
+        inp.type = "file";
+        inp.accept = "image/*";
+        inp.onchange = () => { const f = inp.files?.[0]; if (f) compressAndInsertImageFile(f); };
+        inp.click();
+      }
       else if (b.dataset.moreStamp) {
         const kind = b.dataset.moreStamp;
         const targetKey = lastActiveKey || [...zoneEls.keys()][0];
@@ -3687,6 +3865,7 @@
       else if (t.matches("[data-e-autoret]")) { prefs.eraser.autoReturn = t.checked; savePrefs(); }
       else if (t.matches("[data-lz-glow]")) { prefs.laser.glow = t.checked; savePrefs(); }
       else if (t.matches("[data-s-holdsnap]")) { prefs.shapes.holdSnap = t.checked; savePrefs(); }
+      else if (t.matches("[data-s-angleguide]")) { prefs.shapes.angleGuide = t.checked; savePrefs(); }
     });
   }
 
@@ -4525,6 +4704,20 @@
     }
     renderAllZones();
   }
+
+  // Global clipboard image paste support (Ctrl+V any screenshot onto active canvas!)
+  document.addEventListener("paste", (e) => {
+    const t = e.target;
+    if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
+    if (!zoneEls.size) return;
+    const items = e.clipboardData?.items || [];
+    for (const it of items) {
+      if (it.kind === "file" && String(it.type || "").startsWith("image/")) {
+        const f = it.getAsFile();
+        if (f) { e.preventDefault(); compressAndInsertImageFile(f); return; }
+      }
+    }
+  });
 
   global.StylusInk = {
     mount,
