@@ -4941,6 +4941,13 @@
     renderAllZones();
   }
 
+  // Block browser long-press context menus on any annotation toolbar UI everywhere
+  document.addEventListener("contextmenu", (e) => {
+    if (e.target && e.target.closest && e.target.closest(".sh-ink-bar, .sh-ink-fab, .sh-ink-popover, .sh-ink-lasso-bar, .sh-ink-confirm-modal")) {
+      e.preventDefault();
+    }
+  }, true);
+
   // Global clipboard image paste support (Ctrl+V any screenshot or image URL onto active canvas!)
   // Uses Q-Hub Companion extension for CORS-free image URL fetching when available.
   document.addEventListener("paste", (e) => {

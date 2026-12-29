@@ -4,32 +4,78 @@
   if (window.__qhubYtEmbedBridgeLoaded) return;
   window.__qhubYtEmbedBridgeLoaded = true;
 
-  // Clean YouTube embed CSS: hide title, channel avatar, CC, Share, Watch Later, "More videos" shelf & watermark
-  // Keep ONLY: Volume, Settings gear, and the complete seekbar section (time, chapter, progress bar, fullscreen)
+  // Clean YouTube embed CSS + targeted aria-label/link sweep:
+  // HIDE: title, channel avatar, CC, Share, Watch Later, Copy Link, "More videos" shelf & YouTube watermark
+  // KEEP: Volume/Mute, Settings gear, complete seekbar section (time, chapter, progress bar, fullscreen), center Play
   function injectCleanEmbedCss() {
     if (document.getElementById("qhubYtCleanCss")) return;
     const style = document.createElement("style");
     style.id = "qhubYtCleanCss";
     style.textContent = [
+      // Top-left title & channel avatar + top gradient
       ".ytp-title, .ytp-title-channel, .ytp-title-text, .ytp-title-link, .ytp-gradient-top,",
-      ".ytp-subtitles-button, .ytp-share-button, .ytp-watch-later-button, .ytp-copylink-button,",
-      ".ytp-youtube-button, .ytp-watermark, .iv-branding, .annotation,",
+      ".ytp-show-cards-title, .ytp-paid-content-overlay, .ytp-fullscreen-metadata,",
+      // CC / Subtitles button ONLY
+      ".ytp-subtitles-button, button[aria-label*='Subtitles' i], button[aria-label*='Captions' i],",
+      // Bottom row clutter: Share, Watch Later, Copy link, YouTube logo/watermark
+      ".ytp-share-button, .ytp-watch-later-button, .ytp-copylink-button,",
+      "button[aria-label*='Share' i], button[aria-label*='Watch later' i], button[aria-label*='Copy link' i],",
+      "a[aria-label*='Watch on YouTube' i], a.ytp-youtube-button, .ytp-youtube-button, .ytp-watermark,",
+      ".iv-branding, .annotation, .ytp-menuitem[aria-label*='Copy link' i],",
+      // "More videos" shelf, paused overlay & endscreen cards
       ".ytp-pause-overlay, .ytp-pause-overlay-container, .ytp-scroll-min,",
       ".ytp-embed-related-videos, .ytp-endscreen-content, .ytp-ce-element,",
       ".ytp-cards-teaser, .ytp-cards-button, .ytp-suggested-action,",
-      ".ytp-show-cards-title, .ytp-paid-content-overlay, .ytp-chrome-top .ytp-chrome-top-buttons > :not(.ytp-mute-button):not(.ytp-volume-area):not(.ytp-settings-button):not(.ytp-overflow-button),",
-      ".ytp-chrome-bottom .ytp-youtube-button, .ytp-chrome-bottom .ytp-share-button, .ytp-chrome-bottom .ytp-watch-later-button,",
-      ".ytm-embed-related-videos, .ytp-fullscreen-metadata, .ytp-related-on-error-overlay,",
-      ".ytp-overflow-panel-close, .ytp-menuitem[aria-label*='Copy link'],",
-      "ytm-custom-control .player-controls-top > *:not(.volume-button):not(.settings-button)",
-      "{ display: none !important; opacity: 0 !important; pointer-events: none !important; }"
+      ".ytm-embed-related-videos, .ytp-related-on-error-overlay, [data-qhub-yt-hide='1']",
+      "{ display: none !important; opacity: 0 !important; pointer-events: none !important; }",
+      // Explicitly guarantee Volume, Settings gear, and seekbar stay visible
+      ".ytp-mute-button, .ytp-volume-area, .ytp-volume-panel, .ytp-settings-button,",
+      ".ytp-progress-bar-container, .ytp-time-display, .ytp-chapter-container, .ytp-fullscreen-button",
+      "{ visibility: visible !important; }"
     ].join("\n");
     (document.head || document.documentElement)?.appendChild(style);
   }
+
+  function sweepYtClutter() {
+    // 1. Hide Share / Watch Later / Copy link / Watch on YouTube buttons regardless of class renaming
+    document.querySelectorAll("button, a").forEach((el) => {
+      if (el.dataset.qhubYtHide === "1") return;
+      const aria = (el.getAttribute("aria-label") || el.getAttribute("title") || "").toLowerCase();
+      const href = (el.getAttribute("href") || "").toLowerCase();
+      if (
+        aria.includes("share") ||
+        aria.includes("watch later") ||
+        aria.includes("copy link") ||
+        aria.includes("watch on youtube") ||
+        aria.includes("subtitles") ||
+        aria.includes("captions") ||
+        (el.tagName === "A" && href.includes("youtube.com/watch") && !el.closest(".ytp-settings-menu"))
+      ) {
+        el.dataset.qhubYtHide = "1";
+      }
+    });
+    // 2. Hide "More videos" shelf container
+    document.querySelectorAll("h2, .ytp-pause-overlay-controls-icon, [class*='pause-overlay'], [class*='more-videos']").forEach((el) => {
+      const txt = (el.textContent || "").trim().toLowerCase();
+      if (txt === "more videos" || (el.className && String(el.className).includes("pause-overlay"))) {
+        const box = el.closest(".ytp-pause-overlay, .ytp-scroll-min, .ytp-embed-related-videos") || el;
+        box.dataset.qhubYtHide = "1";
+      }
+    });
+  }
+
   injectCleanEmbedCss();
   if (!document.head) {
-    document.addEventListener("DOMContentLoaded", injectCleanEmbedCss, { once: true });
+    document.addEventListener("DOMContentLoaded", () => {
+      injectCleanEmbedCss();
+      sweepYtClutter();
+    }, { once: true });
+  } else {
+    sweepYtClutter();
   }
+  setTimeout(sweepYtClutter, 500);
+  setTimeout(sweepYtClutter, 1500);
+  setTimeout(sweepYtClutter, 3500);
 
   let desiredRate = 0; // 0 = let YouTube manage rate; >0 = enforce extension speed (up to 4x)
   let applyingRate = false;

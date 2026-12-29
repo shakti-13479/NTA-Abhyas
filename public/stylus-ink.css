@@ -235,6 +235,28 @@ html.sh-pen-hover .sh-ink-zone {
   background: #d97706;
 }
 
+/* Block browser long-press menus & accidental text selection across annotation toolbar UI */
+.sh-ink-bar,
+.sh-ink-bar *,
+.sh-ink-fab,
+.sh-ink-fab *,
+.sh-ink-popover,
+.sh-ink-popover *,
+.sh-ink-lasso-bar,
+.sh-ink-lasso-bar *,
+.sh-ink-confirm-modal,
+.sh-ink-confirm-modal * {
+  user-select: none !important;
+  -webkit-user-select: none !important;
+  -webkit-touch-callout: none !important;
+}
+.sh-ink-popover input[type="text"],
+.sh-ink-popover input[type="search"],
+.sh-ink-popover textarea {
+  user-select: text !important;
+  -webkit-user-select: text !important;
+}
+
 /* ===== Truly Floating Draggable Thin Horizontal Toolbar ===== */
 .sh-ink-bar {
   position: fixed;
