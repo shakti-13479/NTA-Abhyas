@@ -6,6 +6,7 @@
 <title>Lecture Roadmap — Q-Hub</title>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;700;800&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/stylus-ink.css">
+<link rel="stylesheet" href="/stylus-color-picker.css">
 <style>
 :root{--bg:#f5ebd7;--card:#fffaf0;--tan:#f4eddc;--ink:#1e1a17;--muted:#6b6254;--gold:#e0b24a;--shade:#dcc58f;--red:#b3261e;--green:#15803d;--blue:#1d4ed8;--purple:#7e22ce;--teal:#0f766e}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -837,6 +838,8 @@ html.sh-pen-hover .lc-video-ink-zone{pointer-events:auto!important}
         pBody.classList.remove("notes-wide");
       }
     });
+    // Default to "My Notes" tab whenever a lecture video opens!
+    ov.querySelector('[data-side-tab="canvas"]')?.click();
 
     const renderBms = () => {
       const box = ov.querySelector("#lcBmList");
