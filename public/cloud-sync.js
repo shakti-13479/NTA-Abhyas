@@ -58,6 +58,7 @@
     "qhubMemoNeetTrackV1",
     "qhubMemoNeetNpcmDoneV1",
     "qhubNotebooksV1",
+    "qhubMolViewLibV1",
     "qhubTestAttemptsV1",
     // Group 6 — UI Preferences
     "qhubPinnedTabsV1",

@@ -1,0 +1,768 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MolView 2D↔3D — Q-Hub</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;700;800&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f5ebd7;--card:#fffaf0;--tan:#f4eddc;--ink:#1e1a17;--muted:#6b6254;--gold:#e0b24a;--shade:#dcc58f;--red:#b3261e;--blue:#2563eb}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{margin:0;height:100dvh;overflow:hidden;color:var(--ink);font:11.5px/1.4 "Space Mono","Courier New",monospace;background:var(--bg);display:flex;flex-direction:column}
+button,input,select{font:inherit}
+/* Top Command Bar */
+.mv-bar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:5px 9px;background:#27201c;color:#e0b24a;border-bottom:2px solid #e0b24a;flex:none;z-index:20}
+.mv-brand{font:800 12px "Inter",sans-serif;letter-spacing:.04em;white-space:nowrap;margin-right:2px}
+.mv-search{display:flex;align-items:center;gap:4px;flex:1;min-width:170px;max-width:340px;height:28px;padding:0 6px;border:1.5px solid #e0b24a;background:#18140f}
+.mv-search input{flex:1;min-width:0;border:0;background:transparent;color:#f5ebd7;font:700 10.5px "Space Mono",monospace;outline:none}
+.mv-search input::placeholder{color:rgba(245,235,215,.48)}
+.mv-search button{border:0;background:#e0b24a;color:#18140f;font:800 9.5px "Space Mono",monospace;padding:2px 7px;cursor:pointer;height:20px}
+.mv-btn{appearance:none;border:1.5px solid #e0b24a;background:#18140f;color:#e0b24a;height:28px;padding:0 8px;font:800 9.5px "Space Mono",monospace;cursor:pointer;white-space:nowrap;display:inline-flex;align-items:center;gap:4px}
+.mv-btn:hover{background:#e0b24a;color:#18140f}
+.mv-btn.gold{background:#e0b24a;color:#18140f}
+.mv-btn.gold:hover{background:#f5c35e}
+.mv-btn.red{border-color:#ff6b6b;color:#ff8a80}
+.mv-btn.red:hover{background:#b3261e;color:#fff}
+.mv-btn.on{background:#e0b24a;color:#18140f}
+.mv-sel{height:28px;padding:0 6px;border:1.5px solid #e0b24a;background:#18140f;color:#f5ebd7;font:700 10px "Space Mono",monospace;max-width:155px}
+.mv-icon-btn{width:28px;height:28px;padding:0;display:inline-flex;align-items:center;justify-content:center;border:1.5px solid #e0b24a;background:#18140f;color:#e0b24a;cursor:pointer;flex:none}
+.mv-icon-btn:hover{background:#e0b24a;color:#18140f}
+.mv-icon-btn svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2.2}
+/* Main Resizable Split Workspace */
+.mv-main{flex:1;min-height:0;display:flex;position:relative;overflow:hidden}
+.mv-pane{display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden}
+.mv-left{width:48%;min-width:260px;background:#fff;border-right:0}
+.mv-right{flex:1;min-width:260px;background:#111317;position:relative}
+.mv-div{width:8px;flex:none;background:#27201c;border-left:1px solid #e0b24a;border-right:1px solid #e0b24a;cursor:col-resize;display:grid;place-items:center;touch-action:none;user-select:none}
+.mv-div::before{content:"";width:2px;height:36px;border-radius:2px;background:#e0b24a;opacity:.85}
+/* Pane Sub-headers */
+.mv-sub{display:flex;align-items:center;gap:5px;flex-wrap:wrap;padding:4px 8px;background:#f4eddc;border-bottom:2px solid #1e1a17;font-size:9.5px;flex:none}
+.mv-sub.dark{background:#1b1713;border-bottom:1.5px solid rgba(224,178,74,.45);color:#f5ebd7}
+.mv-chip{border:1.5px solid #1e1a17;background:#fffaf0;color:#1e1a17;padding:2px 7px;font:800 9px "Space Mono",monospace;cursor:pointer;white-space:nowrap}
+.mv-chip.on{background:#e0b24a}
+.mv-sub.dark .mv-chip{border-color:rgba(224,178,74,.55);background:#25201b;color:#f5ebd7}
+.mv-sub.dark .mv-chip.on{background:#e0b24a;color:#18140f;border-color:#f5c35e}
+.mv-chip-sel{height:21px;padding:0 4px;border:1.5px solid rgba(224,178,74,.55);background:#25201b;color:#f5ebd7;font:700 9px "Space Mono",monospace}
+/* Left JSME Container */
+.mv-jsme-wrap{flex:1;min-height:0;position:relative;background:#fff;overflow:hidden}
+#jsme_container{width:100%;height:100%}
+.mv-loading{position:absolute;inset:0;display:grid;place-items:center;padding:16px;text-align:center;font:700 11px "Space Mono",monospace;color:#5c4b2c;background:#fffaf0}
+/* Right 3Dmol Container */
+.mv-3d-wrap{flex:1;min-height:0;position:relative;overflow:hidden;background:#111317}
+#mv3d{position:absolute;inset:0;width:100%;height:100%}
+.mv-hud{position:absolute;left:8px;bottom:8px;z-index:12;display:flex;flex-wrap:wrap;gap:5px;pointer-events:none;max-width:calc(100% - 16px)}
+.mv-pill{padding:3px 8px;border:1px solid rgba(224,178,74,.55);background:rgba(24,20,15,.86);color:#f5ebd7;font:700 9.5px "Space Mono",monospace;backdrop-filter:blur(4px);border-radius:4px}
+.mv-pill b{color:#e0b24a}
+.mv-status{position:absolute;top:8px;right:8px;z-index:12;padding:3px 8px;border:1px solid rgba(224,178,74,.45);background:rgba(24,20,15,.84);color:#e0b24a;font:700 9px "Space Mono",monospace;border-radius:4px;pointer-events:none}
+/* Portrait stack */
+@media(max-width:740px){
+  .mv-main{flex-direction:column}
+  .mv-left{width:100%!important;height:50%;min-width:0}
+  .mv-right{width:100%;height:50%;min-width:0}
+  .mv-div{width:100%;height:8px;border-left:0;border-right:0;border-top:1px solid #e0b24a;border-bottom:1px solid #e0b24a;cursor:row-resize}
+  .mv-div::before{width:40px;height:2px}
+}
+/* Modals */
+.mv-ov{position:fixed;inset:0;z-index:200;display:grid;place-items:center;padding:14px;background:rgba(12,10,8,.76);backdrop-filter:blur(5px)}
+.mv-modal{width:100%;max-width:520px;max-height:86dvh;display:flex;flex-direction:column;background:#18140f;border:2px solid #e0b24a;color:#f5ebd7;box-shadow:0 24px 60px rgba(0,0,0,.85);overflow:hidden}
+.mv-modal-hd{padding:10px 14px;border-bottom:1px solid rgba(224,178,74,.35);display:flex;align-items:center;justify-content:space-between;font:800 12px "Space Mono",monospace;color:#e0b24a}
+.mv-modal-bd{padding:14px;overflow:auto;display:flex;flex-direction:column;gap:10px;font-size:11px}
+.mv-kv-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.mv-kv{padding:7px 9px;background:#221d18;border:1px solid rgba(224,178,74,.28);border-radius:4px}
+.mv-kv small{display:block;font-size:8.5px;color:#e0b24a;text-transform:uppercase;margin-bottom:2px}
+.mv-kv b{font-size:11.5px;word-break:break-word}
+.mv-code{padding:7px 9px;background:#120f0b;border:1px solid rgba(224,178,74,.28);color:#fde68a;font:700 10px "Space Mono",monospace;word-break:break-all;border-radius:4px}
+.mv-lib-row{display:flex;align-items:center;gap:8px;padding:8px 10px;background:#221d18;border:1px solid rgba(224,178,74,.32);border-radius:4px}
+.mv-lib-row:hover{border-color:#e0b24a}
+.mv-toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:260;padding:7px 14px;background:#27201c;color:#e0b24a;border:2px solid #e0b24a;font:700 10.5px "Space Mono",monospace;box-shadow:0 8px 24px rgba(0,0,0,.5)}
+</style>
+</head>
+<body>
+<header class="mv-bar">
+  <span class="mv-brand">🧪 MOLVIEW</span>
+  <form class="mv-search" id="mvSearchForm" autocomplete="off">
+    <input type="search" id="mvSearchInp" placeholder="Search PubChem (aspirin, caffeine…)" aria-label="Search molecule">
+    <button type="submit">GO</button>
+  </form>
+  <select class="mv-sel" id="mvPresetSel" title="Quick NEET molecules">
+    <option value="">Presets…</option>
+    <option value="benzene">Benzene</option>
+    <option value="cyclohexane">Cyclohexane</option>
+    <option value="ethanol">Ethanol</option>
+    <option value="acetone">Acetone</option>
+    <option value="acetic acid">Acetic Acid</option>
+    <option value="phenol">Phenol</option>
+    <option value="aniline">Aniline</option>
+    <option value="alanine">L-Alanine</option>
+    <option value="glucose">Glucose</option>
+    <option value="aspirin">Aspirin</option>
+    <option value="caffeine">Caffeine</option>
+    <option value="methane">Methane</option>
+    <option value="water">Water (H₂O)</option>
+    <option value="carbon dioxide">CO₂</option>
+    <option value="sulfuric acid">H₂SO₄</option>
+    <option value="ammonia">Ammonia (NH₃)</option>
+  </select>
+  <button type="button" class="mv-btn gold" id="mvSyncBtn" title="Convert 2D structure to live 3D">2D → 3D</button>
+  <button type="button" class="mv-btn on" id="mvAutoBtn" title="Auto-update 3D after editing 2D">Auto</button>
+  <button type="button" class="mv-btn" id="mvInfoBtn" title="Molecule Information Card">ℹ Info</button>
+  <button type="button" class="mv-btn" id="mvSaveBtn" title="Save to synced library">Save</button>
+  <button type="button" class="mv-btn" id="mvLibBtn" title="Saved Molecules Library">Library</button>
+  <button type="button" class="mv-btn" id="mvStylusBtn" title="Copy structure to StylusHub / Notes clipboard">↗ Stylus</button>
+  <button type="button" class="mv-icon-btn" id="mvMaxBtn" title="Maximize"><svg viewBox="0 0 24 24"><path d="M8 3H3v5M16 3h5v5M3 16v5h5M21 16v5h-5"/></svg></button>
+</header>
+
+<main class="mv-main" id="mvMain">
+  <!-- LEFT: Real JSME 2D Chemical Structure Editor -->
+  <section class="mv-pane mv-left" id="mvLeft">
+    <div class="mv-sub">
+      <b style="margin-right:auto">2D SKETCHER</b>
+      <button type="button" class="mv-chip" id="mvSmilesImp" title="Import SMILES string">SMILES</button>
+      <button type="button" class="mv-chip" id="mvClear2d" title="Clear 2D canvas">Clear</button>
+    </div>
+    <div class="mv-jsme-wrap">
+      <div id="jsme_container"></div>
+      <div class="mv-loading" id="mvJsmeLoad">Loading JSME 2D Chemistry Editor…</div>
+    </div>
+  </section>
+
+  <div class="mv-div" id="mvDiv" title="Drag to resize split view"></div>
+
+  <!-- RIGHT: Real 3Dmol.js Live 3D Viewer -->
+  <section class="mv-pane mv-right" id="mvRight">
+    <div class="mv-sub dark">
+      <select class="mv-chip-sel" id="mvStyleSel" title="3D Model Style">
+        <option value="stick_sphere">Ball &amp; Stick</option>
+        <option value="stick">Stick</option>
+        <option value="sphere">Van der Waals</option>
+        <option value="wire">Wireframe</option>
+        <option value="line">Line</option>
+      </select>
+      <button type="button" class="mv-chip" id="mvSurfBtn" title="Translucent VDW molecular surface">Surface</button>
+      <button type="button" class="mv-chip" id="mvSpinBtn" title="Auto-rotate molecule">Spin</button>
+      <button type="button" class="mv-chip" id="mvLblBtn" title="Show element labels on 3D atoms">Labels</button>
+      <button type="button" class="mv-chip on" id="mvHBtn" title="Show/hide hydrogens">H</button>
+      <select class="mv-chip-sel" id="mvBgSel" title="3D Background">
+        <option value="#111317">Dark</option>
+        <option value="#ffffff">Light</option>
+        <option value="#fffaf0">Cream</option>
+      </select>
+      <button type="button" class="mv-chip" id="mvMeasDist" title="Tap 2 atoms to measure bond length (Å)">Dist Å</button>
+      <button type="button" class="mv-chip" id="mvMeasAng" title="Tap 3 atoms to measure bond angle (°)">Angle °</button>
+      <button type="button" class="mv-chip" id="mvMeasClr" title="Clear measurements" hidden>Clr Meas</button>
+      <button type="button" class="mv-chip" id="mvResetCam" title="Reset 3D camera">Reset</button>
+      <button type="button" class="mv-chip" id="mvPngBtn" title="Download 3D PNG">PNG</button>
+    </div>
+    <div class="mv-3d-wrap">
+      <div id="mv3d"></div>
+      <div class="mv-status" id="mvStatus">Ready</div>
+      <div class="mv-hud" id="mvHud"></div>
+    </div>
+  </section>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/3dmol@2.4.2/build/3Dmol-min.js" defer></script>
+<script>
+(() => {
+  "use strict";
+  // Bridge CloudSync/BackupManager to parent Q-Hub window
+  try { if (!window.CloudSync && parent && parent !== window && parent.CloudSync) window.CloudSync = parent.CloudSync; } catch {}
+  try { if (!window.BackupManager && parent && parent !== window && parent.BackupManager) window.BackupManager = parent.BackupManager; } catch {}
+
+  const LIB_KEY = "qhubMolViewLibV1";
+  const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const toast = msg => {
+    document.querySelector(".mv-toast")?.remove();
+    const el = document.createElement("div");
+    el.className = "mv-toast";
+    el.textContent = msg;
+    document.body.appendChild(el);
+    setTimeout(() => el.remove(), 2200);
+  };
+  const setStatus = msg => { const el = document.getElementById("mvStatus"); if (el) el.textContent = msg; };
+
+  let jsmeApplet = null;
+  let viewer = null;
+  let curModel = null;
+  let curSurface = null;
+  let autoSync = true;
+  let autoTimer = null;
+  let suppressJsmeCb = false;
+  let maximized = false;
+
+  // Current molecule metadata
+  let curMol = {
+    name: "Benzene",
+    smiles: "c1ccccc1",
+    formula: "C6H6",
+    mw: "78.11",
+    iupac: "benzene",
+    cid: 241,
+    inchi: "",
+    xlogp: "",
+    hbd: "",
+    hba: "",
+    mol2d: "",
+    sdf3d: ""
+  };
+
+  // 3D display prefs
+  const viewState = {
+    style: "stick_sphere",
+    surface: false,
+    spin: false,
+    labels: false,
+    showH: true,
+    bg: "#111317",
+    measureMode: "", // "" | "dist" | "ang"
+    pickedAtoms: []
+  };
+
+  // Built-in offline fallback benzene SDF (2D & 3D) so screen is never empty!
+  const BENZENE_MOL2D = `Benzene
+  QHub
+
+  6  6  0  0  0  0  0  0  0  0999 V2000
+    0.0000    1.4000    0.0000 C   0  0  0  0  0  0  0  0  0  0  0  0
+    1.2124    0.7000    0.0000 C   0  0  0  0  0  0  0  0  0  0  0  0
+    1.2124   -0.7000    0.0000 C   0  0  0  0  0  0  0  0  0  0  0  0
+    0.0000   -1.4000    0.0000 C   0  0  0  0  0  0  0  0  0  0  0  0
+   -1.2124   -0.7000    0.0000 C   0  0  0  0  0  0  0  0  0  0  0  0
+   -1.2124    0.7000    0.0000 C   0  0  0  0  0  0  0  0  0  0  0  0
+  1  2  2  0  0  0  0
+  2  3  1  0  0  0  0
+  3  4  2  0  0  0  0
+  4  5  1  0  0  0  0
+  5  6  2  0  0  0  0
+  6  1  1  0  0  0  0
+M  END`;
+
+  function loadLib() {
+    try { const a = JSON.parse(localStorage.getItem(LIB_KEY) || "[]"); return Array.isArray(a) ? a : []; } catch { return []; }
+  }
+  function saveLib(arr) {
+    try {
+      localStorage.setItem(LIB_KEY, JSON.stringify(arr));
+      try { (window.CloudSync || parent.CloudSync)?.schedulePush?.(LIB_KEY); } catch {}
+      try { (window.BackupManager || parent.BackupManager)?.markDirty?.(); } catch {}
+    } catch {}
+  }
+
+  // ===== 3Dmol Viewer Setup =====
+  function ensureViewer() {
+    if (viewer) return viewer;
+    if (!window.$3Dmol) return null;
+    const host = document.getElementById("mv3d");
+    viewer = window.$3Dmol.createViewer(host, { backgroundColor: viewState.bg, antialias: true });
+    return viewer;
+  }
+
+  function applyStyle3D() {
+    const v = ensureViewer();
+    if (!v) return;
+    v.setBackgroundColor(viewState.bg);
+    const wrap3d = document.querySelector(".mv-3d-wrap");
+    if (wrap3d) wrap3d.style.background = viewState.bg;
+    if (!curModel) { v.render(); return; }
+    const hideSel = viewState.showH ? {} : { elem: "H" };
+    v.setStyle({}, {});
+    const target = viewState.showH ? {} : { not: { elem: "H" } };
+    if (viewState.style === "stick_sphere") {
+      v.setStyle(target, { stick: { radius: 0.14, colorscheme: "Jmol" }, sphere: { scale: 0.28, colorscheme: "Jmol" } });
+    } else if (viewState.style === "stick") {
+      v.setStyle(target, { stick: { radius: 0.18, colorscheme: "Jmol" } });
+    } else if (viewState.style === "sphere") {
+      v.setStyle(target, { sphere: { colorscheme: "Jmol" } });
+    } else if (viewState.style === "wire") {
+      v.setStyle(target, { stick: { radius: 0.05, colorscheme: "Jmol" } });
+    } else if (viewState.style === "line") {
+      v.setStyle(target, { line: { linewidth: 2.2, colorscheme: "Jmol" } });
+    }
+    if (!viewState.showH) v.setStyle(hideSel, {});
+
+    // Labels
+    v.removeAllLabels();
+    if (viewState.labels) {
+      const atoms = curModel.selectedAtoms(target);
+      for (const a of atoms) {
+        v.addLabel(a.elem, { position: a, fontSize: 11, fontColor: "#f5ebd7", backgroundColor: "rgba(24,20,15,0.72)", backgroundOpacity: 0.72, showBackground: true, inFront: true });
+      }
+    }
+
+    // Molecular Surface
+    if (curSurface) { try { v.removeSurface(curSurface); } catch {} curSurface = null; }
+    if (viewState.surface) {
+      try {
+        curSurface = v.addSurface(window.$3Dmol.SurfaceType.VDW, { opacity: 0.52, colorscheme: "Jmol" }, target);
+      } catch {}
+    }
+
+    // Click handler for interactive 3D Distance (Å) & Angle (°) measurements
+    v.setClickable({}, true, (atom) => {
+      if (!viewState.measureMode || !atom) return;
+      viewState.pickedAtoms.push(atom);
+      document.getElementById("mvMeasClr").hidden = false;
+      if (viewState.measureMode === "dist" && viewState.pickedAtoms.length === 2) {
+        const [a, b] = viewState.pickedAtoms;
+        const d = Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+        const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2, mz = (a.z + b.z) / 2;
+        v.addCylinder({ start: a, end: b, radius: 0.04, color: "#e0b24a", dashed: true });
+        v.addLabel(`${d.toFixed(2)} Å`, { position: { x: mx, y: my, z: mz }, fontSize: 12, fontColor: "#18140f", backgroundColor: "#e0b24a", backgroundOpacity: 0.95, inFront: true });
+        toast(`Distance (${a.elem}–${b.elem}): ${d.toFixed(2)} Å`);
+        viewState.pickedAtoms = [];
+      } else if (viewState.measureMode === "ang" && viewState.pickedAtoms.length === 3) {
+        const [a, b, c] = viewState.pickedAtoms;
+        const v1 = [a.x - b.x, a.y - b.y, a.z - b.z];
+        const v2 = [c.x - b.x, c.y - b.y, c.z - b.z];
+        const dot = v1[0] * v2[0] + v1[1] * v2[1] + v1[2] * v2[2];
+        const m1 = Math.hypot(...v1) || 1, m2 = Math.hypot(...v2) || 1;
+        const deg = Math.acos(Math.max(-1, Math.min(1, dot / (m1 * m2)))) * 180 / Math.PI;
+        v.addLabel(`${deg.toFixed(1)}°`, { position: { x: b.x, y: b.y, z: b.z }, fontSize: 12, fontColor: "#18140f", backgroundColor: "#fde047", backgroundOpacity: 0.95, inFront: true });
+        toast(`Angle (${a.elem}–${b.elem}–${c.elem}): ${deg.toFixed(1)}°`);
+        viewState.pickedAtoms = [];
+      } else {
+        const need = viewState.measureMode === "dist" ? 2 : 3;
+        toast(`Picked ${atom.elem} (${viewState.pickedAtoms.length}/${need})`);
+      }
+      v.render();
+    });
+
+    v.spin(viewState.spin ? "y" : false, 0.8);
+    v.render();
+    updateHud();
+  }
+
+  function updateHud() {
+    const hud = document.getElementById("mvHud");
+    if (!hud) return;
+    hud.innerHTML = [
+      curMol.name ? `<span class="mv-pill"><b>${esc(curMol.name)}</b></span>` : "",
+      curMol.formula ? `<span class="mv-pill">${esc(curMol.formula)}</span>` : "",
+      curMol.mw ? `<span class="mv-pill">${esc(curMol.mw)} g/mol</span>` : "",
+      curMol.cid ? `<span class="mv-pill">CID ${esc(curMol.cid)}</span>` : ""
+    ].join("");
+  }
+
+  function renderSdfIn3D(sdf, resetView = true) {
+    if (!sdf) return;
+    curMol.sdf3d = sdf;
+    const v = ensureViewer();
+    if (!v) { setStatus("Loading 3D…"); return; }
+    v.clear();
+    curSurface = null;
+    try {
+      v.resize();
+      curModel = v.addModel(sdf, "sdf");
+    } catch {
+      try { curModel = v.addModel(sdf, "mol"); } catch { setStatus("3D parse err"); return; }
+    }
+    applyStyle3D();
+    if (resetView) v.zoomTo();
+    v.render();
+  }
+
+  // ===== Offline 2D→3D Fallback (always renders custom sketches!) =====
+  function mol2dToBasic3d(molText) {
+    if (!molText) return "";
+    // Gently adds alternating subtle Z puckering to rings/chains so it looks genuinely 3D offline
+    const lines = molText.split(/\r?\n/);
+    if (lines.length < 5) return molText;
+    const countLine = lines[3] || "";
+    const nAtoms = parseInt(countLine.slice(0, 3), 10) || 0;
+    if (!nAtoms) return molText;
+    const out = lines.slice();
+    for (let i = 0; i < nAtoms && (4 + i) < out.length; i++) {
+      const ln = out[4 + i];
+      if (ln.length < 34) continue;
+      const z = ((i % 2 === 0 ? 1 : -1) * 0.22).toFixed(4).padStart(10, " ");
+      out[4 + i] = ln.slice(0, 20) + z + ln.slice(30);
+    }
+    return out.join("\n");
+  }
+
+  // ===== PubChem API Helpers =====
+  async function convertSmilesTo3D(smiles, fallbackMol) {
+    if (!smiles) {
+      if (fallbackMol) renderSdfIn3D(mol2dToBasic3d(fallbackMol));
+      return;
+    }
+    setStatus("Syncing 3D…");
+    try {
+      const url3d = `https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/smiles/${encodeURIComponent(smiles)}/SDF?record_type=3d`;
+      const r3 = await fetch(url3d);
+      if (r3.ok) {
+        const sdf = await r3.text();
+        curMol.sdf3d = sdf;
+        curMol.smiles = smiles;
+        renderSdfIn3D(sdf);
+        // Fetch live properties in background
+        fetch(`https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/smiles/${encodeURIComponent(smiles)}/property/MolecularFormula,MolecularWeight,IUPACName,InChI,XLogP,HBondDonorCount,HBondAcceptorCount/JSON`)
+          .then(r => r.ok ? r.json() : null)
+          .then(j => {
+            const p = j?.PropertyTable?.Properties?.[0];
+            if (!p) return;
+            curMol.cid = p.CID || "";
+            curMol.formula = p.MolecularFormula || "";
+            curMol.mw = p.MolecularWeight ? Number(p.MolecularWeight).toFixed(2) : "";
+            curMol.iupac = p.IUPACName || "";
+            curMol.inchi = p.InChI || "";
+            curMol.xlogp = p.XLogP ?? "";
+            curMol.hbd = p.HBondDonorCount ?? "";
+            curMol.hba = p.HBondAcceptorCount ?? "";
+            if (!curMol.name || curMol.name === "Custom Structure") curMol.name = p.IUPACName || p.MolecularFormula || "Molecule";
+            updateHud();
+          }).catch(() => {});
+        setStatus("Live 3D (PubChem)");
+        return;
+      }
+    } catch {}
+    // Fallback: smooth offline 3D lift of the 2D MOL
+    if (fallbackMol) {
+      curMol.sdf3d = mol2dToBasic3d(fallbackMol);
+      curMol.smiles = smiles;
+      renderSdfIn3D(curMol.sdf3d);
+      setStatus("3D (Offline Est.)");
+    } else {
+      setStatus("3D unavailable");
+    }
+  }
+
+  async function searchPubChem(query) {
+    const q = String(query || "").trim();
+    if (!q) return;
+    setStatus(`Searching "${q}"…`);
+    const isCid = /^\d+$/.test(q);
+    const base = isCid
+      ? `https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/cid/${q}`
+      : `https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/name/${encodeURIComponent(q)}`;
+    try {
+      const [pRes, s2Res, s3Res] = await Promise.all([
+        fetch(`${base}/property/MolecularFormula,MolecularWeight,CanonicalSMILES,IUPACName,InChI,XLogP,HBondDonorCount,HBondAcceptorCount/JSON`),
+        fetch(`${base}/SDF?record_type=2d`),
+        fetch(`${base}/SDF?record_type=3d`)
+      ]);
+      if (!pRes.ok) { toast(`Not found: ${q}`); setStatus("Not found"); return; }
+      const pJson = await pRes.json();
+      const prop = pJson?.PropertyTable?.Properties?.[0] || {};
+      const mol2d = s2Res.ok ? await s2Res.text() : "";
+      const sdf3d = s3Res.ok ? await s3Res.text() : mol2dToBasic3d(mol2d);
+      curMol = {
+        name: q.charAt(0).toUpperCase() + q.slice(1),
+        smiles: prop.CanonicalSMILES || "",
+        formula: prop.MolecularFormula || "",
+        mw: prop.MolecularWeight ? Number(prop.MolecularWeight).toFixed(2) : "",
+        iupac: prop.IUPACName || "",
+        cid: prop.CID || "",
+        inchi: prop.InChI || "",
+        xlogp: prop.XLogP ?? "",
+        hbd: prop.HBondDonorCount ?? "",
+        hba: prop.HBondAcceptorCount ?? "",
+        mol2d,
+        sdf3d
+      };
+      if (jsmeApplet && mol2d) {
+        suppressJsmeCb = true;
+        try { jsmeApplet.readMolFile(mol2d); } catch {}
+        setTimeout(() => { suppressJsmeCb = false; }, 160);
+      }
+      renderSdfIn3D(sdf3d);
+      setStatus(`Loaded ${curMol.formula || q}`);
+      toast(`Loaded ${curMol.name}`);
+    } catch {
+      toast("PubChem lookup failed (check connection).");
+      setStatus("Offline");
+    }
+  }
+
+  function sync2dTo3d() {
+    if (!jsmeApplet) return;
+    let smiles = "", mol = "";
+    try { smiles = jsmeApplet.smiles() || ""; } catch {}
+    try { mol = jsmeApplet.molFile() || ""; } catch {}
+    curMol.mol2d = mol;
+    if (!smiles && !mol.trim()) { toast("Draw a structure first."); return; }
+    curMol.name = "Custom Structure";
+    curMol.cid = "";
+    convertSmilesTo3D(smiles, mol);
+  }
+
+  // ===== JSME Callback (global required by JSME) =====
+  window.jsmeOnLoad = () => {
+    const loadEl = document.getElementById("mvJsmeLoad");
+    if (loadEl) loadEl.remove();
+    const wrap = document.querySelector(".mv-jsme-wrap");
+    const w = Math.max(240, wrap?.clientWidth || 420);
+    const h = Math.max(240, wrap?.clientHeight || 420);
+    try {
+      jsmeApplet = new window.JSApplet.JSME("jsme_container", `${w}px`, `${h}px`, {
+        options: "oldlook,star,nozoom,useopenchemlib"
+      });
+      jsmeApplet.setCallBack("AfterStructureModified", () => {
+        if (suppressJsmeCb || !autoSync) return;
+        if (autoTimer) clearTimeout(autoTimer);
+        autoTimer = setTimeout(() => { sync2dTo3d(); }, 650);
+      });
+      // Load initial Benzene immediately
+      suppressJsmeCb = true;
+      jsmeApplet.readMolFile(BENZENE_MOL2D);
+      setTimeout(() => { suppressJsmeCb = false; }, 200);
+      convertSmilesTo3D("c1ccccc1", BENZENE_MOL2D);
+    } catch (e) {
+      if (wrap) wrap.innerHTML = `<div class="mv-loading">JSME failed to initialize: ${esc(e?.message || e)}</div>`;
+    }
+  };
+
+  // Load JSME script dynamically
+  const js = document.createElement("script");
+  js.src = "https://jsme-editor.github.io/dist/jsme/jsme.nocache.js";
+  js.async = true;
+  js.onerror = () => {
+    const loadEl = document.getElementById("mvJsmeLoad");
+    if (loadEl) loadEl.textContent = "Could not load JSME CDN (check internet). 3D presets still work!";
+  };
+  document.head.appendChild(js);
+
+  // Resize JSME cleanly when split divider drags or window resizes
+  let rszTimer = 0;
+  function fitPanes() {
+    if (rszTimer) clearTimeout(rszTimer);
+    rszTimer = setTimeout(() => {
+      const wrap = document.querySelector(".mv-jsme-wrap");
+      if (jsmeApplet && wrap) {
+        try { jsmeApplet.setSize(`${Math.max(200, wrap.clientWidth)}px`, `${Math.max(200, wrap.clientHeight)}px`); } catch {}
+      }
+      if (viewer) { try { viewer.resize(); viewer.render(); } catch {} }
+    }, 60);
+  }
+  window.addEventListener("resize", fitPanes);
+
+  // Draggable split divider
+  (() => {
+    const div = document.getElementById("mvDiv");
+    const left = document.getElementById("mvLeft");
+    const main = document.getElementById("mvMain");
+    let drag = null;
+    div.addEventListener("pointerdown", e => {
+      e.preventDefault();
+      drag = { id: e.pointerId };
+      try { div.setPointerCapture(e.pointerId); } catch {}
+    });
+    div.addEventListener("pointermove", e => {
+      if (!drag || e.pointerId !== drag.id) return;
+      const r = main.getBoundingClientRect();
+      if (window.innerWidth <= 740) {
+        const pct = Math.max(22, Math.min(78, ((e.clientY - r.top) / Math.max(1, r.height)) * 100));
+        left.style.height = pct + "%";
+      } else {
+        const pct = Math.max(22, Math.min(78, ((e.clientX - r.left) / Math.max(1, r.width)) * 100));
+        left.style.width = pct + "%";
+      }
+      fitPanes();
+    });
+    const end = e => { if (!drag || e.pointerId !== drag.id) return; drag = null; fitPanes(); };
+    div.addEventListener("pointerup", end);
+    div.addEventListener("pointercancel", end);
+  })();
+
+  // ===== Info Modal =====
+  function openInfoModal() {
+    document.getElementById("mvInfoModal")?.remove();
+    const ov = document.createElement("div");
+    ov.id = "mvInfoModal";
+    ov.className = "mv-ov";
+    ov.innerHTML = `<div class="mv-modal" role="dialog" aria-modal="true">
+      <div class="mv-modal-hd"><span>ℹ MOLECULE INFO · ${esc(curMol.name || "Molecule")}</span><button type="button" class="mv-btn red" id="mvInfoX" style="height:24px">×</button></div>
+      <div class="mv-modal-bd">
+        <div class="mv-kv-grid">
+          <div class="mv-kv"><small>Formula</small><b>${esc(curMol.formula || "—")}</b></div>
+          <div class="mv-kv"><small>Mol. Weight</small><b>${curMol.mw ? esc(curMol.mw) + " g/mol" : "—"}</b></div>
+          <div class="mv-kv"><small>PubChem CID</small><b>${esc(curMol.cid || "—")}</b></div>
+          <div class="mv-kv"><small>XLogP</small><b>${curMol.xlogp !== "" ? esc(curMol.xlogp) : "—"}</b></div>
+          <div class="mv-kv"><small>H-Bond Donors</small><b>${curMol.hbd !== "" ? esc(curMol.hbd) : "—"}</b></div>
+          <div class="mv-kv"><small>H-Bond Acceptors</small><b>${curMol.hba !== "" ? esc(curMol.hba) : "—"}</b></div>
+        </div>
+        <div><div style="font-size:9px;color:#e0b24a;margin-bottom:3px">IUPAC NAME</div><div class="mv-code">${esc(curMol.iupac || "—")}</div></div>
+        <div><div style="font-size:9px;color:#e0b24a;margin-bottom:3px">SMILES</div><div class="mv-code" id="mvInfoSmiles">${esc(curMol.smiles || "—")}</div></div>
+        ${curMol.inchi ? `<div><div style="font-size:9px;color:#e0b24a;margin-bottom:3px">InChI</div><div class="mv-code">${esc(curMol.inchi)}</div></div>` : ""}
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px">
+          <button type="button" class="mv-btn gold" id="mvCopySmiles">Copy SMILES</button>
+          <button type="button" class="mv-btn" id="mvDlMol">⬇ Export MOL</button>
+          <button type="button" class="mv-btn" id="mvDlSdf">⬇ Export 3D SDF</button>
+        </div>
+      </div>
+    </div>`;
+    document.body.appendChild(ov);
+    ov.onclick = e => { if (e.target === ov) ov.remove(); };
+    ov.querySelector("#mvInfoX").onclick = () => ov.remove();
+    ov.querySelector("#mvCopySmiles").onclick = () => {
+      navigator.clipboard?.writeText(curMol.smiles || "").then(() => toast("Copied SMILES!"));
+    };
+    const dl = (txt, name) => {
+      if (!txt) { toast("Nothing to export."); return; }
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([txt], { type: "text/plain" }));
+      a.download = name;
+      a.click();
+    };
+    ov.querySelector("#mvDlMol").onclick = () => dl(curMol.mol2d || (jsmeApplet?.molFile?.() || ""), `${(curMol.name || "molecule").replace(/\W+/g, "_")}.mol`);
+    ov.querySelector("#mvDlSdf").onclick = () => dl(curMol.sdf3d || "", `${(curMol.name || "molecule").replace(/\W+/g, "_")}_3d.sdf`);
+  }
+
+  // ===== Synced Library Modal =====
+  function openLibModal() {
+    document.getElementById("mvLibModal")?.remove();
+    const ov = document.createElement("div");
+    ov.id = "mvLibModal";
+    ov.className = "mv-ov";
+    const draw = () => {
+      const lib = loadLib();
+      ov.innerHTML = `<div class="mv-modal" role="dialog" aria-modal="true">
+        <div class="mv-modal-hd"><span>📚 SAVED MOLECULES (${lib.length})</span><button type="button" class="mv-btn red" id="mvLibX" style="height:24px">×</button></div>
+        <div class="mv-modal-bd">
+          ${lib.length ? lib.map((m, i) => `<div class="mv-lib-row">
+            <div style="flex:1;min-width:0">
+              <div style="font:800 11.5px Inter,sans-serif;color:#f5ebd7">${esc(m.name)}</div>
+              <div style="font-size:9px;color:#e0b24a">${esc(m.formula || m.smiles || "")}${m.mw ? " · " + esc(m.mw) + " g/mol" : ""}</div>
+            </div>
+            <button type="button" class="mv-btn gold" data-mv-load="${i}" style="height:24px">Load</button>
+            <button type="button" class="mv-btn red" data-mv-del="${i}" style="height:24px">×</button>
+          </div>`).join("") : `<div style="text-align:center;padding:24px;opacity:.65">No saved molecules yet — click <b>Save</b> in the top bar!</div>`}
+        </div>
+      </div>`;
+      ov.onclick = e => { if (e.target === ov) ov.remove(); };
+      ov.querySelector("#mvLibX").onclick = () => ov.remove();
+      ov.querySelectorAll("[data-mv-load]").forEach(b => b.onclick = () => {
+        const m = loadLib()[Number(b.dataset.mvLoad)];
+        if (!m) return;
+        curMol = { ...m };
+        if (jsmeApplet && m.mol2d) {
+          suppressJsmeCb = true;
+          try { jsmeApplet.readMolFile(m.mol2d); } catch {}
+          setTimeout(() => { suppressJsmeCb = false; }, 160);
+        }
+        if (m.sdf3d) renderSdfIn3D(m.sdf3d);
+        else convertSmilesTo3D(m.smiles, m.mol2d);
+        ov.remove();
+        toast(`Loaded ${m.name}`);
+      });
+      ov.querySelectorAll("[data-mv-del]").forEach(b => b.onclick = () => {
+        const next = loadLib();
+        next.splice(Number(b.dataset.mvDel), 1);
+        saveLib(next);
+        draw();
+      });
+    };
+    document.body.appendChild(ov);
+    draw();
+  }
+
+  // ===== Wire All Controls =====
+  document.getElementById("mvSearchForm").onsubmit = e => {
+    e.preventDefault();
+    searchPubChem(document.getElementById("mvSearchInp").value);
+  };
+  document.getElementById("mvPresetSel").onchange = e => {
+    if (!e.target.value) return;
+    searchPubChem(e.target.value);
+    e.target.value = "";
+  };
+  document.getElementById("mvSyncBtn").onclick = sync2dTo3d;
+  document.getElementById("mvAutoBtn").onclick = e => {
+    autoSync = !autoSync;
+    e.currentTarget.classList.toggle("on", autoSync);
+    toast(autoSync ? "Auto 2D→3D ON" : "Auto 2D→3D OFF");
+  };
+  document.getElementById("mvInfoBtn").onclick = openInfoModal;
+  document.getElementById("mvLibBtn").onclick = openLibModal;
+  document.getElementById("mvSaveBtn").onclick = () => {
+    const mol2d = curMol.mol2d || (jsmeApplet?.molFile?.() || "");
+    const smiles = curMol.smiles || (jsmeApplet?.smiles?.() || "");
+    if (!mol2d && !smiles) { toast("Nothing to save."); return; }
+    const name = prompt("Save molecule as:", curMol.name || curMol.formula || "Molecule");
+    if (!name || !name.trim()) return;
+    const lib = loadLib();
+    lib.unshift({ ...curMol, name: name.trim(), smiles, mol2d, savedAt: Date.now() });
+    saveLib(lib.slice(0, 120));
+    toast(`✓ Saved "${name.trim()}" (synced)`);
+  };
+  document.getElementById("mvStylusBtn").onclick = () => {
+    try {
+      const png = viewer?.pngURI?.() || "";
+      localStorage.setItem("qhubChemClipboardV1", JSON.stringify({
+        title: curMol.name || curMol.formula || "Molecule",
+        smiles: curMol.smiles || "",
+        formula: curMol.formula || "",
+        png,
+        copiedAt: Date.now()
+      }));
+      toast("✓ Sent to StylusHub & Notes (More Tools → Paste Structure)");
+    } catch { toast("Could not copy structure."); }
+  };
+  document.getElementById("mvMaxBtn").onclick = () => {
+    maximized = !maximized;
+    try { parent.postMessage({ type: "MOLVIEW_SET_MAXIMIZED", maximized }, location.origin); } catch {}
+    fitPanes();
+  };
+  document.getElementById("mvClear2d").onclick = () => {
+    try { jsmeApplet?.reset?.(); } catch {}
+    if (viewer) { viewer.clear(); viewer.render(); }
+    curMol = { name: "", smiles: "", formula: "", mw: "", iupac: "", cid: "", inchi: "", xlogp: "", hbd: "", hba: "", mol2d: "", sdf3d: "" };
+    updateHud();
+    setStatus("Cleared");
+  };
+  document.getElementById("mvSmilesImp").onclick = () => {
+    const s = prompt("Paste SMILES string (e.g. CC(=O)OC1=CC=CC=C1C(=O)O):", curMol.smiles || "");
+    if (!s || !s.trim()) return;
+    curMol.name = "SMILES Structure";
+    convertSmilesTo3D(s.trim(), "");
+  };
+
+  // 3D Toolbar wiring
+  document.getElementById("mvStyleSel").onchange = e => { viewState.style = e.target.value; applyStyle3D(); };
+  document.getElementById("mvBgSel").onchange = e => { viewState.bg = e.target.value; applyStyle3D(); };
+  document.getElementById("mvSurfBtn").onclick = e => { viewState.surface = !viewState.surface; e.currentTarget.classList.toggle("on", viewState.surface); applyStyle3D(); };
+  document.getElementById("mvSpinBtn").onclick = e => { viewState.spin = !viewState.spin; e.currentTarget.classList.toggle("on", viewState.spin); applyStyle3D(); };
+  document.getElementById("mvLblBtn").onclick = e => { viewState.labels = !viewState.labels; e.currentTarget.classList.toggle("on", viewState.labels); applyStyle3D(); };
+  document.getElementById("mvHBtn").onclick = e => { viewState.showH = !viewState.showH; e.currentTarget.classList.toggle("on", viewState.showH); applyStyle3D(); };
+  document.getElementById("mvResetCam").onclick = () => { if (viewer) { viewer.zoomTo(); viewer.render(); } };
+  document.getElementById("mvPngBtn").onclick = () => {
+    try {
+      const uri = viewer?.pngURI?.();
+      if (!uri) { toast("No 3D view yet."); return; }
+      const a = document.createElement("a");
+      a.href = uri;
+      a.download = `${(curMol.name || "molecule").replace(/\W+/g, "_")}_3d.png`;
+      a.click();
+    } catch { toast("PNG export failed."); }
+  };
+  const setMeas = mode => {
+    viewState.measureMode = viewState.measureMode === mode ? "" : mode;
+    viewState.pickedAtoms = [];
+    document.getElementById("mvMeasDist").classList.toggle("on", viewState.measureMode === "dist");
+    document.getElementById("mvMeasAng").classList.toggle("on", viewState.measureMode === "ang");
+    toast(viewState.measureMode === "dist" ? "Tap 2 atoms in 3D to measure distance" : (viewState.measureMode === "ang" ? "Tap 3 atoms in 3D to measure angle" : "Measure mode off"));
+  };
+  document.getElementById("mvMeasDist").onclick = () => setMeas("dist");
+  document.getElementById("mvMeasAng").onclick = () => setMeas("ang");
+  document.getElementById("mvMeasClr").onclick = () => {
+    viewState.pickedAtoms = [];
+    document.getElementById("mvMeasClr").hidden = true;
+    if (viewer && curMol.sdf3d) renderSdfIn3D(curMol.sdf3d, false);
+  };
+
+  // Ensure 3Dmol renders even if it finishes loading after PubChem / JSME
+  const wait3d = setInterval(() => {
+    if (window.$3Dmol) {
+      clearInterval(wait3d);
+      if (curMol.sdf3d && !curModel) {
+        renderSdfIn3D(curMol.sdf3d);
+        setStatus("Live 3D (PubChem)");
+      }
+    }
+  }, 150);
+  setTimeout(() => clearInterval(wait3d), 15000);
+})();
+</script>
+</body>
+</html>
