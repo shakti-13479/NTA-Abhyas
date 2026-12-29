@@ -691,9 +691,11 @@ button,input,select,textarea{font:inherit}
         canvasPane.style.display = "block";
         pBody.classList.add("notes-wide");
         if (!canvasPane.querySelector("iframe")) {
-          const nbId = `lec_${String(chapterId || videoId).replace(/[^a-zA-Z0-9_-]/g, "_")}`;
+          const cid = String(chapterId || "");
+          const nbId = `lec_${String(cid || videoId).replace(/[^a-zA-Z0-9_-]/g, "_")}`;
           const nbTitle = String(title || "Lecture Notes").split(" — ")[0].trim() || "Lecture Notes";
-          const src = `/notebooks.html?embed=1&open=${encodeURIComponent(nbId)}&title=${encodeURIComponent(nbTitle)}&tex=white`;
+          const subj = cid.startsWith("p") ? "Physics" : (cid.startsWith("c") ? "Chemistry" : (cid.startsWith("b") ? "Biology" : ""));
+          const src = `/notebooks.html?embed=1&open=${encodeURIComponent(nbId)}&title=${encodeURIComponent(nbTitle)}&tex=white${subj ? `&subj=${encodeURIComponent(subj)}` : ""}`;
           canvasPane.innerHTML = `<iframe class="lc-side-notes-frame" src="${src}" title="Lecture Notes Canvas" allow="fullscreen" allowfullscreen></iframe>`;
         }
       } else {

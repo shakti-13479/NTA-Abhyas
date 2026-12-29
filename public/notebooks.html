@@ -223,8 +223,9 @@ button,input,select{font:inherit}
   }
 
   let state = {
-    view: "grid", // "grid" | "editor"
+    view: "grid", // "grid" | "yt-grid" | "editor"
     filterTex: "all",
+    ytSubj: "all",
     search: "",
     activeId: "",
     pageIdx: 0,
@@ -232,6 +233,24 @@ button,input,select{font:inherit}
     nextPageTex: "ruled",
     maximized: false
   };
+
+  function isLectureNote(b) {
+    if (!b) return false;
+    return String(b.id || "").startsWith("lec_") || (Array.isArray(b.tags) && b.tags.some(t => String(t).toLowerCase() === "lectures"));
+  }
+  function getLectureSubject(b) {
+    if (!b) return "";
+    if (b.subject) return String(b.subject);
+    const id = String(b.id || "");
+    if (id.startsWith("lec_p")) return "Physics";
+    if (id.startsWith("lec_c")) return "Chemistry";
+    if (id.startsWith("lec_b")) return "Biology";
+    const t = Array.isArray(b.tags) ? b.tags.map(x => String(x).toLowerCase()) : [];
+    if (t.includes("physics")) return "Physics";
+    if (t.includes("chemistry")) return "Chemistry";
+    if (t.includes("biology")) return "Biology";
+    return "Other";
+  }
 
   function getActive() { return loadBooks().find(b => b.id === state.activeId) || null; }
   function updateActive(patch) {
@@ -485,12 +504,20 @@ button,input,select{font:inherit}
   function renderGrid() {
     document.body.classList.remove("nb-in-editor");
     try { window.StylusInk?.unmount?.(); } catch {}
-    state.view = "grid";
+    const isYt = state.view === "yt-grid";
+    if (!isYt) state.view = "grid";
     const root = document.getElementById("nbRoot");
-    const books = loadBooks();
+    const allBooks = loadBooks();
+    // Strictly keep YouTube Lecture notes OUT of the main personal Notes grid!
+    const books = allBooks.filter(b => isYt ? isLectureNote(b) : !isLectureNote(b));
+    const ytCount = allBooks.filter(isLectureNote).length;
     const q = state.search.trim().toLowerCase();
     const filtered = books.filter(b => {
-      if (state.filterTex !== "all" && getPageTex(b, 0) !== state.filterTex && b.texture !== state.filterTex) return false;
+      if (isYt) {
+        if (state.ytSubj !== "all" && getLectureSubject(b) !== state.ytSubj) return false;
+      } else {
+        if (state.filterTex !== "all" && getPageTex(b, 0) !== state.filterTex && b.texture !== state.filterTex) return false;
+      }
       if (q) {
         const inTitle = String(b.title || "").toLowerCase().includes(q);
         const inTags = Array.isArray(b.tags) && b.tags.some(t => String(t || "").toLowerCase().includes(q));
@@ -498,19 +525,27 @@ button,input,select{font:inherit}
       }
       return true;
     });
-    const chips = [
-      `<button type="button" class="nb-chip${state.filterTex === "all" ? " on" : ""}" data-nb-f="all">All (${books.length})</button>`,
-      ...TEXTURES.map(t => `<button type="button" class="nb-chip${state.filterTex === t.id ? " on" : ""}" data-nb-f="${t.id}">${t.label}</button>`)
-    ].join("");
+    const chips = isYt
+      ? ["all", "Physics", "Chemistry", "Biology"].map(s => {
+          const cnt = s === "all" ? books.length : books.filter(b => getLectureSubject(b) === s).length;
+          const lbl = s === "all" ? `All (${cnt})` : `${s} (${cnt})`;
+          return `<button type="button" class="nb-chip${state.ytSubj === s ? " on" : ""}" data-nb-yts="${s}">${lbl}</button>`;
+        }).join("")
+      : [
+          `<button type="button" class="nb-chip${state.filterTex === "all" ? " on" : ""}" data-nb-f="all">All (${books.length})</button>`,
+          ...TEXTURES.map(t => `<button type="button" class="nb-chip${state.filterTex === t.id ? " on" : ""}" data-nb-f="${t.id}">${t.label}</button>`)
+        ].join("");
     const tagSvg = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.59 13.41 13.42 20.58a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>`;
+    const ytSvg = `<svg viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="M21.8 8.001a2.75 2.75 0 0 0-1.94-1.945C18.15 5.6 12 5.6 12 5.6s-6.15 0-7.86.456A2.75 2.75 0 0 0 2.2 8.001 28.6 28.6 0 0 0 1.75 12a28.6 28.6 0 0 0 .45 3.999 2.75 2.75 0 0 0 1.94 1.945c1.71.456 7.86.456 7.86.456s6.15 0 7.86-.456a2.75 2.75 0 0 0 1.94-1.945A28.6 28.6 0 0 0 22.25 12a28.6 28.6 0 0 0-.45-3.999zM10 15.02V8.98L15.2 12 10 15.02z"/></svg>`;
     const cardsHtml = filtered.map(b => {
       const tx = texById(getPageTex(b, 0));
       const dt = new Date(b.updatedAt || b.createdAt || Date.now()).toLocaleDateString();
       const bTags = Array.isArray(b.tags) ? b.tags.filter(Boolean) : [];
+      const badgeLbl = isYt ? getLectureSubject(b) : tx.label;
       return `<article class="nb-card" data-nb-open="${esc(b.id)}">
         <div class="nb-card-prev ${tx.cls}">
           <img class="nb-card-thumb-cv" data-nb-thumb="${esc(b.id)}" alt="" hidden>
-          <span class="nb-card-tag">${esc(tx.label)}</span>
+          <span class="nb-card-tag">${esc(badgeLbl)}</span>
           <div class="nb-card-acts" onclick="event.stopPropagation()">
             <button type="button" class="nb-card-act" data-nb-tag="${esc(b.id)}" title="Edit tags">${tagSvg}</button>
             <button type="button" class="nb-card-act" data-nb-ren="${esc(b.id)}" title="Rename">✎</button>
@@ -524,29 +559,36 @@ button,input,select{font:inherit}
         </div>
       </article>`;
     }).join("");
-    const addTile = `<button type="button" class="nb-add-card" id="nbAddTile">
+    const addTile = isYt ? "" : `<button type="button" class="nb-add-card" id="nbAddTile">
       <span class="nb-add-plus">+</span>
       <b style="font:800 12px 'Inter',sans-serif">New Canvas</b>
       <small style="font-size:9.5px;opacity:.75">Blank textured notebook</small>
     </button>`;
+    const emptyYt = isYt && !filtered.length
+      ? `<div style="grid-column:1/-1;padding:34px 16px;text-align:center;border:2px dashed #8a6418;background:rgba(255,250,240,.65);color:#5c4b2c;font-weight:700">No YouTube lecture notes here yet — open any lecture in <b>🎬 Lectures</b> and tap <b>📓 My Notes</b>!</div>`
+      : "";
 
     root.innerHTML = `
       <header class="nb-bar">
-        <b>📓 MY NOTEBOOKS</b>
+        ${isYt ? `<button type="button" class="nb-btn gold" id="nbYtBackBtn">← Notes</button><b>▶ YOUTUBE LECTURE NOTES</b>` : `<b>📓 MY NOTEBOOKS</b>`}
         <span class="nb-badge">${books.length}</span>
+        ${isYt ? "" : `<button type="button" class="nb-icon-btn" id="nbYtBtn" title="YouTube Lecture Notes (${ytCount})" aria-label="YouTube Lecture Notes" style="color:#ff5252;border-color:#ff5252">${ytSvg}</button>`}
         <button type="button" class="nb-icon-btn" id="nbMaxBtn" title="Maximize"><svg viewBox="0 0 24 24"><path d="M8 3H3v5M16 3h5v5M3 16v5h5M21 16v5h-5"/></svg></button>
       </header>
       <div class="nb-toolbar">
-        <div class="nb-search"><span>🔍</span><input type="search" id="nbSearch" placeholder="Search title or #tag…" value="${esc(state.search)}"></div>
+        <div class="nb-search"><span>🔍</span><input type="search" id="nbSearch" placeholder="${isYt ? "Search lecture notes…" : "Search title or #tag…"}" value="${esc(state.search)}"></div>
         <div class="nb-chips">${chips}</div>
       </div>
       <main class="nb-wrap">
-        <div class="nb-grid">${cardsHtml}${addTile}</div>
+        <div class="nb-grid">${cardsHtml}${emptyYt}${addTile}</div>
       </main>
     `;
-    root.querySelector("#nbAddTile").onclick = openCreateModal;
+    root.querySelector("#nbAddTile")?.addEventListener("click", openCreateModal);
+    root.querySelector("#nbYtBtn")?.addEventListener("click", () => { state.view = "yt-grid"; state.ytSubj = "all"; state.search = ""; renderGrid(); });
+    root.querySelector("#nbYtBackBtn")?.addEventListener("click", () => { state.view = "grid"; state.search = ""; renderGrid(); });
     root.querySelector("#nbMaxBtn").onclick = toggleMax;
     root.querySelectorAll("[data-nb-f]").forEach(b => b.onclick = () => { state.filterTex = b.dataset.nbF; renderGrid(); });
+    root.querySelectorAll("[data-nb-yts]").forEach(b => b.onclick = () => { state.ytSubj = b.dataset.nbYts; renderGrid(); });
     const si = root.querySelector("#nbSearch");
     if (si) si.oninput = () => { const p = si.selectionStart || 0; state.search = si.value; renderGrid(); const n = document.getElementById("nbSearch"); if (n) { n.focus(); try { n.setSelectionRange(p, p); } catch {} } };
     root.querySelectorAll("[data-nb-open]").forEach(el => el.onclick = () => {
@@ -1266,6 +1308,7 @@ button,input,select{font:inherit}
   const EMBED_MODE = _urlP.get("embed") === "1" || Boolean(EMBED_OPEN_ID);
   const EMBED_TITLE = (_urlP.get("title") || "").trim();
   const EMBED_TEX = (_urlP.get("tex") || "white").trim();
+  const EMBED_SUBJ = (_urlP.get("subj") || "").trim();
 
   function renderEditor() {
     document.body.classList.add("nb-in-editor");
@@ -1391,7 +1434,11 @@ button,input,select{font:inherit}
       toast(`Added Page ${curTotal + 1} (${texById(chosenTex).label})`);
     };
 
-    root.querySelector("#nbBackBtn")?.addEventListener("click", () => { try { window.StylusInk?.unmount?.(); } catch {} renderGrid(); });
+    root.querySelector("#nbBackBtn")?.addEventListener("click", () => {
+      try { window.StylusInk?.unmount?.(); } catch {}
+      state.view = isLectureNote(getActive()) ? "yt-grid" : "grid";
+      renderGrid();
+    });
     root.querySelector("#nbMaxBtn")?.addEventListener("click", toggleMax);
     root.querySelector("#nbPdfBtn").onclick = e => exportNotebookPdf(nb, e.currentTarget);
     root.querySelector("#nbScrollToggle").onclick = () => { state.scrollMode = !state.scrollMode; renderEditor(); };
@@ -1609,7 +1656,8 @@ button,input,select{font:inherit}
         nextPageTex: validTex,
         size: "a4",
         pages: 1,
-        tags: ["Lectures"],
+        subject: EMBED_SUBJ || "",
+        tags: ["Lectures", ...(EMBED_SUBJ ? [EMBED_SUBJ] : [])],
         createdAt: Date.now(),
         updatedAt: Date.now()
       };
