@@ -84,6 +84,19 @@ button,input,select,textarea{font:inherit}
 .lc-video-ink-zone{position:absolute!important;inset:0;z-index:15;margin:0!important;padding:0!important;border:0!important;background:transparent!important;pointer-events:none;overflow:hidden}
 html.sh-pen-hover .lc-video-ink-zone,.lc-video-ink-zone.locked-full,.lc-video-ink-zone.ink-draw-on{pointer-events:auto!important;touch-action:none}
 .lc-video-ink-zone > .sh-ink-canvas{pointer-events:none;z-index:1}
+/* Collapsible YouTube-style horizontal Chapters strip (hidden by default) */
+.lc-ch-strip{display:flex;gap:8px;overflow-x:auto;padding:8px 2px 4px;scroll-snap-type:x proximity;scrollbar-width:none;-webkit-overflow-scrolling:touch;border-top:1px solid rgba(224,178,74,.22);margin-top:4px}
+.lc-ch-strip::-webkit-scrollbar{display:none}
+.lc-ch-card{flex:0 0 116px;scroll-snap-align:start;cursor:pointer;display:flex;flex-direction:column;gap:4px;background:transparent;border:0;padding:0;text-align:left;color:#f5ebd7;transition:transform .12s}
+.lc-ch-card:active{transform:scale(.97)}
+.lc-ch-thumb{position:relative;width:116px;aspect-ratio:16/9;border-radius:6px;overflow:hidden;border:1.5px solid rgba(255,255,255,.16);background:#1b1713}
+.lc-ch-thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.lc-ch-ts{display:inline-flex;align-items:center;align-self:flex-start;padding:1px 5px;border-radius:3px;background:rgba(56,189,248,.18);color:#7dd3fc;font:800 9px "Space Mono",monospace}
+.lc-ch-name{font:600 9.5px/1.28 "Inter",sans-serif;color:#f5ebd7;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.lc-ch-card.on .lc-ch-thumb{border-color:#e0b24a;box-shadow:0 0 0 1px #e0b24a,0 4px 12px rgba(224,178,74,.25)}
+.lc-ch-card.on .lc-ch-ts{background:#e0b24a;color:#18140f}
+.lc-ch-card.on .lc-ch-name{color:#f5cf70}
+.lc-ch-empty{padding:10px 6px;font:700 10px "Space Mono",monospace;color:rgba(245,235,215,.6)}
 .lc-video-ink-zone .sh-pad-launcher,.lc-video-ink-zone .sh-pad-collapsed{display:none!important}
 .lc-stage:fullscreen,.lc-stage:-webkit-full-screen{width:100vw!important;height:100vh!important;background:#000}
 .lc-stage:fullscreen .lc-video-wrap,.lc-stage:-webkit-full-screen .lc-video-wrap{flex:1!important;aspect-ratio:auto!important;min-height:0!important}
@@ -768,10 +781,12 @@ html.sh-pen-hover .lc-video-ink-zone,.lc-video-ink-zone.locked-full,.lc-video-in
               <span id="lcSpeedBtns" style="display:flex;gap:4px;flex-wrap:wrap;align-items:center">
                 ${[0.75, 1, 1.25, 1.5, 1.75, 2].map(sp => `<button type="button" class="lc-sp${store.speed === sp ? " on" : ""}" data-sp="${sp}">${sp}×</button>`).join("")}
               </span>
-              <button type="button" class="lc-sp" id="lcLoopA" style="margin-left:auto" title="Set A-B loop start">A</button>
+              <button type="button" class="lc-sp" id="lcChBtn" style="margin-left:auto" title="Show/hide video chapters">≡ Ch</button>
+              <button type="button" class="lc-sp" id="lcLoopA" title="Set A-B loop start">A</button>
               <button type="button" class="lc-sp" id="lcLoopB" title="Set A-B loop end">B</button>
               <button type="button" class="lc-sp" id="lcFsBtn" title="Fullscreen">⛶</button>
             </div>
+            <div class="lc-ch-strip" id="lcChStrip" hidden></div>
           </div>
         </section>
         <aside class="lc-side">
@@ -1128,6 +1143,7 @@ html.sh-pen-hover .lc-video-ink-zone,.lc-video-ink-zone.locked-full,.lc-video-in
                 lastSec = sec;
                 if (curEl) curEl.textContent = fmtSec(cur);
                 if (scEl && !scEl.dataset.dragging && tot > 0) scEl.value = (cur / tot) * 100;
+                syncActiveChapter(cur);
               }
               const totSec = Math.floor(tot);
               if (totSec > 0 && totSec !== lastTot) {
@@ -1200,6 +1216,67 @@ html.sh-pen-hover .lc-video-ink-zone,.lc-video-ink-zone.locked-full,.lc-video-in
       const tot = ytPlayer.getDuration?.() || parseDur(durStr);
       if (tot) ytPlayer.seekTo((Number(e.target.value) / 100) * tot, true);
     };
+    const chBtn = ov.querySelector("#lcChBtn");
+    const chStrip = ov.querySelector("#lcChStrip");
+    let chaptersData = null, chaptersLoading = false, activeChIdx = -1;
+    const syncActiveChapter = (curSec) => {
+      if (!chStrip || chStrip.hidden || !Array.isArray(chaptersData) || !chaptersData.length) return;
+      let idx = 0;
+      for (let i = 0; i < chaptersData.length; i++) {
+        if (curSec >= chaptersData[i].t) idx = i;
+        else break;
+      }
+      if (idx === activeChIdx) return;
+      activeChIdx = idx;
+      chStrip.querySelectorAll(".lc-ch-card").forEach((c, i) => c.classList.toggle("on", i === idx));
+      const card = chStrip.querySelectorAll(".lc-ch-card")[idx];
+      try { card?.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" }); } catch {}
+    };
+    const loadChaptersLazy = async () => {
+      if (chaptersData !== null || chaptersLoading) return;
+      chaptersLoading = true;
+      chStrip.innerHTML = `<div class="lc-ch-empty">Loading chapters…</div>`;
+      try {
+        const r = await fetch(`/api/yt-stream?action=chapters&id=${encodeURIComponent(videoId)}`);
+        const j = await r.json();
+        chaptersData = (j?.ok && Array.isArray(j.chapters)) ? j.chapters : [];
+      } catch {
+        chaptersData = [];
+      }
+      chaptersLoading = false;
+      if (!document.body.contains(chStrip)) return;
+      if (!chaptersData.length) {
+        chStrip.innerHTML = `<div class="lc-ch-empty">No chapters found for this video.</div>`;
+        return;
+      }
+      const fallbackThumb = `https://i.ytimg.com/vi/${encodeURIComponent(videoId)}/mqdefault.jpg`;
+      chStrip.innerHTML = chaptersData.map((ch, i) => `
+        <button type="button" class="lc-ch-card" data-ch-t="${ch.t}" data-ch-i="${i}" title="${esc(ch.timeStr + " · " + ch.title)}">
+          <div class="lc-ch-thumb"><img src="${esc(ch.thumb || fallbackThumb)}" loading="lazy" alt=""></div>
+          <span class="lc-ch-ts">${esc(ch.timeStr)}</span>
+          <span class="lc-ch-name">${esc(ch.title)}</span>
+        </button>`).join("");
+      chStrip.querySelectorAll("[data-ch-t]").forEach(btn => {
+        btn.onclick = () => {
+          const t = Number(btn.dataset.chT) || 0;
+          try { player?.yt?.seekTo?.(t, true); player?.yt?.playVideo?.(); } catch {}
+          syncActiveChapter(t);
+        };
+      });
+      syncActiveChapter(player?.yt?.getCurrentTime?.() || 0);
+    };
+    if (chBtn && chStrip) {
+      chBtn.onclick = () => {
+        const open = chStrip.hidden;
+        chStrip.hidden = !open;
+        chBtn.classList.toggle("on", open);
+        if (open) {
+          loadChaptersLazy();
+          syncActiveChapter(player?.yt?.getCurrentTime?.() || 0);
+        }
+      };
+    }
+
     ov.querySelector("#lcLoopA").onclick = e => {
       const cur = ytPlayer.getCurrentTime?.() || 0;
       if (player.loopA === null) { player.loopA = cur; e.currentTarget.classList.add("on"); toast(`Loop A: ${fmtSec(cur)}`); }
