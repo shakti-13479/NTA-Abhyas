@@ -5973,9 +5973,11 @@ async function applyRouteFromUrl(){
     }else if(pathname.startsWith("/notebooks")){
       lastModuleRoutes.notebooks=pathname+search;
       selectModule("notebooks",{syncUrl:false});
+      return;
     }else if(pathname.startsWith("/molview")){
       lastModuleRoutes.molview=pathname+search;
       selectModule("molview",{syncUrl:false});
+      return;
     }else if(pathname.startsWith("/lectures")){
       lastModuleRoutes.lectures=pathname+search;
       selectModule("lectures",{syncUrl:false});
@@ -6106,9 +6108,13 @@ async function bootApp(){
   }else if(pathname.startsWith("/notebooks")){
     lastModuleRoutes.notebooks=pathname+search;
     selectModule("notebooks",{syncUrl:false});
+    if(st.allReady)loadCatalog({render:false});
+    return;
   }else if(pathname.startsWith("/molview")){
     lastModuleRoutes.molview=pathname+search;
     selectModule("molview",{syncUrl:false});
+    if(st.allReady)loadCatalog({render:false});
+    return;
   }else if(pathname.startsWith("/lectures")){
     lastModuleRoutes.lectures=pathname+search;
     selectModule("lectures",{syncUrl:false});

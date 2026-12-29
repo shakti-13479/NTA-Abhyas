@@ -336,12 +336,14 @@ button,input,select,textarea{font:inherit}
           custom: Array.isArray(s.custom) ? s.custom : [], // custom playlists/videos
           speed: Number(s.speed) || 2.0,
           dailyHrs: Number(s.dailyHrs) || 3,
-          quality: Number(s.quality) || 480,
-          engine: s.engine === "iframe" ? "iframe" : "native"
+          quality: Number(s.quality) || 360,
+          engine: s.engine === "iframe" ? "iframe" : "native",
+          lastTab: s.lastTab || "biology",
+          activeVideo: s.activeVideo || null
         };
       }
     } catch {}
-    return { done: {}, progress: {}, notes: {}, custom: [], speed: 2.0, dailyHrs: 3, quality: 360, engine: "native" };
+    return { done: {}, progress: {}, notes: {}, custom: [], speed: 2.0, dailyHrs: 3, quality: 360, engine: "native", lastTab: "biology", activeVideo: null };
   }
   function saveStore() {
     try {
@@ -352,7 +354,7 @@ button,input,select,textarea{font:inherit}
   }
 
   let store = loadStore();
-  let ui = { tab: "biology", filter: "all", search: "", maximized: false };
+  let ui = { tab: store.lastTab || "biology", filter: "all", search: "", maximized: false };
   let player = null; // active player state
 
   function getStats() {
@@ -514,7 +516,7 @@ button,input,select,textarea{font:inherit}
       saveStore();
       render();
     };
-    root.querySelectorAll("[data-lc-tab]").forEach(b => b.onclick = () => { ui.tab = b.dataset.lcTab; render(); });
+    root.querySelectorAll("[data-lc-tab]").forEach(b => b.onclick = () => { ui.tab = b.dataset.lcTab; store.lastTab = ui.tab; saveStore(); render(); });
     root.querySelectorAll("[data-lc-f]").forEach(b => b.onclick = () => { ui.filter = b.dataset.lcF; render(); });
     const si = root.querySelector("#lcSearch");
     if (si) si.oninput = () => { const p = si.selectionStart || 0; ui.search = si.value; render(); const n = document.getElementById("lcSearch"); if (n) { n.focus(); try { n.setSelectionRange(p, p); } catch {} } };
@@ -594,7 +596,7 @@ button,input,select,textarea{font:inherit}
   }
 
   // ===== Fullscreen Supercharged Video Player (Option A: Native <video> up to 4× + Iframe Fallback) =====
-  function closePlayer() {
+  function closePlayer(clearActive = true) {
     if (player?.vidEl) {
       try { savePos(player.videoId, player.vidEl.currentTime, player.vidEl.duration || parseDur(player.durStr)); } catch {}
       try { player.vidEl.pause(); player.vidEl.src = ""; } catch {}
@@ -605,6 +607,7 @@ button,input,select,textarea{font:inherit}
     document.getElementById("lcPlayerOv")?.remove();
     document.getElementById("lcLockPill")?.remove();
     player = null;
+    if (clearActive) { store.activeVideo = null; saveStore(); }
     render();
   }
 
@@ -617,7 +620,9 @@ button,input,select,textarea{font:inherit}
   }
 
   async function openPlayer(videoId, title, durStr, chapterId = "") {
-    closePlayer();
+    closePlayer(false);
+    store.activeVideo = { videoId, title, durStr: durStr || "", chapterId: chapterId || "" };
+    saveStore();
     const saved = store.progress[videoId];
     const startAt = saved?.pos && saved.pct < 96 ? Math.floor(saved.pos) : 0;
     const ov = document.createElement("div");
@@ -962,6 +967,11 @@ button,input,select,textarea{font:inherit}
   }
 
   render();
+  // Auto-resume the exact lecture video if the page was refreshed while watching!
+  if (store.activeVideo && store.activeVideo.videoId) {
+    const av = store.activeVideo;
+    setTimeout(() => { openPlayer(av.videoId, av.title || "Lecture", av.durStr || "", av.chapterId || ""); }, 60);
+  }
 })();
 </script>
 </body>
