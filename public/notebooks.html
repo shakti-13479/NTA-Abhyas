@@ -189,6 +189,23 @@ button,input,select{font:inherit}
   "use strict";
   // Bridge iframe CloudSync & BackupManager to parent so StylusInk pushes live strokes in real time!
   try { if (!window.CloudSync && parent && parent !== window && parent.CloudSync) window.CloudSync = parent.CloudSync; } catch {}
+  // When embedded in Lecture Player with ?syncToolbar=1, hide the duplicate toolbar and mirror parent's single toolbar!
+  const IS_SYNC_TOOLBAR = new URLSearchParams(location.search).get("syncToolbar") === "1";
+  if (IS_SYNC_TOOLBAR) {
+    const st = document.createElement("style");
+    st.textContent = ".sh-ink-bar, .sh-ink-fab { display: none !important; }";
+    document.head.appendChild(st);
+    window.addEventListener("message", (ev) => {
+      if (ev.origin !== location.origin || !ev.data) return;
+      if (ev.data.type === "SH_INK_PREFS_SYNC" && ev.data.prefs) {
+        try { window.StylusInk?.applyExternalPrefs?.(ev.data.prefs); } catch {}
+      } else if (ev.data.type === "SH_INK_ACTION") {
+        const a = ev.data.action;
+        if (a === "undo") try { window.StylusInk?.undo?.(); } catch {}
+        else if (a === "redo") try { window.StylusInk?.redo?.(); } catch {}
+      }
+    });
+  }
   try { if (!window.BackupManager && parent && parent !== window && parent.BackupManager) window.BackupManager = parent.BackupManager; } catch {}
   const NB_KEY = "qhubNotebooksV1";
   const TEXTURES = [

@@ -158,6 +158,29 @@
 
   function savePrefs() {
     try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); } catch {}
+    try {
+      if (typeof global.__onStylusInkPrefsChange === "function") {
+        global.__onStylusInkPrefsChange(prefs);
+      }
+    } catch {}
+  }
+
+  function applyExternalPrefs(next) {
+    if (!next || typeof next !== "object") return;
+    prefs = {
+      ...structuredClone(DEFAULT_PREFS),
+      ...next,
+      pen: { ...DEFAULT_PREFS.pen, ...(next.pen || {}) },
+      highlighter: { ...DEFAULT_PREFS.highlighter, ...(next.highlighter || {}) },
+      eraser: { ...DEFAULT_PREFS.eraser, ...(next.eraser || {}) },
+      shapes: { ...DEFAULT_PREFS.shapes, ...(next.shapes || {}) },
+      laser: { ...DEFAULT_PREFS.laser, ...(next.laser || {}) },
+      text: { ...DEFAULT_PREFS.text, ...(next.text || {}) },
+      tape: { ...DEFAULT_PREFS.tape, ...(next.tape || {}) }
+    };
+    try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); } catch {}
+    refreshToolbar();
+    renderAllZones();
   }
 
   let prefs = loadPrefs();
@@ -5059,6 +5082,10 @@
     applyRemoteInk,
     clearAllLocalInk,
     replayZone,
-    stopReplay
+    stopReplay,
+    applyExternalPrefs,
+    getPrefs: () => prefs,
+    undo: () => undo(),
+    redo: () => redo()
   };
 })(window);
