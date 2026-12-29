@@ -118,37 +118,62 @@
 
   // Smart DOM tagger: finds YouTube elements even when YouTube renames CSS classes
   function tagYtElements() {
-    // 1. Tag top-left title & channel avatar links inside player top chrome (class-rename proof!)
+    // 1. Recursive top-bar walker (100% immune to wrapper nesting & YouTube class renames!)
+    // Walks INSIDE .ytp-chrome-top (and any header ancestor of Volume/Settings), hiding every sibling
+    // branch that does NOT contain Volume/Mute/Settings/Seekbar/Fullscreen.
     const PROTECTED_SEL = ".ytp-mute-button, .ytp-volume-area, .ytp-volume-panel, .ytp-settings-button, .ytp-settings-menu, .ytp-progress-bar-container, .ytp-chrome-bottom, .ytp-fullscreen-button, button[aria-label*='Mute' i], button[aria-label*='Unmute' i], button[aria-label*='Volume' i], button[aria-label*='Settings' i]";
-    const topBar = document.querySelector(".ytp-chrome-top");
-    if (topBar) {
-      Array.from(topBar.children).forEach((child) => {
-        if (child.matches(PROTECTED_SEL) || child.querySelector(PROTECTED_SEL)) return;
-        child.dataset.qhubEl = "title";
-      });
-      topBar.querySelectorAll(".ytp-title, .ytp-title-channel, .ytp-title-channel-logo, .ytp-title-channel-name, .ytp-title-text, .ytp-title-link, a[href*='channel/'], a[href*='/@'], a[href*='/c/'], a[href*='watch?v=']").forEach((el) => {
-        if (!el.closest(".ytp-settings-menu") && !el.querySelector(PROTECTED_SEL)) el.dataset.qhubEl = "title";
-      });
-    }
-    // Catch newer mobile/modern embed title bars & channel avatars even outside .ytp-chrome-top
-    document.querySelectorAll("a[href*='youtube.com/channel/'], a[href*='youtube.com/@'], [class*='title-channel'], [class*='title-text'], [class*='title-expanded'], [class*='cued-title']").forEach((el) => {
-      if (!el.closest(".ytp-settings-menu, .ytp-chrome-bottom") && !el.querySelector(PROTECTED_SEL)) el.dataset.qhubEl = "title";
-    });
-    // Geometric fallback: any top-left overlay strip (above y=80, left of Mute/Settings) containing text or avatar img
-    const playerRoot = document.querySelector(".html5-video-player") || document.body;
-    if (playerRoot) {
-      playerRoot.querySelectorAll(":scope > div, :scope > header, .ytp-chrome-top > div, .ytp-chrome-top > a").forEach((el) => {
-        if (el.dataset.qhubEl) return;
-        if (el.classList.contains("html5-video-container") || el.classList.contains("ytp-chrome-bottom") || el.classList.contains("ytp-settings-menu")) return;
-        if (el.matches(PROTECTED_SEL) || el.querySelector(PROTECTED_SEL)) return;
-        if (el.querySelector("video")) return;
-        const r = el.getBoundingClientRect();
-        if (r.width > 0 && r.height > 10 && r.height <= 96 && r.top >= -4 && r.top < 72 && r.left < window.innerWidth * 0.78) {
-          const hasTitleContent = (el.textContent || "").trim().length > 2 || el.querySelector("img");
-          if (hasTitleContent) el.dataset.qhubEl = "title";
+    const isProtectedOrAncestor = (el) => {
+      if (!el || el.nodeType !== 1) return false;
+      if (el.matches(PROTECTED_SEL)) return true;
+      if (el.closest(".ytp-settings-menu, .ytp-chrome-bottom")) return true;
+      if (el.querySelector(PROTECTED_SEL)) return true;
+      return false;
+    };
+    const hideNonProtectedSiblings = (root, depth = 0) => {
+      if (!root || depth > 6) return;
+      Array.from(root.children).forEach((child) => {
+        if (child.tagName === "STYLE" || child.tagName === "SCRIPT" || child.tagName === "VIDEO") return;
+        if (child.matches(PROTECTED_SEL)) return;
+        if (child.querySelector(PROTECTED_SEL)) {
+          // This wrapper contains Volume or Settings — recurse INTO it to hide its title/avatar siblings!
+          hideNonProtectedSiblings(child, depth + 1);
+          return;
+        }
+        // Safe to tag as title/channel ONLY if it's in the top header area
+        const r = child.getBoundingClientRect();
+        if (r.height === 0 || (r.top < 90 && r.height <= 96)) {
+          child.dataset.qhubEl = "title";
         }
       });
+    };
+    const topBar = document.querySelector(".ytp-chrome-top");
+    if (topBar) hideNonProtectedSiblings(topBar, 0);
+
+    // Also find Volume/Settings directly and walk UP to hide any non-protected sibling branches at every level
+    const anchorBtn = document.querySelector(".ytp-mute-button, .ytp-settings-button, button[aria-label*='Mute' i], button[aria-label*='Unmute' i], button[aria-label*='Settings' i]");
+    if (anchorBtn) {
+      let cur = anchorBtn.parentElement;
+      for (let i = 0; i < 6 && cur && cur !== document.body; i++) {
+        if (cur.classList.contains("html5-video-player") || cur.querySelector("video")) break;
+        const cr = cur.getBoundingClientRect();
+        if (cr.top < 90 && cr.height <= 120) {
+          Array.from(cur.children).forEach((sib) => {
+            if (sib.tagName === "STYLE" || sib.tagName === "SCRIPT" || sib.dataset.qhubEl) return;
+            if (isProtectedOrAncestor(sib)) return;
+            const sr = sib.getBoundingClientRect();
+            if (sr.width > 0 && sr.height > 8 && sr.top < 90) {
+              sib.dataset.qhubEl = "title";
+            }
+          });
+        }
+        cur = cur.parentElement;
+      }
     }
+
+    // Catch newer mobile/modern embed title bars & channel avatars anywhere outside protected areas
+    document.querySelectorAll("a[href*='youtube.com/channel/'], a[href*='youtube.com/@'], [class*='title-channel'], [class*='title-text'], [class*='title-expanded'], [class*='cued-title']").forEach((el) => {
+      if (!isProtectedOrAncestor(el)) el.dataset.qhubEl = "title";
+    });
 
     // 2. Tag buttons & links by aria-label / title / href
     document.querySelectorAll("button, a").forEach((el) => {
@@ -203,6 +228,24 @@
     chrome.runtime?.onMessage?.addListener((msg, _sender, sendResponse) => {
       if (msg && msg.type === "QHUB_YT_SCAN_UI") {
         sendResponse({ ok: true, detected: getDetectedElements(), hidden: uiHidden });
+        return true;
+      }
+      if (msg && msg.type === "QHUB_YT_DEBUG_TOP") {
+        const items = [];
+        document.querySelectorAll(".ytp-chrome-top, .ytp-chrome-top *").forEach((el) => {
+          const r = el.getBoundingClientRect();
+          if (r.width > 0 && r.height > 0 && items.length < 40) {
+            items.push({
+              tag: el.tagName,
+              cls: String(el.className || "").slice(0, 80),
+              aria: el.getAttribute("aria-label") || "",
+              hiddenBy: el.dataset.qhubEl || "",
+              txt: (el.textContent || "").trim().slice(0, 40),
+              rect: `${Math.round(r.left)},${Math.round(r.top)} ${Math.round(r.width)}x${Math.round(r.height)}`
+            });
+          }
+        });
+        sendResponse({ ok: true, count: items.length, topFound: Boolean(document.querySelector(".ytp-chrome-top")), items });
         return true;
       }
     });

@@ -541,6 +541,21 @@
       showToast("👁 Showing all YouTube elements");
     });
   };
+  $("ytUiDebugBtn")?.addEventListener("click", async () => {
+    try {
+      const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
+      const tabId = tabs?.[0]?.id;
+      if (!tabId) { showToast("No active tab", true); return; }
+      const frames = await chrome.scripting.executeScript({ target: { tabId, allFrames: true }, func: () => ({ href: location.href, hasTop: !!document.querySelector(".ytp-chrome-top") }) });
+      const ytFrame = frames.find(f => f.result?.href?.includes("youtube") && f.result?.href?.includes("embed"));
+      if (!ytFrame) { showToast("Open a lecture video first", true); return; }
+      const res = await chrome.tabs.sendMessage(tabId, { type: "QHUB_YT_DEBUG_TOP" }, { frameId: ytFrame.frameId });
+      await navigator.clipboard.writeText(JSON.stringify(res, null, 2));
+      showToast(`✓ Copied ${res?.count || 0} topbar nodes`);
+    } catch (e) {
+      showToast("Debug failed: " + (e?.message || e), true);
+    }
+  });
 
   renderLaunchers();
   refreshState().then(() => pingServer());
