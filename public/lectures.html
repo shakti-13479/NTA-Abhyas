@@ -79,9 +79,10 @@ button,input,select,textarea{font:inherit}
 .lc-video-wrap video{width:100%;height:100%;object-fit:contain;border:0;background:#000}
 .lc-video-wrap iframe{width:100%;height:100%;border:0;background:#000;display:block}
 /* Temporary transparent stylus-only annotation overlay on the lecture video.
-   Leaves top (56px) & bottom (60px) YouTube native control strips 100% clickable when unlocked! */
-.lc-video-ink-zone{position:absolute!important;left:0;right:0;top:56px;bottom:60px;z-index:15;margin:0!important;padding:0!important;border:0!important;background:transparent!important;pointer-events:auto!important;touch-action:none;overflow:hidden}
-.lc-video-ink-zone.locked-full,.lc-video-ink-zone.ink-draw-on{top:0;bottom:0;pointer-events:auto!important;touch-action:none}
+   Unlocked = pointer-events: none so 100% of YouTube's native single-tap, double-tap, seek bar & buttons work untouched!
+   Stylus hover (html.sh-pen-hover) or Lock mode activates pointer-events: auto edge-to-edge for stylus ink. */
+.lc-video-ink-zone{position:absolute!important;inset:0;z-index:15;margin:0!important;padding:0!important;border:0!important;background:transparent!important;pointer-events:none;overflow:hidden}
+html.sh-pen-hover .lc-video-ink-zone,.lc-video-ink-zone.locked-full,.lc-video-ink-zone.ink-draw-on{pointer-events:auto!important;touch-action:none}
 .lc-video-ink-zone > .sh-ink-canvas{pointer-events:none;z-index:1}
 .lc-video-ink-zone .sh-pad-launcher,.lc-video-ink-zone .sh-pad-collapsed{display:none!important}
 .lc-stage:fullscreen,.lc-stage:-webkit-full-screen{width:100vw!important;height:100vh!important;background:#000}
@@ -808,11 +809,22 @@ button,input,select,textarea{font:inherit}
       }
     };
     const onNotesHistoryMsg = (ev) => {
-      if (ev.origin !== location.origin || !ev.data || ev.data.type !== "SH_INK_HISTORY_SYNC") return;
-      try { window.StylusInk?.setExternalHistory?.({ canUndo: ev.data.canUndo, canRedo: ev.data.canRedo }); } catch {}
+      if (ev.origin !== location.origin || !ev.data) return;
+      if (ev.data.type === "SH_INK_HISTORY_SYNC") {
+        try { window.StylusInk?.setExternalHistory?.({ canUndo: ev.data.canUndo, canRedo: ev.data.canRedo }); } catch {}
+      } else if (ev.data.type === "SH_INK_CLOSE_POPOVER") {
+        try { window.StylusInk?.closePopover?.(); } catch {}
+      }
+    };
+    const onWinBlurClosePop = () => {
+      try { window.StylusInk?.closePopover?.(); } catch {}
     };
     window.addEventListener("message", onNotesHistoryMsg);
-    player.cleanupHistoryMsg = () => window.removeEventListener("message", onNotesHistoryMsg);
+    window.addEventListener("blur", onWinBlurClosePop);
+    player.cleanupHistoryMsg = () => {
+      window.removeEventListener("message", onNotesHistoryMsg);
+      window.removeEventListener("blur", onWinBlurClosePop);
+    };
     const snapInkBarToBottom = () => {
       const bar = document.querySelector(".sh-ink-bar");
       if (!bar) return;

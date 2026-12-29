@@ -198,6 +198,9 @@ button,input,select{font:inherit}
     window.__onStylusInkHistoryChange = (st) => {
       try { parent.postMessage({ type: "SH_INK_HISTORY_SYNC", ...st }, location.origin); } catch {}
     };
+    document.addEventListener("pointerdown", () => {
+      try { parent.postMessage({ type: "SH_INK_CLOSE_POPOVER" }, location.origin); } catch {}
+    }, true);
     window.addEventListener("message", (ev) => {
       if (ev.origin !== location.origin || !ev.data) return;
       if (ev.data.type === "SH_INK_PREFS_SYNC" && ev.data.prefs) {

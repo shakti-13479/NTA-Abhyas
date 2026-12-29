@@ -5153,6 +5153,7 @@
     applyExternalPrefs,
     setExternalHistory,
     runAction,
+    closePopover,
     getPrefs: () => prefs,
     undo: () => undo(),
     redo: () => redo()
