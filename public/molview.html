@@ -14,7 +14,25 @@ button,input,select{font:inherit}
 /* Top Command Bar */
 .mv-bar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:5px 9px;background:#27201c;color:#e0b24a;border-bottom:2px solid #e0b24a;flex:none;z-index:20}
 .mv-brand{font:800 12px "Inter",sans-serif;letter-spacing:.04em;white-space:nowrap;margin-right:2px}
-.mv-search{display:flex;align-items:center;gap:4px;flex:1;min-width:170px;max-width:340px;height:28px;padding:0 6px;border:1.5px solid #e0b24a;background:#18140f}
+.mv-search{display:flex;align-items:center;gap:4px;flex:1;min-width:170px;max-width:360px;height:28px;padding:0 6px;border:1.5px solid #e0b24a;background:#18140f;position:relative}
+.mv-ac{position:absolute;top:calc(100% + 4px);left:-1.5px;right:-1.5px;z-index:220;background:#18140f;border:2px solid #e0b24a;box-shadow:0 16px 36px rgba(0,0,0,.78);max-height:260px;overflow:auto;display:flex;flex-direction:column}
+.mv-ac-item{padding:7px 10px;border:0;border-bottom:1px solid rgba(224,178,74,.16);background:transparent;color:#f5ebd7;text-align:left;font:700 10.5px "Space Mono",monospace;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.mv-ac-item:last-child{border-bottom:0}
+.mv-ac-item:hover,.mv-ac-item.on{background:#e0b24a;color:#18140f}
+/* Periodic Table Modal (all 118 elements, classic 18-column grid) */
+.mv-pt-modal{width:100%;max-width:1040px;max-height:90dvh;display:flex;flex-direction:column;background:#18140f;border:2px solid #e0b24a;color:#f5ebd7;box-shadow:0 24px 60px rgba(0,0,0,.88);overflow:hidden}
+.mv-pt-scroll{overflow:auto;padding:12px;flex:1;-webkit-overflow-scrolling:touch}
+.mv-pt-grid{display:grid;grid-template-columns:repeat(18,minmax(44px,1fr));gap:3px;min-width:830px}
+.mv-el{aspect-ratio:1/1.08;border:1.5px solid rgba(255,255,255,.18);border-radius:3px;padding:2px;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;color:#111;background:#e2e8f0;transition:transform .1s,box-shadow .1s;line-height:1}
+.mv-el:hover{transform:scale(1.16);z-index:5;box-shadow:0 6px 18px rgba(0,0,0,.6);border-color:#e0b24a}
+.mv-el small{font:700 7.5px/1 "Space Mono",monospace;opacity:.75;align-self:flex-start}
+.mv-el b{font:800 12px/1.1 "Inter",sans-serif}
+.mv-el i{font:600 6.5px/1 "Space Mono",monospace;font-style:normal;opacity:.72;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mv-el.c-alkali{background:#fca5a5}.mv-el.c-alkaline{background:#fdba74}.mv-el.c-trans{background:#fde68a}
+.mv-el.c-post{background:#cbd5e1}.mv-el.c-metal{background:#86efac}.mv-el.c-non{background:#93c5fd}
+.mv-el.c-halo{background:#f0abfc}.mv-el.c-noble{background:#67e8f9}.mv-el.c-lan{background:#fecdd3}.mv-el.c-act{background:#ddd6fe}
+.mv-pt-info{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:8px 14px;background:#120f0b;border-top:1px solid rgba(224,178,74,.32);font:700 10.5px "Space Mono",monospace;color:#f5ebd7}
+.mv-pt-badge{width:42px;height:42px;border-radius:6px;display:grid;place-items:center;font:800 18px "Inter",sans-serif;color:#111;border:2px solid #e0b24a;flex:none}
 .mv-search input{flex:1;min-width:0;border:0;background:transparent;color:#f5ebd7;font:700 10.5px "Space Mono",monospace;outline:none}
 .mv-search input::placeholder{color:rgba(245,235,215,.48)}
 .mv-search button{border:0;background:#e0b24a;color:#18140f;font:800 9.5px "Space Mono",monospace;padding:2px 7px;cursor:pointer;height:20px}
@@ -82,8 +100,9 @@ button,input,select{font:inherit}
 <header class="mv-bar">
   <span class="mv-brand">🧪 MOLVIEW</span>
   <form class="mv-search" id="mvSearchForm" autocomplete="off">
-    <input type="search" id="mvSearchInp" placeholder="Search PubChem (aspirin, caffeine…)" aria-label="Search molecule">
+    <input type="search" id="mvSearchInp" placeholder="Search PubChem (aspirin, caffeine…)" aria-label="Search molecule" aria-autocomplete="list">
     <button type="submit">GO</button>
+    <div class="mv-ac" id="mvAc" hidden></div>
   </form>
   <select class="mv-sel" id="mvPresetSel" title="Quick NEET molecules">
     <option value="">Presets…</option>
@@ -118,6 +137,7 @@ button,input,select{font:inherit}
   <section class="mv-pane mv-left" id="mvLeft">
     <div class="mv-sub">
       <b style="margin-right:auto">2D SKETCHER</b>
+      <button type="button" class="mv-chip on" id="mvPtBtn" title="Full 118-element Periodic Table">PT (118)</button>
       <button type="button" class="mv-chip" id="mvSmilesImp" title="Import SMILES string">SMILES</button>
       <button type="button" class="mv-chip" id="mvClear2d" title="Clear 2D canvas">Clear</button>
     </div>
@@ -140,6 +160,7 @@ button,input,select{font:inherit}
         <option value="line">Line</option>
       </select>
       <button type="button" class="mv-chip" id="mvSurfBtn" title="Translucent VDW molecular surface">Surface</button>
+      <button type="button" class="mv-chip" id="mvMepBtn" title="Electrostatic / polarity surface (red δ−, blue δ+)">MEP</button>
       <button type="button" class="mv-chip" id="mvSpinBtn" title="Auto-rotate molecule">Spin</button>
       <button type="button" class="mv-chip" id="mvLblBtn" title="Show element labels on 3D atoms">Labels</button>
       <button type="button" class="mv-chip on" id="mvHBtn" title="Show/hide hydrogens">H</button>
@@ -211,6 +232,7 @@ button,input,select{font:inherit}
   const viewState = {
     style: "stick_sphere",
     surface: false,
+    mep: false,
     spin: false,
     labels: false,
     showH: true,
@@ -290,9 +312,22 @@ M  END`;
       }
     }
 
-    // Molecular Surface
+    // Molecular Surface / MEP Polarity Surface
     if (curSurface) { try { v.removeSurface(curSurface); } catch {} curSurface = null; }
-    if (viewState.surface) {
+    if (viewState.mep) {
+      try {
+        curSurface = v.addSurface(window.$3Dmol.SurfaceType.VDW, {
+          opacity: 0.62,
+          colorfunc: (atom) => {
+            const en = { F: 3.98, O: 3.44, Cl: 3.16, N: 3.04, Br: 2.96, I: 2.66, S: 2.58, C: 2.55, P: 2.19, H: 2.20, B: 2.04, Si: 1.90 };
+            const vEn = en[atom.elem] ?? 2.0;
+            if (vEn >= 3.0) return 0xef4444; // δ− electronegative (red)
+            if (vEn <= 2.25) return 0x3b82f6; // δ+ electropositive (blue)
+            return 0xe2e8f0; // neutral (silver)
+          }
+        }, target);
+      } catch {}
+    } else if (viewState.surface) {
       try {
         curSurface = v.addSurface(window.$3Dmol.SurfaceType.VDW, { opacity: 0.52, colorscheme: "Jmol" }, target);
       } catch {}
@@ -565,9 +600,26 @@ M  END`;
     div.addEventListener("pointercancel", end);
   })();
 
+  // Degree of Unsaturation (DBE / IHD) from molecular formula
+  function calcDbe(formula) {
+    if (!formula) return null;
+    const m = {};
+    const re = /([A-Z][a-z]?)(\d*)/g;
+    let x;
+    while ((x = re.exec(formula))) {
+      m[x[1]] = (m[x[1]] || 0) + (x[2] ? parseInt(x[2], 10) : 1);
+    }
+    const C = m.C || 0, H = m.H || 0, N = m.N || 0, X = (m.F || 0) + (m.Cl || 0) + (m.Br || 0) + (m.I || 0);
+    if (!C && !H && !N && !X) return null;
+    const val = C - H / 2 - X / 2 + N / 2 + 1;
+    return Number.isInteger(val) ? val : val.toFixed(1);
+  }
+
   // ===== Info Modal =====
   function openInfoModal() {
     document.getElementById("mvInfoModal")?.remove();
+    const dbe = calcDbe(curMol.formula);
+    const cid = curMol.cid;
     const ov = document.createElement("div");
     ov.id = "mvInfoModal";
     ov.className = "mv-ov";
@@ -577,14 +629,20 @@ M  END`;
         <div class="mv-kv-grid">
           <div class="mv-kv"><small>Formula</small><b>${esc(curMol.formula || "—")}</b></div>
           <div class="mv-kv"><small>Mol. Weight</small><b>${curMol.mw ? esc(curMol.mw) + " g/mol" : "—"}</b></div>
-          <div class="mv-kv"><small>PubChem CID</small><b>${esc(curMol.cid || "—")}</b></div>
+          <div class="mv-kv"><small>PubChem CID</small><b>${esc(cid || "—")}</b></div>
+          <div class="mv-kv"><small>DBE (Unsaturation)</small><b>${dbe !== null ? esc(dbe) : "—"}</b></div>
           <div class="mv-kv"><small>XLogP</small><b>${curMol.xlogp !== "" ? esc(curMol.xlogp) : "—"}</b></div>
-          <div class="mv-kv"><small>H-Bond Donors</small><b>${curMol.hbd !== "" ? esc(curMol.hbd) : "—"}</b></div>
-          <div class="mv-kv"><small>H-Bond Acceptors</small><b>${curMol.hba !== "" ? esc(curMol.hba) : "—"}</b></div>
+          <div class="mv-kv"><small>H-Bond D / A</small><b>${(curMol.hbd !== "" || curMol.hba !== "") ? `${esc(curMol.hbd)} / ${esc(curMol.hba)}` : "—"}</b></div>
         </div>
         <div><div style="font-size:9px;color:#e0b24a;margin-bottom:3px">IUPAC NAME</div><div class="mv-code">${esc(curMol.iupac || "—")}</div></div>
         <div><div style="font-size:9px;color:#e0b24a;margin-bottom:3px">SMILES</div><div class="mv-code" id="mvInfoSmiles">${esc(curMol.smiles || "—")}</div></div>
         ${curMol.inchi ? `<div><div style="font-size:9px;color:#e0b24a;margin-bottom:3px">InChI</div><div class="mv-code">${esc(curMol.inchi)}</div></div>` : ""}
+        ${cid ? `<div><div style="font-size:9px;color:#e0b24a;margin-bottom:4px">SPECTROSCOPY (PUBCHEM)</div><div style="display:flex;gap:5px;flex-wrap:wrap">
+          <a class="mv-btn" target="_blank" rel="noopener" href="https://pubchem.ncbi.nlm.nih.gov/compound/${cid}#section=Infrared-Spectra" style="text-decoration:none">IR</a>
+          <a class="mv-btn" target="_blank" rel="noopener" href="https://pubchem.ncbi.nlm.nih.gov/compound/${cid}#section=1H-NMR-Spectra" style="text-decoration:none">¹H NMR</a>
+          <a class="mv-btn" target="_blank" rel="noopener" href="https://pubchem.ncbi.nlm.nih.gov/compound/${cid}#section=13C-NMR-Spectra" style="text-decoration:none">¹³C NMR</a>
+          <a class="mv-btn" target="_blank" rel="noopener" href="https://pubchem.ncbi.nlm.nih.gov/compound/${cid}#section=Mass-Spectrometry" style="text-decoration:none">Mass Spec</a>
+        </div></div>` : ""}
         <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px">
           <button type="button" class="mv-btn gold" id="mvCopySmiles">Copy SMILES</button>
           <button type="button" class="mv-btn" id="mvDlMol">⬇ Export MOL</button>
@@ -657,11 +715,123 @@ M  END`;
     draw();
   }
 
+  // ===== Full 118-Element Interactive Periodic Table =====
+  const PT_DATA = [
+    [1,"H","Hydrogen",1.008,"non",1,1],[2,"He","Helium",4.003,"noble",1,18],
+    [3,"Li","Lithium",6.94,"alkali",2,1],[4,"Be","Beryllium",9.012,"alkaline",2,2],[5,"B","Boron",10.81,"metal",2,13],[6,"C","Carbon",12.01,"non",2,14],[7,"N","Nitrogen",14.01,"non",2,15],[8,"O","Oxygen",16.00,"non",2,16],[9,"F","Fluorine",19.00,"halo",2,17],[10,"Ne","Neon",20.18,"noble",2,18],
+    [11,"Na","Sodium",22.99,"alkali",3,1],[12,"Mg","Magnesium",24.31,"alkaline",3,2],[13,"Al","Aluminium",26.98,"post",3,13],[14,"Si","Silicon",28.09,"metal",3,14],[15,"P","Phosphorus",30.97,"non",3,15],[16,"S","Sulfur",32.07,"non",3,16],[17,"Cl","Chlorine",35.45,"halo",3,17],[18,"Ar","Argon",39.95,"noble",3,18],
+    [19,"K","Potassium",39.10,"alkali",4,1],[20,"Ca","Calcium",40.08,"alkaline",4,2],[21,"Sc","Scandium",44.96,"trans",4,3],[22,"Ti","Titanium",47.87,"trans",4,4],[23,"V","Vanadium",50.94,"trans",4,5],[24,"Cr","Chromium",52.00,"trans",4,6],[25,"Mn","Manganese",54.94,"trans",4,7],[26,"Fe","Iron",55.85,"trans",4,8],[27,"Co","Cobalt",58.93,"trans",4,9],[28,"Ni","Nickel",58.69,"trans",4,10],[29,"Cu","Copper",63.55,"trans",4,11],[30,"Zn","Zinc",65.38,"trans",4,12],[31,"Ga","Gallium",69.72,"post",4,13],[32,"Ge","Germanium",72.63,"metal",4,14],[33,"As","Arsenic",74.92,"metal",4,15],[34,"Se","Selenium",78.97,"non",4,16],[35,"Br","Bromine",79.90,"halo",4,17],[36,"Kr","Krypton",83.80,"noble",4,18],
+    [37,"Rb","Rubidium",85.47,"alkali",5,1],[38,"Sr","Strontium",87.62,"alkaline",5,2],[39,"Y","Yttrium",88.91,"trans",5,3],[40,"Zr","Zirconium",91.22,"trans",5,4],[41,"Nb","Niobium",92.91,"trans",5,5],[42,"Mo","Molybdenum",95.95,"trans",5,6],[43,"Tc","Technetium",98,"trans",5,7],[44,"Ru","Ruthenium",101.1,"trans",5,8],[45,"Rh","Rhodium",102.9,"trans",5,9],[46,"Pd","Palladium",106.4,"trans",5,10],[47,"Ag","Silver",107.9,"trans",5,11],[48,"Cd","Cadmium",112.4,"trans",5,12],[49,"In","Indium",114.8,"post",5,13],[50,"Sn","Tin",118.7,"post",5,14],[51,"Sb","Antimony",121.8,"metal",5,15],[52,"Te","Tellurium",127.6,"metal",5,16],[53,"I","Iodine",126.9,"halo",5,17],[54,"Xe","Xenon",131.3,"noble",5,18],
+    [55,"Cs","Caesium",132.9,"alkali",6,1],[56,"Ba","Barium",137.3,"alkaline",6,2],
+    [57,"La","Lanthanum",138.9,"lan",9,4],[58,"Ce","Cerium",140.1,"lan",9,5],[59,"Pr","Praseodymium",140.9,"lan",9,6],[60,"Nd","Neodymium",144.2,"lan",9,7],[61,"Pm","Promethium",145,"lan",9,8],[62,"Sm","Samarium",150.4,"lan",9,9],[63,"Eu","Europium",152.0,"lan",9,10],[64,"Gd","Gadolinium",157.3,"lan",9,11],[65,"Tb","Terbium",158.9,"lan",9,12],[66,"Dy","Dysprosium",162.5,"lan",9,13],[67,"Ho","Holmium",164.9,"lan",9,14],[68,"Er","Erbium",167.3,"lan",9,15],[69,"Tm","Thulium",168.9,"lan",9,16],[70,"Yb","Ytterbium",173.0,"lan",9,17],[71,"Lu","Lutetium",175.0,"lan",9,18],
+    [72,"Hf","Hafnium",178.5,"trans",6,4],[73,"Ta","Tantalum",180.9,"trans",6,5],[74,"W","Tungsten",183.8,"trans",6,6],[75,"Re","Rhenium",186.2,"trans",6,7],[76,"Os","Osmium",190.2,"trans",6,8],[77,"Ir","Iridium",192.2,"trans",6,9],[78,"Pt","Platinum",195.1,"trans",6,10],[79,"Au","Gold",197.0,"trans",6,11],[80,"Hg","Mercury",200.6,"trans",6,12],[81,"Tl","Thallium",204.4,"post",6,13],[82,"Pb","Lead",207.2,"post",6,14],[83,"Bi","Bismuth",209.0,"post",6,15],[84,"Po","Polonium",209,"post",6,16],[85,"At","Astatine",210,"halo",6,17],[86,"Rn","Radon",222,"noble",6,18],
+    [87,"Fr","Francium",223,"alkali",7,1],[88,"Ra","Radium",226,"alkaline",7,2],
+    [89,"Ac","Actinium",227,"act",10,4],[90,"Th","Thorium",232.0,"act",10,5],[91,"Pa","Protactinium",231.0,"act",10,6],[92,"U","Uranium",238.0,"act",10,7],[93,"Np","Neptunium",237,"act",10,8],[94,"Pu","Plutonium",244,"act",10,9],[95,"Am","Americium",243,"act",10,10],[96,"Cm","Curium",247,"act",10,11],[97,"Bk","Berkelium",247,"act",10,12],[98,"Cf","Californium",251,"act",10,13],[99,"Es","Einsteinium",252,"act",10,14],[100,"Fm","Fermium",257,"act",10,15],[101,"Md","Mendelevium",258,"act",10,16],[102,"No","Nobelium",259,"act",10,17],[103,"Lr","Lawrencium",266,"act",10,18],
+    [104,"Rf","Rutherfordium",267,"trans",7,4],[105,"Db","Dubnium",268,"trans",7,5],[106,"Sg","Seaborgium",269,"trans",7,6],[107,"Bh","Bohrium",270,"trans",7,7],[108,"Hs","Hassium",277,"trans",7,8],[109,"Mt","Meitnerium",278,"trans",7,9],[110,"Ds","Darmstadtium",281,"trans",7,10],[111,"Rg","Roentgenium",282,"trans",7,11],[112,"Cn","Copernicium",285,"trans",7,12],[113,"Nh","Nihonium",286,"post",7,13],[114,"Fl","Flerovium",289,"post",7,14],[115,"Mc","Moscovium",290,"post",7,15],[116,"Lv","Livermorium",293,"post",7,16],[117,"Ts","Tennessine",294,"halo",7,17],[118,"Og","Oganesson",294,"noble",7,18]
+  ];
+  const PT_CAT_LBL = { alkali: "Alkali Metal", alkaline: "Alkaline Earth", trans: "Transition Metal", post: "Post-Transition", metal: "Metalloid", non: "Nonmetal", halo: "Halogen", noble: "Noble Gas", lan: "Lanthanide", act: "Actinide" };
+
+  function openPeriodicModal() {
+    document.getElementById("mvPtModal")?.remove();
+    const ov = document.createElement("div");
+    ov.id = "mvPtModal";
+    ov.className = "mv-ov";
+    const cells = PT_DATA.map(([z, sym, name, mass, cat, row, col]) =>
+      `<button type="button" class="mv-el c-${cat}" data-pt-z="${z}" style="grid-row:${row};grid-column:${col}" title="${name} (${sym}) · ${mass}">
+        <small>${z}</small><b>${sym}</b><i>${name}</i>
+      </button>`
+    ).join("");
+    ov.innerHTML = `<div class="mv-pt-modal" role="dialog" aria-modal="true" aria-label="Periodic Table">
+      <div class="mv-modal-hd"><span>⚛ PERIODIC TABLE (118 ELEMENTS)</span><button type="button" class="mv-btn red" id="mvPtX" style="height:24px">×</button></div>
+      <div class="mv-pt-scroll"><div class="mv-pt-grid">${cells}</div></div>
+      <div class="mv-pt-info" id="mvPtInfo">Tap any element to inspect, copy its symbol for JSME <b>X</b>-atom, or load it in 3D!</div>
+    </div>`;
+    document.body.appendChild(ov);
+    ov.onclick = e => { if (e.target === ov) ov.remove(); };
+    ov.querySelector("#mvPtX").onclick = () => ov.remove();
+    const infoEl = ov.querySelector("#mvPtInfo");
+    const showEl = (el) => {
+      const [z, sym, name, mass, cat] = el;
+      infoEl.innerHTML = `<span class="mv-pt-badge c-${cat}">${sym}</span>
+        <div><div style="font-size:13px;color:#e0b24a">${z}. ${name}</div><div style="font-size:10px;opacity:.85">Mass: ${mass} u · ${PT_CAT_LBL[cat] || cat}</div></div>
+        <div style="margin-left:auto;display:flex;gap:6px;flex-wrap:wrap">
+          <button type="button" class="mv-btn gold" id="mvPtCopy">Copy "${sym}" (for JSME X)</button>
+          <button type="button" class="mv-btn" id="mvPtLoad3d">Load ${sym} in 3D</button>
+        </div>`;
+      infoEl.querySelector("#mvPtCopy").onclick = () => {
+        navigator.clipboard?.writeText(sym).then(() => toast(`Copied "${sym}" — tap X in JSME & paste!`));
+        ov.remove();
+      };
+      infoEl.querySelector("#mvPtLoad3d").onclick = () => {
+        ov.remove();
+        searchPubChem(name);
+      };
+    };
+    ov.querySelectorAll("[data-pt-z]").forEach(btn => {
+      const z = Number(btn.dataset.ptZ);
+      const el = PT_DATA.find(x => x[0] === z);
+      btn.onmouseenter = () => showEl(el);
+      btn.onclick = () => showEl(el);
+    });
+  }
+
+  // ===== Exact MolView-Style PubChem Live Autocomplete Search =====
+  const sInp = document.getElementById("mvSearchInp");
+  const acEl = document.getElementById("mvAc");
+  let acTimer = 0, acIdx = -1, acItems = [];
+  const hideAc = () => { acEl.hidden = true; acItems = []; acIdx = -1; };
+  const renderAc = () => {
+    if (!acItems.length) { hideAc(); return; }
+    acEl.innerHTML = acItems.map((name, i) =>
+      `<button type="button" class="mv-ac-item${i === acIdx ? " on" : ""}" data-ac-i="${i}"><span>${esc(name)}</span><span style="opacity:.55;font-size:8.5px">PubChem</span></button>`
+    ).join("");
+    acEl.hidden = false;
+    acEl.querySelectorAll("[data-ac-i]").forEach(b => b.onclick = () => {
+      const pick = acItems[Number(b.dataset.acI)];
+      sInp.value = pick;
+      hideAc();
+      searchPubChem(pick);
+    });
+  };
+  sInp.addEventListener("input", () => {
+    const q = sInp.value.trim();
+    clearTimeout(acTimer);
+    if (q.length < 2 || /^\d+$/.test(q)) { hideAc(); return; }
+    acTimer = setTimeout(async () => {
+      try {
+        const r = await fetch(`https://pubchem.ncbi.nlm.nih.gov/rest/autocomplete/compound/${encodeURIComponent(q)}/json?limit=8`);
+        if (!r.ok) { hideAc(); return; }
+        const j = await r.json();
+        acItems = j?.dictionary_terms?.compound || [];
+        acIdx = -1;
+        renderAc();
+      } catch { hideAc(); }
+    }, 180);
+  });
+  sInp.addEventListener("keydown", e => {
+    if (acEl.hidden || !acItems.length) return;
+    if (e.key === "ArrowDown") { e.preventDefault(); acIdx = (acIdx + 1) % acItems.length; renderAc(); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); acIdx = (acIdx - 1 + acItems.length) % acItems.length; renderAc(); }
+    else if (e.key === "Escape") { hideAc(); }
+    else if (e.key === "Enter" && acIdx >= 0) {
+      e.preventDefault();
+      const pick = acItems[acIdx];
+      sInp.value = pick;
+      hideAc();
+      searchPubChem(pick);
+    }
+  });
+  document.addEventListener("click", e => {
+    if (!e.target.closest?.("#mvSearchForm")) hideAc();
+  });
+
   // ===== Wire All Controls =====
   document.getElementById("mvSearchForm").onsubmit = e => {
     e.preventDefault();
-    searchPubChem(document.getElementById("mvSearchInp").value);
+    hideAc();
+    searchPubChem(sInp.value);
   };
+  document.getElementById("mvPtBtn").onclick = openPeriodicModal;
   document.getElementById("mvPresetSel").onchange = e => {
     if (!e.target.value) return;
     searchPubChem(e.target.value);
@@ -721,7 +891,8 @@ M  END`;
   // 3D Toolbar wiring
   document.getElementById("mvStyleSel").onchange = e => { viewState.style = e.target.value; applyStyle3D(); };
   document.getElementById("mvBgSel").onchange = e => { viewState.bg = e.target.value; applyStyle3D(); };
-  document.getElementById("mvSurfBtn").onclick = e => { viewState.surface = !viewState.surface; e.currentTarget.classList.toggle("on", viewState.surface); applyStyle3D(); };
+  document.getElementById("mvSurfBtn").onclick = e => { viewState.surface = !viewState.surface; if (viewState.surface) { viewState.mep = false; document.getElementById("mvMepBtn").classList.remove("on"); } e.currentTarget.classList.toggle("on", viewState.surface); applyStyle3D(); };
+  document.getElementById("mvMepBtn").onclick = e => { viewState.mep = !viewState.mep; if (viewState.mep) { viewState.surface = false; document.getElementById("mvSurfBtn").classList.remove("on"); } e.currentTarget.classList.toggle("on", viewState.mep); applyStyle3D(); };
   document.getElementById("mvSpinBtn").onclick = e => { viewState.spin = !viewState.spin; e.currentTarget.classList.toggle("on", viewState.spin); applyStyle3D(); };
   document.getElementById("mvLblBtn").onclick = e => { viewState.labels = !viewState.labels; e.currentTarget.classList.toggle("on", viewState.labels); applyStyle3D(); };
   document.getElementById("mvHBtn").onclick = e => { viewState.showH = !viewState.showH; e.currentTarget.classList.toggle("on", viewState.showH); applyStyle3D(); };
