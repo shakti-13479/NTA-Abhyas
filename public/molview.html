@@ -881,12 +881,25 @@ M  END`;
   };
   document.getElementById("mvStylusBtn").onclick = () => {
     try {
-      const png = viewer?.pngURI?.() || "";
+      let png = "";
+      if (viewer) {
+        try { viewer.render(); png = viewer.pngURI() || ""; } catch {}
+      }
+      if (!png || !png.startsWith("data:image/")) {
+        toast("Wait for 3D molecule to finish rendering, then tap ↗ Stylus.");
+        return;
+      }
+      const title = curMol.name || curMol.formula || "Molecule";
+      const sub = [curMol.formula, curMol.mw ? curMol.mw + " g/mol" : ""].filter(Boolean).join(" · ");
+      const svgBg = viewState.bg === "#ffffff" ? "#ffffff" : (viewState.bg === "#fffaf0" ? "#fffaf0" : "#111317");
+      const svgStr = `<svg xmlns="http://www.w3.org/2000/svg" width="420" height="300" viewBox="0 0 420 300"><rect width="420" height="300" rx="10" fill="${svgBg}"/><image href="${png}" x="8" y="8" width="404" height="284" preserveAspectRatio="xMidYMid meet"/></svg>`;
       localStorage.setItem("qhubChemClipboardV1", JSON.stringify({
-        title: curMol.name || curMol.formula || "Molecule",
+        title,
+        labels: sub ? [sub] : [],
+        arrow: "",
+        svgs: [svgStr],
         smiles: curMol.smiles || "",
         formula: curMol.formula || "",
-        png,
         copiedAt: Date.now()
       }));
       toast("✓ Sent to StylusHub & Notes (More Tools → Paste Structure)");
