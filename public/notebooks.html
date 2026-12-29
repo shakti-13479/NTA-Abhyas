@@ -568,11 +568,14 @@ button,input,select{font:inherit}
       ? `<div style="grid-column:1/-1;padding:34px 16px;text-align:center;border:2px dashed #8a6418;background:rgba(255,250,240,.65);color:#5c4b2c;font-weight:700">No YouTube lecture notes here yet — open any lecture in <b>🎬 Lectures</b> and tap <b>📓 My Notes</b>!</div>`
       : "";
 
+    const noteIcoSvg = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>`;
     root.innerHTML = `
       <header class="nb-bar">
-        ${isYt ? `<button type="button" class="nb-btn gold" id="nbYtBackBtn">← Notes</button><b>▶ YOUTUBE LECTURE NOTES</b>` : `<b>📓 MY NOTEBOOKS</b>`}
+        ${isYt ? `<b>▶ YOUTUBE LECTURE NOTES</b>` : `<b>📓 MY NOTEBOOKS</b>`}
         <span class="nb-badge">${books.length}</span>
-        ${isYt ? "" : `<button type="button" class="nb-icon-btn" id="nbYtBtn" title="YouTube Lecture Notes (${ytCount})" aria-label="YouTube Lecture Notes" style="color:#ff5252;border-color:#ff5252">${ytSvg}</button>`}
+        ${isYt
+          ? `<button type="button" class="nb-icon-btn" id="nbYtBackBtn" title="Back to Personal Notes" aria-label="Personal Notes">${noteIcoSvg}</button>`
+          : `<button type="button" class="nb-icon-btn" id="nbYtBtn" title="YouTube Lecture Notes (${ytCount})" aria-label="YouTube Lecture Notes" style="color:#ff5252;border-color:#ff5252">${ytSvg}</button>`}
         <button type="button" class="nb-icon-btn" id="nbMaxBtn" title="Maximize"><svg viewBox="0 0 24 24"><path d="M8 3H3v5M16 3h5v5M3 16v5h5M21 16v5h-5"/></svg></button>
       </header>
       <div class="nb-toolbar">
@@ -899,7 +902,14 @@ button,input,select{font:inherit}
     const cur = getActive();
     if (!cur) return;
     const total = Math.max(1, Number(cur.pages) || 1);
-    if (total <= 1) return;
+    if (total <= 1) {
+      await deleteInkKey(`nb_${cur.id}::p_0`);
+      await deleteInkKey(`nb_${cur.id}::pad_0`);
+      try { window.StylusInk?.clearCardInk?.(`nb_${cur.id}`); } catch {}
+      updateActive({ pagePads: [null], pageBookmarks: [false] });
+      toast("Page 1 cleared");
+      return;
+    }
     const pts = Array.isArray(cur.pageTextures) ? [...cur.pageTextures] : Array.from({ length: total }, () => cur.texture || "ruled");
     const pads = Array.isArray(cur.pagePads) ? [...cur.pagePads] : Array.from({ length: total }, () => null);
     while (pts.length < total) pts.push(cur.texture || "ruled");
@@ -941,7 +951,7 @@ button,input,select{font:inherit}
           <button type="button" class="nb-ov-star${isBm ? " on" : ""}" data-ov-bm="${i}" title="${isBm ? "Remove bookmark" : "Bookmark page"}">${isBm ? "★" : "☆"}</button>
           <div class="nb-ov-acts">
             <button type="button" class="nb-ov-ibtn" data-ov-dup="${i}" title="Duplicate page ${i + 1}">${dupSvg}</button>
-            ${totalPages > 1 ? `<button type="button" class="nb-ov-ibtn del" data-ov-del="${i}" title="Delete page ${i + 1}">×</button>` : ""}
+            <button type="button" class="nb-ov-ibtn del" data-ov-del="${i}" title="${totalPages > 1 ? `Delete page ${i + 1}` : "Clear page 1"}">×</button>
           </div>
         </div>
         <div class="nb-ov-ft"><span>Page ${i + 1}</span><span style="color:#e0b24a">${esc(pTex.label)}</span></div>
@@ -1004,7 +1014,6 @@ button,input,select{font:inherit}
     ov.querySelectorAll("[data-ov-del]").forEach(btn => btn.onclick = e => {
       e.stopPropagation();
       const pi = Number(btn.dataset.ovDel);
-      if (totalPages <= 1) return;
       const pTex = texById(getPageTex(nb, pi));
       const hasPad = Boolean(getPagePad(nb, pi));
       showDeletePageModal(pi, totalPages, pTex.label, hasPad, async () => {
@@ -1371,7 +1380,7 @@ button,input,select{font:inherit}
             <select class="nb-pg-tex-sel" data-pg-tex="${i}" title="Change this page's background" style="height:20px;font-size:9px;padding:0 4px;border:1px solid #e0b24a;background:#18140f;color:#e0b24a">
               ${TEXTURES.map(t => `<option value="${t.id}"${t.id === pTex.id ? " selected" : ""}>${t.label}</option>`).join("")}
             </select>
-            ${totalPages > 1 ? `<button type="button" class="nb-btn red" data-pg-del="${i}" style="padding:1px 6px;font-size:9px">🗑</button>` : ""}
+            <button type="button" class="nb-btn red" data-pg-del="${i}" title="${totalPages > 1 ? `Delete page ${i + 1}` : "Clear page 1"}" style="padding:1px 6px;font-size:9px">🗑</button>
           </span>
         </div>
         ${xpadHtml}
@@ -1486,7 +1495,6 @@ button,input,select{font:inherit}
     });
     root.querySelectorAll("[data-pg-del]").forEach(btn => btn.onclick = () => {
       const pi = Number(btn.dataset.pgDel);
-      if (totalPages <= 1) return;
       const pTex = texById(getPageTex(nb, pi));
       const hasPad = Boolean(getPagePad(nb, pi));
       showDeletePageModal(pi, totalPages, pTex.label, hasPad, async () => {
