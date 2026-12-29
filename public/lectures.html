@@ -673,6 +673,7 @@ button,input,select,textarea{font:inherit}
     if (fsInkObserver) { fsInkObserver.disconnect(); fsInkObserver = null; }
     reparentInkUiTo(document.body);
     try { delete window.__onStylusInkPrefsChange; } catch {}
+    try { delete window.__onStylusInkAction; } catch {}
     try { window.StylusInk?.stopReplay?.(); } catch {}
     try { window.StylusInk?.unmount?.(); } catch {}
     if (player?.tempInkId) {
@@ -774,6 +775,17 @@ button,input,select,textarea{font:inherit}
       } catch {}
     };
     window.__onStylusInkPrefsChange = syncPrefsToNotesFrame;
+    // Route Undo & Redo from the shared toolbar ALWAYS to My Notes (never the temporary YouTube overlay!)
+    window.__onStylusInkAction = (action) => {
+      const f = ov.querySelector(".lc-side-notes-frame");
+      if (!f?.contentWindow) return false;
+      try {
+        f.contentWindow.postMessage({ type: "SH_INK_ACTION", action }, location.origin);
+        return true;
+      } catch {
+        return false;
+      }
+    };
     const snapInkBarToBottom = () => {
       const bar = document.querySelector(".sh-ink-bar");
       if (!bar) return;

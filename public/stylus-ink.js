@@ -4468,8 +4468,14 @@
       const ab = e.target.closest("[data-ink-act]");
       if (!ab) return;
       const act = ab.dataset.inkAct;
-      if (act === "undo") undo();
-      else if (act === "redo") redo();
+      if (act === "undo") {
+        if (typeof global.__onStylusInkAction === "function" && global.__onStylusInkAction("undo") === true) return;
+        undo();
+      }
+      else if (act === "redo") {
+        if (typeof global.__onStylusInkAction === "function" && global.__onStylusInkAction("redo") === true) return;
+        redo();
+      }
       else if (act === "eye") {
         if (skipEyeClick) { skipEyeClick = false; return; }
         // Hide ink, stop intercepting active stylus, and collapse into slashed-eye floating bubble
