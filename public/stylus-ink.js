@@ -3828,7 +3828,7 @@
       else if (b.dataset.lzColor) { prefs.laser.color = b.dataset.lzColor; savePrefs(); refreshToolbar(); openPopoverAgain("laser"); }
       else if (b.hasAttribute("data-more-refresh")) {
         closePopover();
-        location.reload();
+        try { (window.top || window).location.reload(); } catch { location.reload(); }
       }
       else if (b.hasAttribute("data-more-replay")) {
         closePopover();
