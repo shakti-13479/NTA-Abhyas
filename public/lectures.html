@@ -43,7 +43,7 @@ button,input,select,textarea{font:inherit}
 .lc-badge{display:inline-flex;align-items:center;padding:1px 6px;border-radius:4px;font:800 8px "Space Mono",monospace;text-transform:uppercase;color:#fff;white-space:nowrap}
 .b-main{background:#27201c;color:#e0b24a}.b-org{background:#7e22ce}.b-phy{background:#1d4ed8}.b-shared{background:#b45309}.b-done{background:#15803d}.b-prog{background:#0f766e}
 /* Chapter Card */
-.lc-ch{border:2px solid #1e1a17;background:#fffaf0;box-shadow:3px 3px 0 #dcc58f;display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:9px;padding:9px 11px;align-items:center;transition:transform .08s,box-shadow .08s}
+.lc-ch{border:2px solid #1e1a17;background:#fffaf0;box-shadow:3px 3px 0 #dcc58f;display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:9px;padding:9px 11px;align-items:center;cursor:pointer;transition:transform .08s,box-shadow .08s}
 .lc-ch:hover{transform:translate(-1px,-1px);box-shadow:4px 4px 0 #1e1a17}
 .lc-ch.done{background:#f0fdf4;border-color:#15803d;box-shadow:3px 3px 0 rgba(21,128,61,.25)}
 .lc-ch.prog{border-color:#0f766e}
@@ -520,6 +520,14 @@ button,input,select,textarea{font:inherit}
     });
     root.querySelectorAll("[data-play-vid]").forEach(b => b.onclick = () => {
       openPlayer(b.dataset.playVid, b.dataset.playTitle, b.dataset.playDur, b.dataset.playCh || "");
+    });
+    // Allow tapping anywhere on a chapter/video card to open its lecture immediately
+    root.querySelectorAll(".lc-ch").forEach(card => {
+      card.onclick = e => {
+        if (e.target.closest("button")) return;
+        const playBtn = card.querySelector("[data-play-vid]");
+        if (playBtn) playBtn.click();
+      };
     });
     root.querySelectorAll("[data-rm-custom]").forEach(b => b.onclick = () => {
       store.custom.splice(Number(b.dataset.rmCustom), 1);
