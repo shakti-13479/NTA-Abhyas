@@ -78,10 +78,9 @@ button,input,select,textarea{font:inherit}
 @media(min-width:861px){.lc-video-wrap{flex:1;aspect-ratio:auto;min-height:220px}}
 .lc-video-wrap video{width:100%;height:100%;object-fit:contain;border:0;background:#000}
 .lc-video-wrap iframe{width:100%;height:100%;border:0;background:#000;display:block}
-/* Temporary transparent stylus-only annotation overlay on the lecture video */
-.lc-video-ink-zone{position:absolute!important;inset:0;z-index:15;margin:0!important;padding:0!important;border:0!important;background:transparent!important;pointer-events:none;overflow:hidden}
+/* Temporary transparent stylus-only annotation overlay on the lecture video (always active for instant stylus ink!) */
+.lc-video-ink-zone{position:absolute!important;inset:0;z-index:15;margin:0!important;padding:0!important;border:0!important;background:transparent!important;pointer-events:auto!important;touch-action:none;overflow:hidden}
 .lc-video-ink-zone.ink-draw-on{pointer-events:auto!important;touch-action:none}
-html.sh-pen-hover .lc-video-ink-zone{pointer-events:auto!important}
 .lc-video-ink-zone > .sh-ink-canvas{pointer-events:none;z-index:1}
 .lc-video-ink-zone .sh-pad-launcher,.lc-video-ink-zone .sh-pad-collapsed{display:none!important}
 .lc-stage:fullscreen,.lc-stage:-webkit-full-screen{width:100vw!important;height:100vh!important;background:#000}
@@ -805,6 +804,46 @@ html.sh-pen-hover .lc-video-ink-zone{pointer-events:auto!important}
       if (!player?.tempInkId) return;
       try { window.StylusInk?.clearCardInk?.(player.tempInkId); } catch {}
     };
+    // Finger taps on the video overlay control YouTube directly (single=play/pause, double/triple+=±10s/±20s+);
+    // stylus ("pen") is 100% handled by StylusInk simultaneously with zero toggle needed!
+    let fDownX = 0, fDownY = 0, fTapTimer = 0, fTapCount = 0, fTapSide = "";
+    inkZone?.addEventListener("pointerdown", (ev) => {
+      if (ev.pointerType !== "touch") return;
+      fDownX = ev.clientX;
+      fDownY = ev.clientY;
+    });
+    inkZone?.addEventListener("pointerup", (ev) => {
+      if (ev.pointerType !== "touch" || !player || player.locked) return;
+      if (Math.hypot(ev.clientX - fDownX, ev.clientY - fDownY) > 16) return;
+      const yt = player.yt;
+      if (!yt) return;
+      const rect = inkZone.getBoundingClientRect();
+      const side = (ev.clientX - rect.left) < rect.width * 0.5 ? "left" : "right";
+      if (fTapSide && fTapSide !== side) fTapCount = 0;
+      fTapSide = side;
+      fTapCount++;
+      clearTimeout(fTapTimer);
+      if (fTapCount >= 2) {
+        const secs = (fTapCount - 1) * 10;
+        try {
+          const cur = yt.getCurrentTime?.() || 0;
+          const dur = yt.getDuration?.() || 999999;
+          const target = side === "left" ? Math.max(0, cur - 10) : Math.min(dur, cur + 10);
+          yt.seekTo(target, true);
+          showSeekFlash(side, secs);
+        } catch {}
+        fTapTimer = setTimeout(() => { fTapCount = 0; fTapSide = ""; }, 520);
+      } else {
+        fTapTimer = setTimeout(() => {
+          try {
+            if (player?.isPlaying) yt.pauseVideo?.();
+            else yt.playVideo?.();
+          } catch {}
+          fTapCount = 0;
+          fTapSide = "";
+        }, 250);
+      }
+    });
 
     // Wire switchable side tabs: 📌 Pins & Notes | 📓 My Notes (dedicated chapter canvas!)
     const pBody = ov.querySelector(".lc-pbody");
