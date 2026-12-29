@@ -46,7 +46,10 @@
     const rules = [];
     if (uiHidden.title) {
       rules.push(
-        ".ytp-title, .ytp-title-channel, .ytp-title-text, .ytp-title-link, .ytp-title-beacon,",
+        ".ytp-title, .ytp-title-channel, .ytp-title-channel-logo, .ytp-title-channel-name,",
+        ".ytp-title-text, .ytp-title-link, .ytp-title-beacon, .ytp-channel-link,",
+        ".ytp-title-expanded-overlay, .ytp-title-expanded-heading, .ytp-title-expanded-content,",
+        ".ytp-title-expanded-title, .ytp-title-expanded-subtitle, .ytp-cued-title,",
         ".ytp-gradient-top, .ytp-show-cards-title, .ytp-paid-content-overlay, .ytp-fullscreen-metadata,",
         "[data-qhub-el='title'] { display: none !important; opacity: 0 !important; pointer-events: none !important; }"
       );
@@ -115,17 +118,37 @@
 
   // Smart DOM tagger: finds YouTube elements even when YouTube renames CSS classes
   function tagYtElements() {
-    // 1. Tag top-left title & channel avatar links inside player top chrome
+    // 1. Tag top-left title & channel avatar links inside player top chrome (class-rename proof!)
+    const PROTECTED_SEL = ".ytp-mute-button, .ytp-volume-area, .ytp-volume-panel, .ytp-settings-button, .ytp-settings-menu, .ytp-progress-bar-container, .ytp-chrome-bottom, .ytp-fullscreen-button, button[aria-label*='Mute' i], button[aria-label*='Unmute' i], button[aria-label*='Volume' i], button[aria-label*='Settings' i]";
     const topBar = document.querySelector(".ytp-chrome-top");
     if (topBar) {
-      topBar.querySelectorAll(".ytp-title, .ytp-title-channel, .ytp-title-text, .ytp-title-link, a[href*='channel/'], a[href*='/@'], a[href*='/c/'], a[href*='watch?v=']").forEach((el) => {
-        if (!el.closest(".ytp-settings-menu")) el.dataset.qhubEl = "title";
+      Array.from(topBar.children).forEach((child) => {
+        if (child.matches(PROTECTED_SEL) || child.querySelector(PROTECTED_SEL)) return;
+        child.dataset.qhubEl = "title";
+      });
+      topBar.querySelectorAll(".ytp-title, .ytp-title-channel, .ytp-title-channel-logo, .ytp-title-channel-name, .ytp-title-text, .ytp-title-link, a[href*='channel/'], a[href*='/@'], a[href*='/c/'], a[href*='watch?v=']").forEach((el) => {
+        if (!el.closest(".ytp-settings-menu") && !el.querySelector(PROTECTED_SEL)) el.dataset.qhubEl = "title";
       });
     }
-    // Also catch newer mobile/modern embed title bars outside .ytp-chrome-top
-    document.querySelectorAll("a[href*='youtube.com/channel/'], a[href*='youtube.com/@'], [class*='title-channel'], [class*='title-text']").forEach((el) => {
-      if (!el.closest(".ytp-settings-menu, .ytp-chrome-bottom")) el.dataset.qhubEl = "title";
+    // Catch newer mobile/modern embed title bars & channel avatars even outside .ytp-chrome-top
+    document.querySelectorAll("a[href*='youtube.com/channel/'], a[href*='youtube.com/@'], [class*='title-channel'], [class*='title-text'], [class*='title-expanded'], [class*='cued-title']").forEach((el) => {
+      if (!el.closest(".ytp-settings-menu, .ytp-chrome-bottom") && !el.querySelector(PROTECTED_SEL)) el.dataset.qhubEl = "title";
     });
+    // Geometric fallback: any top-left overlay strip (above y=80, left of Mute/Settings) containing text or avatar img
+    const playerRoot = document.querySelector(".html5-video-player") || document.body;
+    if (playerRoot) {
+      playerRoot.querySelectorAll(":scope > div, :scope > header, .ytp-chrome-top > div, .ytp-chrome-top > a").forEach((el) => {
+        if (el.dataset.qhubEl) return;
+        if (el.classList.contains("html5-video-container") || el.classList.contains("ytp-chrome-bottom") || el.classList.contains("ytp-settings-menu")) return;
+        if (el.matches(PROTECTED_SEL) || el.querySelector(PROTECTED_SEL)) return;
+        if (el.querySelector("video")) return;
+        const r = el.getBoundingClientRect();
+        if (r.width > 0 && r.height > 10 && r.height <= 96 && r.top >= -4 && r.top < 72 && r.left < window.innerWidth * 0.78) {
+          const hasTitleContent = (el.textContent || "").trim().length > 2 || el.querySelector("img");
+          if (hasTitleContent) el.dataset.qhubEl = "title";
+        }
+      });
+    }
 
     // 2. Tag buttons & links by aria-label / title / href
     document.querySelectorAll("button, a").forEach((el) => {

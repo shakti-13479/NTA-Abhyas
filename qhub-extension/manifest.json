@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Q-Hub Companion",
   "short_name": "Q-Hub Ext",
-  "version": "1.3.0",
+  "version": "1.3.1",
   "description": "Dedicated Q-Hub Credential Vault & Quick Launcher for Lemur Browser",
   "permissions": [
     "alarms",
