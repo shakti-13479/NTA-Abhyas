@@ -744,7 +744,7 @@ M  END`;
     ov.innerHTML = `<div class="mv-pt-modal" role="dialog" aria-modal="true" aria-label="Periodic Table">
       <div class="mv-modal-hd"><span>⚛ PERIODIC TABLE (118 ELEMENTS)</span><button type="button" class="mv-btn red" id="mvPtX" style="height:24px">×</button></div>
       <div class="mv-pt-scroll"><div class="mv-pt-grid">${cells}</div></div>
-      <div class="mv-pt-info" id="mvPtInfo">Tap any element to inspect, copy its symbol for JSME <b>X</b>-atom, or load it in 3D!</div>
+      <div class="mv-pt-info" id="mvPtInfo">Tap any element to set it <b>directly</b> inside JSME or load it in 3D!</div>
     </div>`;
     document.body.appendChild(ov);
     ov.onclick = e => { if (e.target === ov) ov.remove(); };
@@ -755,11 +755,34 @@ M  END`;
       infoEl.innerHTML = `<span class="mv-pt-badge c-${cat}">${sym}</span>
         <div><div style="font-size:13px;color:#e0b24a">${z}. ${name}</div><div style="font-size:10px;opacity:.85">Mass: ${mass} u · ${PT_CAT_LBL[cat] || cat}</div></div>
         <div style="margin-left:auto;display:flex;gap:6px;flex-wrap:wrap">
-          <button type="button" class="mv-btn gold" id="mvPtCopy">Copy "${sym}" (for JSME X)</button>
+          <button type="button" class="mv-btn gold" id="mvPtUse">Use "${sym}" in JSME</button>
           <button type="button" class="mv-btn" id="mvPtLoad3d">Load ${sym} in 3D</button>
         </div>`;
-      infoEl.querySelector("#mvPtCopy").onclick = () => {
-        navigator.clipboard?.writeText(sym).then(() => toast(`Copied "${sym}" — tap X in JSME & paste!`));
+      infoEl.querySelector("#mvPtUse").onclick = () => {
+        if (jsmeApplet) {
+          const symPad = sym.padEnd(3, " ");
+          const singleAtomMol = `${sym}\n  QHub\n\n  1  0  0  0  0  0  0  0  0  0999 V2000\n    0.0000    0.0000    0.0000 ${symPad} 0  0  0  0  0  0  0  0  0  0  0  0\nM  END`;
+          try {
+            if (typeof jsmeApplet.setTemplate === "function") {
+              jsmeApplet.setTemplate(singleAtomMol, sym);
+            }
+            if (typeof jsmeApplet.getMenuXShortcuts === "function" && typeof jsmeApplet.setMenuXShortcuts === "function") {
+              const cur = String(jsmeApplet.getMenuXShortcuts() || "");
+              const parts = cur.split(",").map(s => s.trim()).filter(Boolean);
+              if (!parts.includes(sym)) {
+                parts.unshift(sym);
+                jsmeApplet.setMenuXShortcuts(parts.slice(0, 18).join(","));
+              }
+            }
+            toast(`✓ "${sym}" active in JSME — tap canvas to place!`);
+          } catch {
+            try { navigator.clipboard?.writeText(sym); } catch {}
+            toast(`Copied "${sym}" — tap X in JSME`);
+          }
+        } else {
+          try { navigator.clipboard?.writeText(sym); } catch {}
+          toast(`JSME not ready yet — copied "${sym}"`);
+        }
         ov.remove();
       };
       infoEl.querySelector("#mvPtLoad3d").onclick = () => {
