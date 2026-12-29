@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Q-Hub Companion",
   "short_name": "Q-Hub Ext",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Dedicated Q-Hub Credential Vault & Quick Launcher for Lemur Browser",
   "permissions": [
     "alarms",
@@ -40,6 +40,15 @@
       "js": ["content-qhub.js"],
       "all_frames": true,
       "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "*://*.youtube.com/embed/*",
+        "*://*.youtube-nocookie.com/embed/*"
+      ],
+      "js": ["content-yt-embed.js"],
+      "all_frames": true,
+      "run_at": "document_start"
     }
   ],
   "action": {

@@ -740,8 +740,10 @@ html.sh-pen-hover .lc-video-ink-zone,.lc-video-ink-zone.locked-full,.lc-video-in
               </div>
               <span id="lcTotTime" style="font-size:9.5px;min-width:52px;text-align:right">${esc(durStr || "--:--")}</span>
             </div>
-            <div class="lc-prow">
-              ${[0.75, 1, 1.25, 1.5, 1.75, 2].map(sp => `<button type="button" class="lc-sp${store.speed === sp ? " on" : ""}" data-sp="${sp}">${sp}×</button>`).join("")}
+            <div class="lc-prow" style="flex-wrap:wrap">
+              <span id="lcSpeedBtns" style="display:flex;gap:4px;flex-wrap:wrap;align-items:center">
+                ${[0.75, 1, 1.25, 1.5, 1.75, 2].map(sp => `<button type="button" class="lc-sp${store.speed === sp ? " on" : ""}" data-sp="${sp}">${sp}×</button>`).join("")}
+              </span>
               <button type="button" class="lc-sp" id="lcLoopA" style="margin-left:auto" title="Set A-B loop start">A</button>
               <button type="button" class="lc-sp" id="lcLoopB" title="Set A-B loop end">B</button>
               <button type="button" class="lc-sp" id="lcFsBtn" title="Fullscreen">⛶</button>
@@ -809,13 +811,96 @@ html.sh-pen-hover .lc-video-ink-zone,.lc-video-ink-zone.locked-full,.lc-video-in
       }
     };
     const onNotesHistoryMsg = (ev) => {
-      if (ev.origin !== location.origin || !ev.data) return;
-      if (ev.data.type === "SH_INK_HISTORY_SYNC") {
-        try { window.StylusInk?.setExternalHistory?.({ canUndo: ev.data.canUndo, canRedo: ev.data.canRedo }); } catch {}
-      } else if (ev.data.type === "SH_INK_CLOSE_POPOVER") {
-        try { window.StylusInk?.closePopover?.(); } catch {}
+      if (!ev.data || typeof ev.data !== "object") return;
+      // Same-origin messages from My Notes iframe
+      if (ev.origin === location.origin) {
+        if (ev.data.type === "SH_INK_HISTORY_SYNC") {
+          try { window.StylusInk?.setExternalHistory?.({ canUndo: ev.data.canUndo, canRedo: ev.data.canRedo }); } catch {}
+        } else if (ev.data.type === "SH_INK_CLOSE_POPOVER") {
+          try { window.StylusInk?.closePopover?.(); } catch {}
+        } else if (ev.data.type === "QHUB_EXT_PRESENT") {
+          player.extPresent = true;
+          renderSpeedPills();
+        }
+        return;
+      }
+      // Messages from Q-Hub Companion content script inside the YouTube embed iframe
+      const d = ev.data;
+      if (d.type === "QHUB_YT_EXT_READY") {
+        player.extPresent = true;
+        player.ytExtReady = true;
+        renderSpeedPills();
+        sendRateToYtExt(store.speed);
+        return;
+      }
+      if (d.type === "QHUB_YT_RATE_APPLIED" && Number.isFinite(d.rate)) {
+        highlightSpeedPill(d.rate);
+        return;
+      }
+      if (d.type === "QHUB_YT_PEN_EVENT" && inkZone) {
+        const ytIframe = wrap.querySelector("iframe");
+        if (!ytIframe) return;
+        const ir = ytIframe.getBoundingClientRect();
+        try {
+          const pe = new PointerEvent(d.phase, {
+            bubbles: true,
+            cancelable: true,
+            pointerId: d.pointerId || 1,
+            pointerType: "pen",
+            isPrimary: true,
+            clientX: ir.left + Number(d.x || 0),
+            clientY: ir.top + Number(d.y || 0),
+            pressure: typeof d.pressure === "number" ? d.pressure : 0.5,
+            button: d.button || 0,
+            buttons: d.buttons || 0,
+            tiltX: d.tiltX || 0,
+            tiltY: d.tiltY || 0
+          });
+          inkZone.dispatchEvent(pe);
+        } catch {}
       }
     };
+    const isExtPresent = () => {
+      if (player?.extPresent || player?.ytExtReady) return true;
+      try { if (document.documentElement.dataset.qhubExt === "1") return true; } catch {}
+      try { if (parent !== window && parent.document.documentElement.dataset.qhubExt === "1") return true; } catch {}
+      return false;
+    };
+    const sendRateToYtExt = (rate) => {
+      try {
+        const ytIframe = wrap.querySelector("iframe");
+        ytIframe?.contentWindow?.postMessage({ type: "QHUB_YT_SET_RATE", rate: Number(rate) || 1 }, "*");
+      } catch {}
+    };
+    const pingYtExt = () => {
+      try {
+        const ytIframe = wrap.querySelector("iframe");
+        ytIframe?.contentWindow?.postMessage({ type: "QHUB_YT_PING" }, "*");
+      } catch {}
+    };
+    const highlightSpeedPill = (rate) => {
+      ov.querySelectorAll("#lcSpeedBtns [data-sp]").forEach(x => x.classList.toggle("on", Math.abs(Number(x.dataset.sp) - rate) < 0.02));
+    };
+    const renderSpeedPills = () => {
+      const box = ov.querySelector("#lcSpeedBtns");
+      if (!box) return;
+      const speeds = isExtPresent()
+        ? [0.75, 1, 1.25, 1.5, 1.75, 2, 2.25, 2.5, 3, 3.5, 4]
+        : [0.75, 1, 1.25, 1.5, 1.75, 2];
+      const activeRate = isExtPresent() ? store.speed : Math.min(2, store.speed || 1);
+      box.innerHTML = speeds.map(sp => `<button type="button" class="lc-sp${Math.abs(activeRate - sp) < 0.02 ? " on" : ""}" data-sp="${sp}">${sp}×</button>`).join("");
+      box.querySelectorAll("[data-sp]").forEach(b => b.onclick = () => {
+        const sp = Number(b.dataset.sp);
+        store.speed = sp;
+        saveStore();
+        highlightSpeedPill(sp);
+        if (player?.ytExtReady || isExtPresent()) {
+          sendRateToYtExt(sp);
+        }
+        try { player?.yt?.setPlaybackRate?.(Math.min(2, sp)); } catch {}
+      });
+    };
+    renderSpeedPills();
     const onWinBlurClosePop = () => {
       try { window.StylusInk?.closePopover?.(); } catch {}
     };
@@ -991,7 +1076,10 @@ html.sh-pen-hover .lc-video-ink-zone,.lc-video-ink-zone.locked-full,.lc-video-in
       events: {
         onReady: (ev) => {
           msg?.remove();
-          try { ev.target.setPlaybackRate(store.speed); } catch {}
+          pingYtExt();
+          try { ev.target.setPlaybackRate(Math.min(2, store.speed || 1)); } catch {}
+          if (isExtPresent()) sendRateToYtExt(store.speed);
+          setTimeout(() => { pingYtExt(); if (isExtPresent()) sendRateToYtExt(store.speed); }, 600);
           const d = ev.target.getDuration?.() || parseDur(durStr);
           if (d > 0) ov.querySelector("#lcTotTime").textContent = fmtSec(d);
           // Poll position smoothly only when values change (0% wasted DOM work while paused & annotating!)
@@ -1031,7 +1119,8 @@ html.sh-pen-hover .lc-video-ink-zone,.lc-video-ink-zone.locked-full,.lc-video-in
           if (ev.data === YT.PlayerState.PLAYING) {
             player.isPlaying = true;
             if (btn) btn.textContent = "⏸";
-            try { ev.target.setPlaybackRate(store.speed); } catch {}
+            try { ev.target.setPlaybackRate(Math.min(2, store.speed || 1)); } catch {}
+            if (isExtPresent()) sendRateToYtExt(store.speed);
           } else if (ev.data === YT.PlayerState.PAUSED || ev.data === YT.PlayerState.ENDED) {
             player.isPlaying = false;
             if (btn) btn.textContent = "▶";
@@ -1074,13 +1163,6 @@ html.sh-pen-hover .lc-video-ink-zone,.lc-video-ink-zone.locked-full,.lc-video-in
       const tot = ytPlayer.getDuration?.() || parseDur(durStr);
       if (tot) ytPlayer.seekTo((Number(e.target.value) / 100) * tot, true);
     };
-    ov.querySelectorAll("[data-sp]").forEach(b => b.onclick = () => {
-      const sp = Number(b.dataset.sp);
-      store.speed = sp;
-      saveStore();
-      try { ytPlayer.setPlaybackRate(sp); } catch {}
-      ov.querySelectorAll("[data-sp]").forEach(x => x.classList.toggle("on", Number(x.dataset.sp) === sp));
-    });
     ov.querySelector("#lcLoopA").onclick = e => {
       const cur = ytPlayer.getCurrentTime?.() || 0;
       if (player.loopA === null) { player.loopA = cur; e.currentTarget.classList.add("on"); toast(`Loop A: ${fmtSec(cur)}`); }
