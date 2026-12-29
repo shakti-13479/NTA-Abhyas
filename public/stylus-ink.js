@@ -20,11 +20,17 @@
   const LASER_COLORS = ["#ef4444", "#22c55e", "#06b6d4", "#f59e0b", "#ec4899"];
   const CLOSED_SHAPES = new Set(["rect", "circle", "triangle", "diamond", "star"]);
 
+  const DEFAULT_PEN_PRESETS = [
+    { style: "ballpoint", color: "#1d4ed8", size: 2.6, curve: "normal", nibAngle: -40, nibRatio: 2.4 },
+    { style: "calligraphy", color: "#b91c1c", size: 3.4, curve: "normal", nibAngle: -45, nibRatio: 2.8 },
+    { style: "fine", color: "#15803d", size: 1.8, curve: "normal", nibAngle: -40, nibRatio: 2.4 }
+  ];
+
   const DEFAULT_PREFS = {
     tool: "pen",
-    pen: { style: "fountain", color: "#1d4ed8", size: 3.2, thinning: 0.65, smoothing: 0.55, curve: "normal", nibAngle: -40, nibRatio: 2.4 },
+    pen: { style: "fountain", color: "#1d4ed8", size: 3.2, thinning: 0.65, smoothing: 0.55, curve: "normal", nibAngle: -40, nibRatio: 2.4, presets: DEFAULT_PEN_PRESETS },
     highlighter: { color: "#fde047", size: 18, opacity: 0.36, straight: false },
-    eraser: { mode: "stroke", size: 18 },
+    eraser: { mode: "stroke", size: 18, autoReturn: false, hlOnly: false },
     shapes: { kind: "line", color: "#b91c1c", size: 2.6, fill: "none", fillOpacity: 0.22, holdSnap: true },
     laser: { color: "#ef4444", size: 6, duration: 900, glow: true },
     text: { style: "sticky", color: "#1a1612", bg: "#fef3c7", size: 13, bold: true, italic: false, align: "left" },
@@ -1571,9 +1577,8 @@
         ctx.setLineDash([5, 3]);
         ctx.fillRect(minX - pad, minY - pad, maxX - minX + pad * 2, maxY - minY + pad * 2);
         ctx.strokeRect(minX - pad, minY - pad, maxX - minX + pad * 2, maxY - minY + pad * 2);
-        // Show crisp bottom-right resize handle when a chemical structure card is selected!
-        const hasChemSel = rec.strokes.some(st => lassoSel.ids.has(st.id) && st.type === "chem");
-        if (hasChemSel) {
+        // Universal bottom-right resize handle for ANY lasso selection (strokes, shapes, text, chem!)
+        {
           const hx = maxX + pad, hy = maxY + pad;
           ctx.setLineDash([]);
           ctx.fillStyle = "#e0b24a";
@@ -1743,11 +1748,15 @@
       lassoBarEl.className = "sh-ink-lasso-bar";
       const ico = global.StylusIcons?.svg || (() => "");
       const dupSvg = `<svg class="sh-ink-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>`;
+      const flipHSvg = `<svg class="sh-ink-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18"/><path d="M8 7l-4 5 4 5V7z"/><path d="M16 7l4 5-4 5V7z"/></svg>`;
+      const flipVSvg = `<svg class="sh-ink-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h18"/><path d="M7 8l5-4 5 4H7z"/><path d="M7 16l5 4 5-4H7z"/></svg>`;
       lassoBarEl.innerHTML = [
         ...["#1a1612", "#1d4ed8", "#b91c1c", "#15803d", "#7e22ce"].map(c =>
           `<button type="button" class="sh-ink-lasso-sw" data-lcolor="${c}" style="background:${c}" title="Recolor"></button>`
         ),
         `<button type="button" data-ldup title="Duplicate selected">${dupSvg}</button>`,
+        `<button type="button" data-lfliph title="Flip horizontal">${flipHSvg}</button>`,
+        `<button type="button" data-lflipv title="Flip vertical">${flipVSvg}</button>`,
         `<button type="button" class="danger" data-ldel title="Delete selected">${ico("trash", 14)}</button>`,
         `<button type="button" data-lclose title="Done">${ico("close", 14)}</button>`
       ].join("");
@@ -1818,6 +1827,43 @@
           positionLassoBar();
           return;
         }
+        if ((ev.target.closest("[data-lfliph]") || ev.target.closest("[data-lflipv]")) && lassoSel) {
+          const isH = Boolean(ev.target.closest("[data-lfliph]"));
+          const z = zoneEls.get(lassoSel.key);
+          if (!z) return;
+          const r = getRecord(lassoSel.key);
+          const zw = Math.max(1, z.getBoundingClientRect().width);
+          const picked = r.strokes.filter(s => lassoSel.ids.has(s.id));
+          if (!picked.length) return;
+          let bx0 = Infinity, by0 = Infinity, bx1 = -Infinity, by1 = -Infinity;
+          for (const s of picked) {
+            const b = strokeBBox(s, zw);
+            if (b.minX < bx0) bx0 = b.minX;
+            if (b.minY < by0) by0 = b.minY;
+            if (b.maxX > bx1) bx1 = b.maxX;
+            if (b.maxY > by1) by1 = b.maxY;
+          }
+          const cx = (bx0 + bx1) * 0.5 / zw;
+          const cy = (by0 + by1) * 0.5 / zw;
+          pushUndo(r);
+          for (const s of picked) {
+            if (s.type === "text" || s.type === "chem") {
+              if (isH) s.x = 2 * cx - s.x; else s.y = 2 * cy - s.y;
+            } else if (s.type === "shape" || (s.type === "tape" && s.mode !== "freeform")) {
+              if (isH) { s.x1 = 2 * cx - s.x1; s.x2 = 2 * cx - s.x2; }
+              else { s.y1 = 2 * cy - s.y1; s.y2 = 2 * cy - s.y2; }
+            } else if (Array.isArray(s.pts)) {
+              for (const p of s.pts) {
+                if (isH) p[0] = 2 * cx - p[0];
+                else p[1] = 2 * cy - p[1];
+              }
+            }
+          }
+          scheduleFlush(lassoSel.key);
+          renderZoneByKey(lassoSel.key);
+          positionLassoBar();
+          return;
+        }
         if (ev.target.closest("[data-ldel]") && lassoSel) {
           const r = getRecord(lassoSel.key);
           pushUndo(r);
@@ -1877,9 +1923,13 @@
 
   function applyEraserAt(rec, key, x, y, w) {
     const r = prefs.eraser.size;
+    const hlOnly = Boolean(prefs.eraser.hlOnly);
     if (prefs.eraser.mode === "stroke") {
       const before = rec.strokes.length;
-      rec.strokes = rec.strokes.filter(s => !hitTestStroke(s, x, y, r, w));
+      rec.strokes = rec.strokes.filter(s => {
+        if (hlOnly && s.type !== "highlighter") return true;
+        return !hitTestStroke(s, x, y, r, w);
+      });
       if (rec.strokes.length !== before) {
         scheduleFlush(key);
         return true;
@@ -1891,6 +1941,7 @@
     let changed = false;
     const next = [];
     for (const s of rec.strokes) {
+      if (hlOnly && s.type !== "highlighter") { next.push(s); continue; }
       if (s.type === "shape" || s.type === "text" || s.type === "chem" || s.type === "tape") {
         if (hitTestStroke(s, x, y, ar, w)) { changed = true; continue; }
         next.push(s);
@@ -2238,10 +2289,10 @@
           if (b.maxX > maxX) maxX = b.maxX;
           if (b.maxY > maxY) maxY = b.maxY;
         }
-        const selChem = rec.strokes.find(st => lassoSel.ids.has(st.id) && st.type === "chem");
-        if (selChem) {
-          const hx = maxX + 6, hy = maxY + 6;
-          if (Math.hypot(pt.x - hx, pt.y - hy) <= 22) {
+        const hx = maxX + 6, hy = maxY + 6;
+        if (Math.hypot(pt.x - hx, pt.y - hy) <= 22) {
+          const selChem = rec.strokes.find(st => lassoSel.ids.has(st.id) && st.type === "chem");
+          if (selChem && lassoSel.ids.size === 1) {
             pushUndo(rec);
             activeSession = {
               pointerId: e.pointerId,
@@ -2253,6 +2304,28 @@
               originY: selChem.y * pt.w,
               startDist: Math.max(20, Math.hypot(pt.x - selChem.x * pt.w, pt.y - selChem.y * pt.w)),
               startScale: Number(selChem.scaleFactor) || 1
+            };
+            return;
+          }
+          // Universal proportional resize for ANY lasso selection!
+          const ax = minX, ay = minY;
+          const startDist = Math.max(24, Math.hypot(pt.x - ax, pt.y - ay));
+          const snapshots = rec.strokes
+            .filter(st => lassoSel.ids.has(st.id))
+            .map(st => ({ ref: st, orig: JSON.parse(JSON.stringify(st)) }));
+          if (snapshots.length) {
+            pushUndo(rec);
+            activeSession = {
+              pointerId: e.pointerId,
+              zone,
+              key,
+              mode: "lasso-resize",
+              anchorNx: ax / pt.w,
+              anchorNy: ay / pt.w,
+              anchorX: ax,
+              anchorY: ay,
+              startDist,
+              snapshots
             };
             return;
           }
@@ -2520,6 +2593,36 @@
         return;
       }
 
+      if (activeSession.mode === "lasso-resize" && activeSession.snapshots) {
+        const pt = zonePoint(zone, e);
+        const dist = Math.max(12, Math.hypot(pt.x - activeSession.anchorX, pt.y - activeSession.anchorY));
+        const sc = Math.max(0.25, Math.min(4.0, dist / activeSession.startDist));
+        const ax = activeSession.anchorNx, ay = activeSession.anchorNy;
+        for (const item of activeSession.snapshots) {
+          const s = item.ref, o = item.orig;
+          if (s.type === "text" || s.type === "chem") {
+            s.x = ax + (o.x - ax) * sc;
+            s.y = ay + (o.y - ay) * sc;
+            if (s.type === "chem") s.scaleFactor = Math.max(0.3, Math.min(4.0, (Number(o.scaleFactor) || 1) * sc));
+            else if (s.type === "text") s.size = Math.max(7, Math.min(48, Math.round((Number(o.size) || 13) * sc)));
+          } else if (s.type === "shape" || (s.type === "tape" && s.mode !== "freeform")) {
+            s.x1 = ax + (o.x1 - ax) * sc;
+            s.y1 = ay + (o.y1 - ay) * sc;
+            s.x2 = ax + (o.x2 - ax) * sc;
+            s.y2 = ay + (o.y2 - ay) * sc;
+          } else if (Array.isArray(o.pts) && Array.isArray(s.pts)) {
+            for (let k = 0; k < o.pts.length; k++) {
+              s.pts[k][0] = ax + (o.pts[k][0] - ax) * sc;
+              s.pts[k][1] = ay + (o.pts[k][1] - ay) * sc;
+            }
+          }
+        }
+        scheduleFlush(key);
+        renderZone(zone);
+        positionLassoBar();
+        return;
+      }
+
       if (activeSession.mode === "chem-resize" && activeSession.target) {
         const pt = zonePoint(zone, e);
         const curDist = Math.max(20, Math.hypot(pt.x - activeSession.originX, pt.y - activeSession.originY));
@@ -2571,22 +2674,33 @@
             if (pt.hasReal) s.hasRealPressure = true;
             s.pts.push([pt.nx, pt.ny, pt.p]);
           }
-          // Hold-to-Snap Perfect Shapes ("Draw & Hold" 350ms while drawing with Pen)
-          if (s.type === "pen" && prefs.shapes.holdSnap !== false) {
+          // Hold-to-Snap controlled by Shapes → Hold-to-snap toggle:
+          // - Normal pen: perfect shapes (line/rect/circle/arrow/triangle)
+          // - Calligraphy & Highlighter: razor-straight line snap!
+          if ((s.type === "pen" || s.type === "highlighter") && prefs.shapes.holdSnap !== false) {
             const last = zonePoint(zone, e);
             if (!snapAnchor || Math.hypot(last.x - snapAnchor[0], last.y - snapAnchor[1]) > 7) {
-              snapAnchor = [last.x, last.y];
               clearSnapTimer();
               snapAnchor = [last.x, last.y];
               snapTimer = setTimeout(() => {
                 snapTimer = null;
                 if (!activeSession || activeSession.mode !== "draw" || activeSession.stroke !== s) return;
+                if (s.type === "highlighter" || s.style === "calligraphy") {
+                  if (s.pts && s.pts.length >= 2) {
+                    const p0 = s.pts[0];
+                    const pN = s.pts[s.pts.length - 1];
+                    const avgP = ((p0[2] ?? 0.5) + (pN[2] ?? 0.5)) * 0.5;
+                    s.pts = [[p0[0], p0[1], avgP], [pN[0], pN[1], avgP]];
+                    renderZone(zone);
+                  }
+                  return;
+                }
                 const snapped = recognizeShape(s, last.w);
                 if (snapped) {
                   activeSession.stroke = snapped;
                   renderZone(zone);
                 }
-              }, 350);
+              }, 340);
             }
           }
         }
@@ -2625,6 +2739,11 @@
         if (!sess.erased && rec.undo.length) {
           rec.undo.pop();
           updateHistoryButtons();
+        }
+        if (prefs.eraser.autoReturn) {
+          prefs.tool = "pen";
+          savePrefs();
+          refreshToolbar();
         }
       } else if (sess.mode === "lasso" && sess.poly?.length >= 3) {
         const w = Math.max(1, zone.getBoundingClientRect().width);
@@ -3004,10 +3123,19 @@
       const isCallig = prefs.pen.style === "calligraphy";
       const curNibAng = Number.isFinite(Number(prefs.pen.nibAngle)) ? Number(prefs.pen.nibAngle) : -40;
       const curNibRatio = Number(prefs.pen.nibRatio) || 2.4;
+      const presets = Array.isArray(prefs.pen.presets) ? prefs.pen.presets : DEFAULT_PEN_PRESETS;
+      const resetSvg = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>`;
       bodyHtml = `
         <div class="sh-ink-preview">${isCallig
           ? `<canvas id="shCalligPrevCv" width="420" height="68" style="width:210px;height:34px;display:block"></canvas>`
           : `<svg width="210" height="26" viewBox="0 0 210 26"><path d="M12 18 Q 52 4, 102 15 T 198 10" fill="none" stroke="${prefs.pen.color}" stroke-width="${Math.max(1.2, prefs.pen.size)}" stroke-linecap="round"/></svg>`}</div>
+        <div class="sh-ink-pop-sec" style="padding-top:2px;padding-bottom:2px">
+          <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap">
+            <span style="font-size:9px;font-weight:800;opacity:.7;letter-spacing:.04em;margin-right:2px">FAV</span>
+            ${presets.map((pr, idx) => `<button type="button" data-p-preset="${idx}" title="${pr.style} · ${pr.size}px (right-click/hold to remove)" style="position:relative;display:inline-flex;align-items:center;gap:3px;height:22px;padding:0 6px;border-radius:999px;border:1.5px solid rgba(224,178,74,.55);background:rgba(255,250,240,.08);color:inherit;font:800 8.5px monospace;cursor:pointer"><i style="width:9px;height:9px;border-radius:50%;background:${pr.color};display:inline-block;border:1px solid rgba(255,255,255,.45)"></i>${pr.style === "calligraphy" ? "C" : pr.style[0].toUpperCase()}</button>`).join("")}
+            ${presets.length < 5 ? `<button type="button" data-p-preset-add title="Save current pen to Favorites" style="height:22px;min-width:22px;padding:0 6px;border-radius:999px;border:1.5px dashed rgba(224,178,74,.7);background:transparent;color:#e0b24a;font:800 12px/1 monospace;cursor:pointer">+</button>` : ""}
+          </div>
+        </div>
         <div class="sh-ink-pop-sec">
           <div class="sh-ink-pop-lbl"><span>Style</span></div>
           <div class="sh-ink-seg" style="grid-template-columns:repeat(4,1fr)">
@@ -3016,14 +3144,14 @@
         </div>
         ${isCallig ? `
         <div class="sh-ink-pop-sec" style="border-top:1px dashed rgba(224,178,74,.35);padding-top:7px">
-          <div class="sh-ink-pop-lbl"><span>Calligraphy Nib Angle</span><span class="sh-ink-pop-val" id="shPenAngVal">${curNibAng}°</span></div>
+          <div class="sh-ink-pop-lbl"><span>Calligraphy Nib Angle</span><span style="display:inline-flex;align-items:center;gap:5px"><span class="sh-ink-pop-val" id="shPenAngVal">${curNibAng}°</span><button type="button" data-p-ang-reset title="Reset angle to -40°" style="border:0;background:transparent;color:#e0b24a;padding:1px 2px;cursor:pointer;display:inline-flex;align-items:center">${resetSvg}</button></span></div>
           <input class="sh-ink-range" type="range" min="-90" max="90" step="1" value="${curNibAng}" data-p-ang>
           <div class="sh-ink-seg" style="grid-template-columns:repeat(4,1fr);margin-top:5px">
             ${[[-45, "-45°"], [-30, "-30°"], [0, "0°"], [30, "+30°"]].map(([v, lb]) => `<button type="button" data-p-ang-preset="${v}" class="${curNibAng === v ? "on" : ""}">${lb}</button>`).join("")}
           </div>
         </div>
         <div class="sh-ink-pop-sec">
-          <div class="sh-ink-pop-lbl"><span>Nib Broadness</span><span class="sh-ink-pop-val" id="shPenRatVal">${curNibRatio.toFixed(1)}×</span></div>
+          <div class="sh-ink-pop-lbl"><span>Nib Broadness</span><span style="display:inline-flex;align-items:center;gap:5px"><span class="sh-ink-pop-val" id="shPenRatVal">${curNibRatio.toFixed(1)}×</span><button type="button" data-p-rat-reset title="Reset broadness to 2.4×" style="border:0;background:transparent;color:#e0b24a;padding:1px 2px;cursor:pointer;display:inline-flex;align-items:center">${resetSvg}</button></span></div>
           <input class="sh-ink-range" type="range" min="1.2" max="4.5" step="0.1" value="${curNibRatio}" data-p-rat>
         </div>` : `
         <div class="sh-ink-pop-sec">
@@ -3088,6 +3216,10 @@
         <div class="sh-ink-pop-sec">
           <div class="sh-ink-pop-lbl"><span>Radius</span><span class="sh-ink-pop-val" id="shErSzVal">${prefs.eraser.size}px</span></div>
           <input class="sh-ink-range" type="range" min="6" max="44" step="1" value="${prefs.eraser.size}" data-e-size>
+        </div>
+        <div class="sh-ink-pop-sec">
+          <label class="sh-ink-toggle-row"><span>Highlighter only</span><input type="checkbox" data-e-hlonly ${prefs.eraser.hlOnly ? "checked" : ""}></label>
+          <label class="sh-ink-toggle-row" style="margin-top:4px"><span>Auto-return to Pen</span><input type="checkbox" data-e-autoret ${prefs.eraser.autoReturn ? "checked" : ""}></label>
         </div>
         <div class="sh-ink-pop-sec">
           <div class="sh-ink-act-row">
@@ -3166,6 +3298,11 @@
           <div class="sh-ink-more-grid">
             <button type="button" class="sh-ink-more-btn ${curTool === "text" ? "on" : ""}" data-more-open="text">${ico("textNote", 16)} Text Note</button>
             <button type="button" class="sh-ink-more-btn ${curTool === "tape" ? "on" : ""}" data-more-open="tape">${ico("tape", 16)} Reveal Tape</button>
+            <div style="grid-column:1 / -1;display:grid;grid-template-columns:repeat(3,1fr);gap:5px;border-top:1px dashed rgba(224,178,74,.3);padding-top:6px">
+              <button type="button" class="sh-ink-more-btn" data-more-stamp="axis" style="justify-content:center;padding:6px 4px;font-size:10px" title="Stamp editable X-Y Graph Axis">Axis</button>
+              <button type="button" class="sh-ink-more-btn" data-more-stamp="numline" style="justify-content:center;padding:6px 4px;font-size:10px" title="Stamp editable Number Line">Num Line</button>
+              <button type="button" class="sh-ink-more-btn" data-more-stamp="table" style="justify-content:center;padding:6px 4px;font-size:10px" title="Stamp editable 3×3 Blank Table">Table</button>
+            </div>
             <button type="button" class="sh-ink-more-btn ${curTool === "chem" ? "on" : ""}" style="grid-column:1 / -1" data-more-chem ${chemClip ? "" : "disabled"}>${ico("chem", 16)} ${chemClip ? `Paste: ${String(chemClip.title || "Structure").slice(0, 22)}` : "Paste Structure (empty)"}</button>
             <button type="button" class="sh-ink-more-btn" style="grid-column:1 / -1" data-more-refresh title="Refresh page"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg> Refresh Page</button>
           </div>
@@ -3303,12 +3440,76 @@
     updatePreview(el);
 
     el.querySelector("[data-pop-close]")?.addEventListener("click", closePopover);
+    el.addEventListener("contextmenu", (ev) => {
+      const pb = ev.target.closest("[data-p-preset]");
+      if (!pb) return;
+      ev.preventDefault();
+      const idx = Number(pb.dataset.pPreset);
+      const list = Array.isArray(prefs.pen.presets) ? [...prefs.pen.presets] : [...DEFAULT_PEN_PRESETS];
+      if (list.length > 0 && idx >= 0 && idx < list.length) {
+        list.splice(idx, 1);
+        prefs.pen.presets = list;
+        savePrefs();
+        openPopoverAgain("pen");
+      }
+    });
 
     // Wire events per tool
     el.addEventListener("click", (ev) => {
       const b = ev.target.closest("button");
       if (!b) return;
       if (b.dataset.pStyle) { prefs.pen.style = b.dataset.pStyle; savePrefs(); openPopoverAgain("pen"); }
+      else if (b.dataset.pPreset !== undefined) {
+        const list = Array.isArray(prefs.pen.presets) ? prefs.pen.presets : DEFAULT_PEN_PRESETS;
+        const pr = list[Number(b.dataset.pPreset)];
+        if (pr) {
+          prefs.pen.style = pr.style || "fountain";
+          prefs.pen.color = pr.color || "#1d4ed8";
+          prefs.pen.size = Number(pr.size) || 2.8;
+          prefs.pen.curve = pr.curve || "normal";
+          if (Number.isFinite(Number(pr.nibAngle))) prefs.pen.nibAngle = Number(pr.nibAngle);
+          if (Number(pr.nibRatio)) prefs.pen.nibRatio = Number(pr.nibRatio);
+          prefs.tool = "pen";
+          savePrefs();
+          refreshToolbar();
+          openPopoverAgain("pen");
+        }
+      }
+      else if (b.hasAttribute("data-p-preset-add")) {
+        const list = Array.isArray(prefs.pen.presets) ? [...prefs.pen.presets] : [...DEFAULT_PEN_PRESETS];
+        if (list.length < 5) {
+          list.push({
+            style: prefs.pen.style,
+            color: prefs.pen.color,
+            size: Number(prefs.pen.size.toFixed(1)),
+            curve: prefs.pen.curve || "normal",
+            nibAngle: Number.isFinite(Number(prefs.pen.nibAngle)) ? Number(prefs.pen.nibAngle) : -40,
+            nibRatio: Number(prefs.pen.nibRatio) || 2.4
+          });
+          prefs.pen.presets = list;
+          savePrefs();
+          openPopoverAgain("pen");
+        }
+      }
+      else if (b.hasAttribute("data-p-ang-reset")) {
+        prefs.pen.nibAngle = -40;
+        savePrefs();
+        const r = el.querySelector("[data-p-ang]");
+        if (r) r.value = -40;
+        const v = el.querySelector("#shPenAngVal");
+        if (v) v.textContent = "-40°";
+        el.querySelectorAll("[data-p-ang-preset]").forEach(x => x.classList.toggle("on", Number(x.dataset.pAngPreset) === -40));
+        updatePreview(el);
+      }
+      else if (b.hasAttribute("data-p-rat-reset")) {
+        prefs.pen.nibRatio = 2.4;
+        savePrefs();
+        const r = el.querySelector("[data-p-rat]");
+        if (r) r.value = 2.4;
+        const v = el.querySelector("#shPenRatVal");
+        if (v) v.textContent = "2.4×";
+        updatePreview(el);
+      }
       else if (b.dataset.pAngPreset !== undefined) {
         prefs.pen.nibAngle = Number(b.dataset.pAngPreset);
         savePrefs();
@@ -3330,6 +3531,60 @@
       else if (b.hasAttribute("data-more-refresh")) {
         closePopover();
         location.reload();
+      }
+      else if (b.dataset.moreStamp) {
+        const kind = b.dataset.moreStamp;
+        const targetKey = lastActiveKey || [...zoneEls.keys()][0];
+        const z = targetKey ? zoneEls.get(targetKey) : null;
+        if (z) {
+          const zr = z.getBoundingClientRect();
+          const zw = Math.max(200, zr.width);
+          const rec = getRecord(targetKey);
+          const visTop = Math.max(12, Math.min(zr.height - 180, -zr.top + Math.min(180, window.innerHeight * 0.25)));
+          const cx = 0.5;
+          const topY = visTop / zw;
+          const col = prefs.pen.color || "#1a1612";
+          const mkLine = (x1, y1, x2, y2, k = "line") => ({
+            id: uid(), type: "shape", kind: k, color: col, fill: "none", fillOpacity: 0, size: 2.2, refW: zw, x1, y1, x2, y2
+          });
+          const shapes = [];
+          if (kind === "axis") {
+            const halfW = 0.24, h = 0.34, cy = topY + h * 0.5;
+            shapes.push(mkLine(cx - halfW, cy, cx + halfW, cy, "arrow"));
+            shapes.push(mkLine(cx, topY + h, cx, topY, "arrow"));
+            for (let t = -3; t <= 3; t++) {
+              if (t === 0) continue;
+              const tx = cx + t * (halfW * 0.28);
+              shapes.push(mkLine(tx, cy - 0.01, tx, cy + 0.01));
+              const ty = cy - t * (h * 0.13);
+              shapes.push(mkLine(cx - 0.01, ty, cx + 0.01, ty));
+            }
+          } else if (kind === "numline") {
+            const halfW = 0.34, cy = topY + 0.09;
+            shapes.push(mkLine(cx - halfW, cy, cx + halfW, cy, "darrow"));
+            for (let t = -4; t <= 4; t++) {
+              const tx = cx + t * (halfW * 0.22);
+              shapes.push(mkLine(tx, cy - (t === 0 ? 0.022 : 0.014), tx, cy + (t === 0 ? 0.022 : 0.014)));
+            }
+          } else if (kind === "table") {
+            const x0 = cx - 0.30, x1 = cx + 0.30, y0 = topY, rows = 3, cols = 3, rh = 0.068, h = rows * rh;
+            for (let r = 0; r <= rows; r++) shapes.push(mkLine(x0, y0 + r * rh, x1, y0 + r * rh));
+            for (let c = 0; c <= cols; c++) shapes.push(mkLine(x0 + c * ((x1 - x0) / cols), y0, x0 + c * ((x1 - x0) / cols), y0 + h));
+          }
+          if (shapes.length) {
+            pushUndo(rec);
+            const newIds = new Set();
+            for (const sh of shapes) { rec.strokes.push(sh); newIds.add(sh.id); }
+            lassoSel = { key: targetKey, ids: newIds };
+            prefs.tool = "lasso";
+            savePrefs();
+            refreshToolbar();
+            scheduleFlush(targetKey);
+            renderZoneByKey(targetKey);
+            positionLassoBar();
+          }
+        }
+        closePopover();
       }
       else if (b.hasAttribute("data-more-chem")) {
         if (loadChemClipboard()) {
@@ -3428,6 +3683,8 @@
     el.addEventListener("change", (ev) => {
       const t = ev.target;
       if (t.matches("[data-h-straight]")) { prefs.highlighter.straight = t.checked; savePrefs(); }
+      else if (t.matches("[data-e-hlonly]")) { prefs.eraser.hlOnly = t.checked; savePrefs(); }
+      else if (t.matches("[data-e-autoret]")) { prefs.eraser.autoReturn = t.checked; savePrefs(); }
       else if (t.matches("[data-lz-glow]")) { prefs.laser.glow = t.checked; savePrefs(); }
       else if (t.matches("[data-s-holdsnap]")) { prefs.shapes.holdSnap = t.checked; savePrefs(); }
     });

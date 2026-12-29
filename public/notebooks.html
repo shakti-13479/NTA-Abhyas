@@ -49,6 +49,22 @@ button,input,select{font:inherit}
 .nb-card-body{padding:8px 10px;display:flex;flex-direction:column;gap:3px}
 .nb-card-title{font:800 13px/1.25 "Inter",sans-serif;color:#1e1a17;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .nb-card-meta{font:700 9.5px "Space Mono",monospace;color:#6b6254;display:flex;justify-content:space-between;gap:6px}
+.nb-card-tags{display:flex;flex-wrap:wrap;gap:3px;margin-top:3px}
+.nb-tag-pill{padding:1px 6px;border:1px solid #8a6418;background:#fcf1cf;color:#6b4b08;font:800 8px "Space Mono",monospace;border-radius:999px;cursor:pointer}
+.nb-tag-pill:hover{background:#e0b24a;color:#1e1a17}
+/* All Pages filter bar + bookmark star */
+.nb-ov-filters{display:flex;align-items:center;gap:6px;padding:8px 14px;background:#120f0b;border-bottom:1px solid rgba(224,178,74,.25)}
+.nb-ov-fchip{border:1.5px solid rgba(224,178,74,.45);background:#221d18;color:#e8dcc2;padding:3px 10px;border-radius:999px;font:800 9.5px "Space Mono",monospace;cursor:pointer}
+.nb-ov-fchip.on{background:#e0b24a;color:#18140f;border-color:#f5c35e}
+.nb-ov-star{position:absolute;bottom:5px;right:5px;z-index:2;width:22px;height:22px;padding:0;border:1px solid rgba(224,178,74,.65);background:rgba(24,20,15,.85);color:rgba(224,178,74,.55);font-size:12px;line-height:1;cursor:pointer;display:grid;place-items:center;border-radius:4px}
+.nb-ov-star.on{color:#fbbf24;background:rgba(24,20,15,.95);border-color:#fbbf24;box-shadow:0 0 8px rgba(251,191,36,.4)}
+/* Tag Editor modal chips */
+.nb-tag-list{display:flex;flex-wrap:wrap;gap:6px;min-height:28px}
+.nb-tag-chip{display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border:1.5px solid #e0b24a;background:#2a231c;color:#f5ebd7;border-radius:999px;font:700 10px "Space Mono",monospace}
+.nb-tag-chip button{border:0;background:transparent;color:#ff8a80;font:800 12px/1 "Space Mono",monospace;cursor:pointer;padding:0 1px}
+.nb-tag-sugs{display:flex;flex-wrap:wrap;gap:5px}
+.nb-tag-sug{border:1px dashed rgba(224,178,74,.5);background:transparent;color:#e0b24a;padding:2px 8px;border-radius:999px;font:700 9.5px "Space Mono",monospace;cursor:pointer}
+.nb-tag-sug:hover{background:rgba(224,178,74,.18)}
 /* + New Canvas Tile */
 .nb-add-card{min-height:186px;border:2.5px dashed #8a6418;background:rgba(255,250,240,.72);box-shadow:4px 4px 0 #dcc58f;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;cursor:pointer;color:#6b4b08;transition:background .12s,transform .12s}
 .nb-add-card:hover{background:#fcf1cf;transform:translate(-1px,-1px);border-color:#1e1a17}
@@ -460,21 +476,28 @@ button,input,select{font:inherit}
     const q = state.search.trim().toLowerCase();
     const filtered = books.filter(b => {
       if (state.filterTex !== "all" && getPageTex(b, 0) !== state.filterTex && b.texture !== state.filterTex) return false;
-      if (q && !String(b.title || "").toLowerCase().includes(q)) return false;
+      if (q) {
+        const inTitle = String(b.title || "").toLowerCase().includes(q);
+        const inTags = Array.isArray(b.tags) && b.tags.some(t => String(t || "").toLowerCase().includes(q));
+        if (!inTitle && !inTags) return false;
+      }
       return true;
     });
     const chips = [
       `<button type="button" class="nb-chip${state.filterTex === "all" ? " on" : ""}" data-nb-f="all">All (${books.length})</button>`,
       ...TEXTURES.map(t => `<button type="button" class="nb-chip${state.filterTex === t.id ? " on" : ""}" data-nb-f="${t.id}">${t.label}</button>`)
     ].join("");
+    const tagSvg = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.59 13.41 13.42 20.58a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>`;
     const cardsHtml = filtered.map(b => {
       const tx = texById(getPageTex(b, 0));
       const dt = new Date(b.updatedAt || b.createdAt || Date.now()).toLocaleDateString();
+      const bTags = Array.isArray(b.tags) ? b.tags.filter(Boolean) : [];
       return `<article class="nb-card" data-nb-open="${esc(b.id)}">
         <div class="nb-card-prev ${tx.cls}">
           <img class="nb-card-thumb-cv" data-nb-thumb="${esc(b.id)}" alt="" hidden>
           <span class="nb-card-tag">${esc(tx.label)}</span>
           <div class="nb-card-acts" onclick="event.stopPropagation()">
+            <button type="button" class="nb-card-act" data-nb-tag="${esc(b.id)}" title="Edit tags">${tagSvg}</button>
             <button type="button" class="nb-card-act" data-nb-ren="${esc(b.id)}" title="Rename">✎</button>
             <button type="button" class="nb-card-act del" data-nb-del="${esc(b.id)}" title="Delete">×</button>
           </div>
@@ -482,6 +505,7 @@ button,input,select{font:inherit}
         <div class="nb-card-body">
           <div class="nb-card-title">${esc(b.title)}</div>
           <div class="nb-card-meta"><span>${b.pages || 1} pg${(b.pages || 1) === 1 ? "" : "s"} · ${esc((b.size || "a4").toUpperCase())}</span><span>${esc(dt)}</span></div>
+          ${bTags.length ? `<div class="nb-card-tags" onclick="event.stopPropagation()">${bTags.slice(0, 4).map(t => `<span class="nb-tag-pill" data-nb-qtag="${esc(t)}">#${esc(t)}</span>`).join("")}${bTags.length > 4 ? `<span class="nb-tag-pill" style="opacity:.7">+${bTags.length - 4}</span>` : ""}</div>` : ""}
         </div>
       </article>`;
     }).join("");
@@ -498,7 +522,7 @@ button,input,select{font:inherit}
         <button type="button" class="nb-icon-btn" id="nbMaxBtn" title="Maximize"><svg viewBox="0 0 24 24"><path d="M8 3H3v5M16 3h5v5M3 16v5h5M21 16v5h-5"/></svg></button>
       </header>
       <div class="nb-toolbar">
-        <div class="nb-search"><span>🔍</span><input type="search" id="nbSearch" placeholder="Search notebooks…" value="${esc(state.search)}"></div>
+        <div class="nb-search"><span>🔍</span><input type="search" id="nbSearch" placeholder="Search title or #tag…" value="${esc(state.search)}"></div>
         <div class="nb-chips">${chips}</div>
       </div>
       <main class="nb-wrap">
@@ -517,6 +541,11 @@ button,input,select{font:inherit}
       state.pageIdx = 0;
       state.view = "editor";
       renderEditor();
+    });
+    root.querySelectorAll("[data-nb-tag]").forEach(b => b.onclick = () => openTagEditorModal(b.dataset.nbTag));
+    root.querySelectorAll("[data-nb-qtag]").forEach(el => el.onclick = () => {
+      state.search = el.dataset.nbQtag;
+      renderGrid();
     });
     root.querySelectorAll("[data-nb-ren]").forEach(b => b.onclick = () => {
       const list = loadBooks();
@@ -545,33 +574,125 @@ button,input,select{font:inherit}
     return window.jspdf.jsPDF;
   }
 
+  function openTagEditorModal(nbId) {
+    document.getElementById("nbTagModal")?.remove();
+    const list = loadBooks();
+    const hit = list.find(x => x.id === nbId);
+    if (!hit) return;
+    let tags = Array.isArray(hit.tags) ? [...hit.tags] : [];
+    const SUGGESTIONS = ["Physics", "Chemistry", "Biology", "Organic", "Formulas", "NCERT", "Diagrams", "Revision", "Important", "PYQ"];
+    const ov = document.createElement("div");
+    ov.id = "nbTagModal";
+    ov.className = "nb-modal-ov";
+    ov.style.zIndex = "310";
+    const save = () => {
+      const curList = loadBooks();
+      const idx = curList.findIndex(x => x.id === nbId);
+      if (idx >= 0) {
+        curList[idx] = { ...curList[idx], tags, updatedAt: Date.now() };
+        saveBooks(curList);
+      }
+    };
+    const render = () => {
+      ov.innerHTML = `<div class="nb-modal" role="dialog" aria-modal="true" style="max-width:420px">
+        <div class="nb-modal-hd"><span>🏷 TAGS · ${esc(hit.title)}</span><button type="button" class="nb-btn red" id="nbTagClose" style="padding:2px 7px">×</button></div>
+        <div class="nb-modal-bd">
+          <div style="display:flex;gap:6px">
+            <input type="text" id="nbTagInput" placeholder="Add tag (e.g. Organic, Formulas)" style="flex:1">
+            <button type="button" class="nb-btn gold" id="nbTagAddBtn">Add</button>
+          </div>
+          <div>
+            <div style="font-size:9px;color:#e0b24a;margin-bottom:5px;font-weight:700">ASSIGNED TAGS (${tags.length})</div>
+            <div class="nb-tag-list">${tags.length ? tags.map((t, i) => `<span class="nb-tag-chip">#${esc(t)}<button type="button" data-t-rm="${i}" aria-label="Remove tag">×</button></span>`).join("") : `<span style="font-size:10px;opacity:.6">No tags yet — add one above or tap a suggestion below.</span>`}</div>
+          </div>
+          <div>
+            <div style="font-size:9px;color:#e0b24a;margin-bottom:5px;font-weight:700">QUICK TAGS</div>
+            <div class="nb-tag-sugs">${SUGGESTIONS.filter(s => !tags.some(t => t.toLowerCase() === s.toLowerCase())).map(s => `<button type="button" class="nb-tag-sug" data-t-sug="${esc(s)}">+ ${esc(s)}</button>`).join("")}</div>
+          </div>
+          <button type="button" class="nb-btn gold" id="nbTagDone" style="padding:8px">Save &amp; Done</button>
+        </div>
+      </div>`;
+      const close = () => { save(); ov.remove(); renderGrid(); };
+      ov.onclick = e => { if (e.target === ov) close(); };
+      ov.querySelector("#nbTagClose").onclick = close;
+      ov.querySelector("#nbTagDone").onclick = close;
+      const inp = ov.querySelector("#nbTagInput");
+      const addVal = raw => {
+        const clean = String(raw || "").trim().replace(/^#+/, "").slice(0, 28);
+        if (!clean) return;
+        if (!tags.some(t => t.toLowerCase() === clean.toLowerCase())) { tags.push(clean); save(); }
+        render();
+        ov.querySelector("#nbTagInput")?.focus();
+      };
+      ov.querySelector("#nbTagAddBtn").onclick = () => addVal(inp.value);
+      inp.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); addVal(inp.value); } };
+      ov.querySelectorAll("[data-t-rm]").forEach(b => b.onclick = () => { tags.splice(Number(b.dataset.tRm), 1); save(); render(); });
+      ov.querySelectorAll("[data-t-sug]").forEach(b => b.onclick = () => addVal(b.dataset.tSug));
+    };
+    document.body.appendChild(ov);
+    render();
+    setTimeout(() => ov.querySelector("#nbTagInput")?.focus(), 40);
+  }
+
   async function exportNotebookPdf(nb, btn) {
     const old = btn.textContent;
     btn.disabled = true;
     btn.textContent = "PDF…";
     try {
       const JsPDF = await ensureJsPdf();
-      const shell = document.getElementById(`nbPageShell_${state.pageIdx}`) || document.querySelector(".nb-page-shell");
-      const cv = shell?.querySelector(".sh-ink-canvas");
-      const tx = texById(getPageTex(nb, state.pageIdx));
-      const zone = shell?.querySelector(".sh-ink-zone");
-      const w = zone?.clientWidth || 900;
-      const h = zone?.clientHeight || 1120;
-      const flat = document.createElement("canvas");
-      flat.width = w; flat.height = h;
-      const ctx = flat.getContext("2d");
-      ctx.fillStyle = tx.pdfBg || "#fffaf0";
-      ctx.fillRect(0, 0, w, h);
-      if (cv && cv.width > 0 && cv.height > 0) ctx.drawImage(cv, 0, 0, w, h);
-      const orient = w > h * 1.1 ? "landscape" : "portrait";
+      const total = Math.max(1, Number(nb.pages) || 1);
+      const sz = nb.size || "a4";
+      const pageW = sz === "wide" ? 1200 : 880;
+      const pageH = sz === "tall" ? 1800 : (sz === "wide" ? 740 : 1120);
+      const orient = pageW > pageH * 1.1 ? "landscape" : "portrait";
       const doc = new JsPDF({ orientation, unit: "mm", format: "a4" });
       const pw = doc.internal.pageSize.getWidth(), ph = doc.internal.pageSize.getHeight();
-      const ratio = Math.min((pw - 8) / w, (ph - 12) / h);
-      doc.setFontSize(9);
-      doc.text(`${nb.title} · Page ${state.pageIdx + 1}/${nb.pages || 1}`, 6, 6);
-      doc.addImage(flat.toDataURL("image/png"), "PNG", (pw - w * ratio) / 2, 8, w * ratio, h * ratio);
-      doc.save(`${nb.title.replace(/[^a-z0-9_-]+/gi, "_").slice(0, 48)}_p${state.pageIdx + 1}.pdf`);
-      toast("✓ Exported current page as PDF!");
+      const ratio = Math.min((pw - 8) / pageW, (ph - 12) / pageH);
+
+      for (let i = 0; i < total; i++) {
+        btn.textContent = `PDF ${i + 1}/${total}`;
+        if (i > 0) doc.addPage("a4", orient);
+        const tx = texById(getPageTex(nb, i));
+        const flat = document.createElement("canvas");
+        flat.width = pageW; flat.height = pageH;
+        const ctx = flat.getContext("2d");
+        ctx.fillStyle = tx.pdfBg || "#fffaf0";
+        ctx.fillRect(0, 0, pageW, pageH);
+        // Subtle texture lines in exported PDF so Ruled/Grid/Dotted look authentic!
+        if (tx.id === "ruled") {
+          ctx.strokeStyle = "#cbd5e1"; ctx.lineWidth = 1;
+          for (let y = 32; y < pageH; y += 32) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(pageW, y); ctx.stroke(); }
+          ctx.strokeStyle = "#e07a70"; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(64, 0); ctx.lineTo(64, pageH); ctx.stroke();
+        } else if (tx.id === "grid") {
+          ctx.strokeStyle = "rgba(37,99,235,0.16)"; ctx.lineWidth = 1;
+          for (let x = 28; x < pageW; x += 28) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, pageH); ctx.stroke(); }
+          for (let y = 28; y < pageH; y += 28) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(pageW, y); ctx.stroke(); }
+        } else if (tx.id === "dot") {
+          ctx.fillStyle = "rgba(30,26,23,0.28)";
+          for (let y = 24; y < pageH; y += 24) for (let x = 24; x < pageW; x += 24) { ctx.fillRect(x, y, 2, 2); }
+        }
+        // Prefer live canvas if rendered, else draw strokes from shStylusInkV1
+        const liveCv = document.querySelector(`#nbPageShell_${i} .sh-ink-canvas`);
+        if (liveCv && liveCv.width > 0 && liveCv.height > 0) {
+          ctx.drawImage(liveCv, 0, 0, pageW, pageH);
+        } else {
+          const row = await readInkRow(`nb_${nb.id}::p_${i}`);
+          if (row && Array.isArray(row.strokes) && row.strokes.length) {
+            const tmp = document.createElement("img");
+            drawStrokesToImg(tmp, row.strokes, pageW, pageH, 1);
+            if (tmp.src) {
+              await new Promise(res => { tmp.onload = res; tmp.onerror = res; });
+              ctx.drawImage(tmp, 0, 0, pageW, pageH);
+            }
+          }
+        }
+        doc.setFontSize(9);
+        doc.setTextColor(80);
+        doc.text(`${nb.title} · Page ${i + 1}/${total} · ${tx.label}`, 6, 6);
+        doc.addImage(flat.toDataURL("image/png"), "PNG", (pw - pageW * ratio) / 2, 8, pageW * ratio, pageH * ratio);
+      }
+      doc.save(`${nb.title.replace(/[^a-z0-9_-]+/gi, "_").slice(0, 48)}_all_${total}p.pdf`);
+      toast(`✓ Exported all ${total} page${total === 1 ? "" : "s"} as PDF!`);
     } catch (e) { toast(e?.message || "PDF export failed."); }
     finally { btn.disabled = false; btn.textContent = old; }
   }
@@ -697,25 +818,30 @@ button,input,select{font:inherit}
     toast(`Deleted Page ${pi + 1}`);
   }
 
-  function openPagesOverview() {
+  function openPagesOverview(filterMode = "all") {
     document.getElementById("nbPagesOvModal")?.remove();
     const nb = getActive();
     if (!nb) return;
     const totalPages = Math.max(1, Number(nb.pages) || 1);
+    const bms = Array.isArray(nb.pageBookmarks) ? nb.pageBookmarks : [];
+    const bmCount = Array.from({ length: totalPages }, (_, i) => Boolean(bms[i])).filter(Boolean).length;
     const nextTex = state.nextPageTex || nb.nextPageTex || nb.texture || "ruled";
     const dupSvg = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>`;
     const ov = document.createElement("div");
     ov.id = "nbPagesOvModal";
     ov.className = "nb-modal-ov";
-    const cards = Array.from({ length: totalPages }, (_, i) => {
+    const visibleIdxs = Array.from({ length: totalPages }, (_, i) => i).filter(i => filterMode !== "bm" || Boolean(bms[i]));
+    const cards = visibleIdxs.map(i => {
       const pTex = texById(getPageTex(nb, i));
       const pad = getPagePad(nb, i);
       const isCur = i === state.pageIdx;
+      const isBm = Boolean(bms[i]);
       return `<div class="nb-ov-card${isCur ? " cur" : ""}" data-ov-go="${i}" draggable="false">
         <div class="nb-ov-prev ${pTex.cls}">
           <img data-ov-thumb="${i}" alt="" draggable="false" hidden>
           <span class="nb-ov-num">${i + 1}</span>
           ${pad ? `<span class="nb-ov-pad-dot">PAD</span>` : ""}
+          <button type="button" class="nb-ov-star${isBm ? " on" : ""}" data-ov-bm="${i}" title="${isBm ? "Remove bookmark" : "Bookmark page"}">${isBm ? "★" : "☆"}</button>
           <div class="nb-ov-acts">
             <button type="button" class="nb-ov-ibtn" data-ov-dup="${i}" title="Duplicate page ${i + 1}">${dupSvg}</button>
             ${totalPages > 1 ? `<button type="button" class="nb-ov-ibtn del" data-ov-del="${i}" title="Delete page ${i + 1}">×</button>` : ""}
@@ -729,23 +855,38 @@ button,input,select{font:inherit}
         <span>⊞ ALL PAGES · ${esc(nb.title)} (${totalPages})</span>
         <button type="button" class="nb-btn red" id="nbOvClose" style="padding:2px 8px">×</button>
       </div>
+      <div class="nb-ov-filters">
+        <button type="button" class="nb-ov-fchip${filterMode === "all" ? " on" : ""}" data-ov-fm="all">All (${totalPages})</button>
+        <button type="button" class="nb-ov-fchip${filterMode === "bm" ? " on" : ""}" data-ov-fm="bm">★ Bookmarked (${bmCount})</button>
+      </div>
       <div class="nb-ov-grid" id="nbOvGrid">
-        ${cards}
-        <button type="button" class="nb-ov-add" id="nbOvAdd">
+        ${cards || `<div style="grid-column:1 / -1;text-align:center;padding:28px;color:rgba(224,178,74,.75);font-size:11px">No bookmarked pages yet — tap ☆ on any page to star it.</div>`}
+        ${filterMode === "all" ? `<button type="button" class="nb-ov-add" id="nbOvAdd">
           <span style="font-size:26px;line-height:1">＋</span>
           <span>Add Page</span>
           <small style="opacity:.75">${esc(texById(nextTex).label)}</small>
-        </button>
+        </button>` : ""}
       </div>
       <div class="nb-ov-hint">Tap to jump · Hold &amp; drag any page to reorder · Duplicate copies ink &amp; extra pad</div>
     </div>`;
     document.body.appendChild(ov);
     ov.onclick = e => { if (e.target === ov) ov.remove(); };
     ov.querySelector("#nbOvClose").onclick = () => ov.remove();
-    ov.querySelector("#nbOvAdd").onclick = () => {
+    ov.querySelectorAll("[data-ov-fm]").forEach(btn => btn.onclick = () => openPagesOverview(btn.dataset.ovFm));
+    ov.querySelectorAll("[data-ov-bm]").forEach(btn => btn.onclick = e => {
+      e.stopPropagation();
+      const pi = Number(btn.dataset.ovBm);
+      const cur = getActive();
+      const nextBms = Array.isArray(cur.pageBookmarks) ? [...cur.pageBookmarks] : Array.from({ length: totalPages }, () => false);
+      while (nextBms.length < totalPages) nextBms.push(false);
+      nextBms[pi] = !nextBms[pi];
+      updateActive({ pageBookmarks: nextBms });
+      openPagesOverview(filterMode);
+    });
+    ov.querySelector("#nbOvAdd")?.addEventListener("click", () => {
       ov.remove();
       document.getElementById("nbAddPgBottom")?.click();
-    };
+    });
     ov.querySelectorAll("[data-ov-dup]").forEach(btn => btn.onclick = async e => {
       e.stopPropagation();
       const pi = Number(btn.dataset.ovDup);
