@@ -483,6 +483,65 @@
     e.target.value = "";
   };
 
+  // ===== Live YouTube Embed UI Controller (saved in chrome.storage.local -> syncs live!) =====
+  const YT_UI_ITEMS = [
+    { key: "title", label: "Title & Channel", desc: "Top-left channel avatar & video title", defHidden: true },
+    { key: "cc", label: "CC / Subtitles", desc: "Top-right captions toggle button", defHidden: true },
+    { key: "volume", label: "Volume / Mute", desc: "Sound mute icon & slider", defHidden: false },
+    { key: "settings", label: "Settings Gear", desc: "Quality, audio & playback menu", defHidden: false },
+    { key: "share", label: "Share & Copy Link", desc: "Bottom-left share arrow", defHidden: true },
+    { key: "watchLater", label: "Watch Later", desc: "Bottom-left clock icon", defHidden: true },
+    { key: "moreVideos", label: "More Videos Shelf", desc: "Paused related-videos carousel & cards", defHidden: true },
+    { key: "ytLogo", label: "YouTube Logo", desc: "Bottom-right YouTube watermark link", defHidden: true },
+    { key: "chapter", label: "Time & Chapter", desc: "Current timestamp & chapter label", defHidden: false },
+    { key: "centerPlay", label: "Center Play Button", desc: "Large middle play/pause icon", defHidden: false }
+  ];
+  const defaultYtHidden = () => Object.fromEntries(YT_UI_ITEMS.map(it => [it.key, it.defHidden]));
+
+  function renderYtUiList(hiddenMap) {
+    const box = $("ytUiList");
+    if (!box) return;
+    box.innerHTML = YT_UI_ITEMS.map(it => {
+      const hidden = Boolean(hiddenMap[it.key]);
+      return `<div class="yt-ui-row${hidden ? " hidden-el" : ""}">
+        <div style="min-width:0">
+          <b>${it.label}</b>
+          <span>${it.desc}</span>
+        </div>
+        <button type="button" class="btn sm ${hidden ? "danger" : "green"}" data-yt-toggle="${it.key}">${hidden ? "Hidden" : "Visible"}</button>
+      </div>`;
+    }).join("");
+    box.querySelectorAll("[data-yt-toggle]").forEach(btn => {
+      btn.onclick = () => {
+        const k = btn.dataset.ytToggle;
+        const next = { ...hiddenMap, [k]: !hiddenMap[k] };
+        chrome.storage.local.set({ ytUiHidden: next }, () => {
+          renderYtUiList(next);
+          showToast(`${next[k] ? "Hidden" : "Visible"}: ${YT_UI_ITEMS.find(x => x.key === k)?.label || k}`);
+        });
+      };
+    });
+  }
+
+  chrome.storage.local.get(["ytUiHidden"], (res) => {
+    const cur = { ...defaultYtHidden(), ...(res?.ytUiHidden || {}) };
+    renderYtUiList(cur);
+  });
+  $("ytUiCleanBtn").onclick = () => {
+    const next = defaultYtHidden();
+    chrome.storage.local.set({ ytUiHidden: next }, () => {
+      renderYtUiList(next);
+      showToast("✨ Applied Clean Study Preset");
+    });
+  };
+  $("ytUiShowAllBtn").onclick = () => {
+    const next = Object.fromEntries(YT_UI_ITEMS.map(it => [it.key, false]));
+    chrome.storage.local.set({ ytUiHidden: next }, () => {
+      renderYtUiList(next);
+      showToast("👁 Showing all YouTube elements");
+    });
+  };
+
   renderLaunchers();
   refreshState().then(() => pingServer());
   setInterval(() => renderCreds(), 15000);

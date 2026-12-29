@@ -4,78 +4,197 @@
   if (window.__qhubYtEmbedBridgeLoaded) return;
   window.__qhubYtEmbedBridgeLoaded = true;
 
-  // Clean YouTube embed CSS + targeted aria-label/link sweep:
-  // HIDE: title, channel avatar, CC, Share, Watch Later, Copy Link, "More videos" shelf & YouTube watermark
-  // KEEP: Volume/Mute, Settings gear, complete seekbar section (time, chapter, progress bar, fullscreen), center Play
-  function injectCleanEmbedCss() {
-    if (document.getElementById("qhubYtCleanCss")) return;
-    const style = document.createElement("style");
-    style.id = "qhubYtCleanCss";
-    style.textContent = [
-      // Top-left title & channel avatar + top gradient
-      ".ytp-title, .ytp-title-channel, .ytp-title-text, .ytp-title-link, .ytp-gradient-top,",
-      ".ytp-show-cards-title, .ytp-paid-content-overlay, .ytp-fullscreen-metadata,",
-      // CC / Subtitles button ONLY
-      ".ytp-subtitles-button, button[aria-label*='Subtitles' i], button[aria-label*='Captions' i],",
-      // Bottom row clutter: Share, Watch Later, Copy link, YouTube logo/watermark
-      ".ytp-share-button, .ytp-watch-later-button, .ytp-copylink-button,",
-      "button[aria-label*='Share' i], button[aria-label*='Watch later' i], button[aria-label*='Copy link' i],",
-      "a[aria-label*='Watch on YouTube' i], a.ytp-youtube-button, .ytp-youtube-button, .ytp-watermark,",
-      ".iv-branding, .annotation, .ytp-menuitem[aria-label*='Copy link' i],",
-      // "More videos" shelf, paused overlay & endscreen cards
-      ".ytp-pause-overlay, .ytp-pause-overlay-container, .ytp-scroll-min,",
-      ".ytp-embed-related-videos, .ytp-endscreen-content, .ytp-ce-element,",
-      ".ytp-cards-teaser, .ytp-cards-button, .ytp-suggested-action,",
-      ".ytm-embed-related-videos, .ytp-related-on-error-overlay, [data-qhub-yt-hide='1']",
-      "{ display: none !important; opacity: 0 !important; pointer-events: none !important; }",
-      // Explicitly guarantee Volume, Settings gear, and seekbar stay visible
-      ".ytp-mute-button, .ytp-volume-area, .ytp-volume-panel, .ytp-settings-button,",
-      ".ytp-progress-bar-container, .ytp-time-display, .ytp-chapter-container, .ytp-fullscreen-button",
-      "{ visibility: visible !important; }"
-    ].join("\n");
-    (document.head || document.documentElement)?.appendChild(style);
+  // Default hidden map (user can toggle ANY element live from Q-Hub Extension -> YT UI tab)
+  const DEFAULT_YT_UI_HIDDEN = {
+    title: true,
+    cc: true,
+    volume: false,
+    settings: false,
+    share: true,
+    watchLater: true,
+    moreVideos: true,
+    ytLogo: true,
+    chapter: false,
+    centerPlay: false
+  };
+
+  let uiHidden = { ...DEFAULT_YT_UI_HIDDEN };
+
+  function loadUiPrefs(cb) {
+    try {
+      chrome.storage?.local?.get(["ytUiHidden"], (res) => {
+        if (res && res.ytUiHidden && typeof res.ytUiHidden === "object") {
+          uiHidden = { ...DEFAULT_YT_UI_HIDDEN, ...res.ytUiHidden };
+        } else {
+          uiHidden = { ...DEFAULT_YT_UI_HIDDEN };
+        }
+        applyUiPrefs();
+        if (cb) cb(uiHidden);
+      });
+    } catch {
+      applyUiPrefs();
+    }
   }
 
-  function sweepYtClutter() {
-    // 1. Hide Share / Watch Later / Copy link / Watch on YouTube buttons regardless of class renaming
+  function applyUiPrefs() {
+    let style = document.getElementById("qhubYtCleanCss");
+    if (!style) {
+      style = document.createElement("style");
+      style.id = "qhubYtCleanCss";
+      (document.head || document.documentElement)?.appendChild(style);
+    }
+    const rules = [];
+    if (uiHidden.title) {
+      rules.push(
+        ".ytp-title, .ytp-title-channel, .ytp-title-text, .ytp-title-link, .ytp-title-beacon,",
+        ".ytp-gradient-top, .ytp-show-cards-title, .ytp-paid-content-overlay, .ytp-fullscreen-metadata,",
+        "[data-qhub-el='title'] { display: none !important; opacity: 0 !important; pointer-events: none !important; }"
+      );
+    }
+    if (uiHidden.cc) {
+      rules.push(
+        ".ytp-subtitles-button, button[aria-label*='Subtitles' i], button[aria-label*='Captions' i],",
+        "[data-qhub-el='cc'] { display: none !important; opacity: 0 !important; pointer-events: none !important; }"
+      );
+    }
+    if (uiHidden.volume) {
+      rules.push(
+        ".ytp-mute-button, .ytp-volume-area, .ytp-volume-panel,",
+        "[data-qhub-el='volume'] { display: none !important; opacity: 0 !important; pointer-events: none !important; }"
+      );
+    }
+    if (uiHidden.settings) {
+      rules.push(
+        ".ytp-settings-button,",
+        "[data-qhub-el='settings'] { display: none !important; opacity: 0 !important; pointer-events: none !important; }"
+      );
+    }
+    if (uiHidden.share) {
+      rules.push(
+        ".ytp-share-button, .ytp-copylink-button, button[aria-label*='Share' i], button[aria-label*='Copy link' i],",
+        "[data-qhub-el='share'] { display: none !important; opacity: 0 !important; pointer-events: none !important; }"
+      );
+    }
+    if (uiHidden.watchLater) {
+      rules.push(
+        ".ytp-watch-later-button, button[aria-label*='Watch later' i],",
+        "[data-qhub-el='watchLater'] { display: none !important; opacity: 0 !important; pointer-events: none !important; }"
+      );
+    }
+    if (uiHidden.moreVideos) {
+      rules.push(
+        ".ytp-pause-overlay, .ytp-pause-overlay-container, .ytp-scroll-min,",
+        ".ytp-embed-related-videos, .ytp-endscreen-content, .ytp-ce-element,",
+        ".ytp-cards-teaser, .ytp-cards-button, .ytp-suggested-action,",
+        ".ytm-embed-related-videos, .ytp-related-on-error-overlay,",
+        "[data-qhub-el='moreVideos'] { display: none !important; opacity: 0 !important; pointer-events: none !important; }"
+      );
+    }
+    if (uiHidden.ytLogo) {
+      rules.push(
+        "a[aria-label*='Watch on YouTube' i], a.ytp-youtube-button, .ytp-youtube-button,",
+        ".ytp-watermark, .iv-branding, .annotation,",
+        "[data-qhub-el='ytLogo'] { display: none !important; opacity: 0 !important; pointer-events: none !important; }"
+      );
+    }
+    if (uiHidden.chapter) {
+      rules.push(
+        ".ytp-time-display, .ytp-chapter-container,",
+        "[data-qhub-el='chapter'] { display: none !important; opacity: 0 !important; pointer-events: none !important; }"
+      );
+    }
+    if (uiHidden.centerPlay) {
+      rules.push(
+        ".ytp-large-play-button, .ytp-cued-thumbnail-overlay,",
+        "[data-qhub-el='centerPlay'] { display: none !important; opacity: 0 !important; pointer-events: none !important; }"
+      );
+    }
+    style.textContent = rules.join("\n");
+    tagYtElements();
+  }
+
+  // Smart DOM tagger: finds YouTube elements even when YouTube renames CSS classes
+  function tagYtElements() {
+    // 1. Tag top-left title & channel avatar links inside player top chrome
+    const topBar = document.querySelector(".ytp-chrome-top");
+    if (topBar) {
+      topBar.querySelectorAll(".ytp-title, .ytp-title-channel, .ytp-title-text, .ytp-title-link, a[href*='channel/'], a[href*='/@'], a[href*='/c/'], a[href*='watch?v=']").forEach((el) => {
+        if (!el.closest(".ytp-settings-menu")) el.dataset.qhubEl = "title";
+      });
+    }
+    // Also catch newer mobile/modern embed title bars outside .ytp-chrome-top
+    document.querySelectorAll("a[href*='youtube.com/channel/'], a[href*='youtube.com/@'], [class*='title-channel'], [class*='title-text']").forEach((el) => {
+      if (!el.closest(".ytp-settings-menu, .ytp-chrome-bottom")) el.dataset.qhubEl = "title";
+    });
+
+    // 2. Tag buttons & links by aria-label / title / href
     document.querySelectorAll("button, a").forEach((el) => {
-      if (el.dataset.qhubYtHide === "1") return;
+      if (el.closest(".ytp-settings-menu")) return;
       const aria = (el.getAttribute("aria-label") || el.getAttribute("title") || "").toLowerCase();
       const href = (el.getAttribute("href") || "").toLowerCase();
-      if (
-        aria.includes("share") ||
-        aria.includes("watch later") ||
-        aria.includes("copy link") ||
-        aria.includes("watch on youtube") ||
-        aria.includes("subtitles") ||
-        aria.includes("captions") ||
-        (el.tagName === "A" && href.includes("youtube.com/watch") && !el.closest(".ytp-settings-menu"))
-      ) {
-        el.dataset.qhubYtHide = "1";
-      }
+      if (aria.includes("subtitles") || aria.includes("captions")) el.dataset.qhubEl = "cc";
+      else if (aria.includes("mute") || aria.includes("unmute") || aria.includes("volume")) el.dataset.qhubEl = "volume";
+      else if (aria.includes("settings")) el.dataset.qhubEl = "settings";
+      else if (aria.includes("share") || aria.includes("copy link")) el.dataset.qhubEl = "share";
+      else if (aria.includes("watch later")) el.dataset.qhubEl = "watchLater";
+      else if (aria.includes("watch on youtube") || (el.tagName === "A" && href.includes("youtube.com/watch") && el.closest(".ytp-chrome-bottom"))) el.dataset.qhubEl = "ytLogo";
     });
-    // 2. Hide "More videos" shelf container
-    document.querySelectorAll("h2, .ytp-pause-overlay-controls-icon, [class*='pause-overlay'], [class*='more-videos']").forEach((el) => {
+
+    // 3. Tag "More videos" shelf container (matches div, span, h2, anything with exact text)
+    document.querySelectorAll("div, span, h2, h3, button, a").forEach((el) => {
+      if (el.children.length > 0) return;
       const txt = (el.textContent || "").trim().toLowerCase();
-      if (txt === "more videos" || (el.className && String(el.className).includes("pause-overlay"))) {
-        const box = el.closest(".ytp-pause-overlay, .ytp-scroll-min, .ytp-embed-related-videos") || el;
-        box.dataset.qhubYtHide = "1";
+      if (txt === "more videos") {
+        const shelf =
+          el.closest(".ytp-pause-overlay, .ytp-scroll-min, .ytp-embed-related-videos, [class*='pause-overlay'], [class*='more-videos'], [class*='related']") ||
+          el.parentElement?.parentElement ||
+          el.parentElement;
+        if (shelf && !shelf.classList.contains("html5-video-player") && !shelf.classList.contains("ytp-chrome-bottom")) {
+          shelf.dataset.qhubEl = "moreVideos";
+        }
       }
     });
   }
 
-  injectCleanEmbedCss();
+  function getDetectedElements() {
+    tagYtElements();
+    const found = {};
+    document.querySelectorAll("[data-qhub-el]").forEach((el) => {
+      found[el.dataset.qhubEl] = true;
+    });
+    if (document.querySelector(".ytp-mute-button, .ytp-volume-area")) found.volume = true;
+    if (document.querySelector(".ytp-settings-button")) found.settings = true;
+    if (document.querySelector(".ytp-time-display, .ytp-chapter-container")) found.chapter = true;
+    if (document.querySelector(".ytp-large-play-button")) found.centerPlay = true;
+    return found;
+  }
+
+  // Live instant sync whenever user toggles any eye icon in Q-Hub Extension popup
+  try {
+    chrome.storage?.onChanged?.addListener((changes, area) => {
+      if (area === "local" && changes.ytUiHidden) {
+        uiHidden = { ...DEFAULT_YT_UI_HIDDEN, ...(changes.ytUiHidden.newValue || {}) };
+        applyUiPrefs();
+      }
+    });
+    chrome.runtime?.onMessage?.addListener((msg, _sender, sendResponse) => {
+      if (msg && msg.type === "QHUB_YT_SCAN_UI") {
+        sendResponse({ ok: true, detected: getDetectedElements(), hidden: uiHidden });
+        return true;
+      }
+    });
+  } catch {}
+
+  loadUiPrefs();
   if (!document.head) {
     document.addEventListener("DOMContentLoaded", () => {
-      injectCleanEmbedCss();
-      sweepYtClutter();
+      applyUiPrefs();
+      tagYtElements();
     }, { once: true });
-  } else {
-    sweepYtClutter();
   }
-  setTimeout(sweepYtClutter, 500);
-  setTimeout(sweepYtClutter, 1500);
-  setTimeout(sweepYtClutter, 3500);
+  setTimeout(tagYtElements, 500);
+  setTimeout(tagYtElements, 1500);
+  setTimeout(tagYtElements, 3500);
 
   let desiredRate = 0; // 0 = let YouTube manage rate; >0 = enforce extension speed (up to 4x)
   let applyingRate = false;
@@ -125,22 +244,26 @@
     };
     v.addEventListener("ratechange", enforce);
     v.addEventListener("play", enforce);
-    v.addEventListener("playing", enforce);
+    v.addEventListener("playing", () => { enforce(); tagYtElements(); });
+    v.addEventListener("pause", () => { setTimeout(tagYtElements, 120); });
     v.addEventListener("loadedmetadata", () => {
       notifyReady();
       enforce();
+      tagYtElements();
     });
     notifyReady();
     if (desiredRate > 0) applyRateToVideo(v, desiredRate);
   }
 
-  // Watch for YouTube's <video> element appearing/swapping (lightweight, disconnects once stable)
+  // Watch for YouTube's <video> element appearing/swapping
   const ensureVideo = () => {
     const v = document.querySelector("video");
     if (v) bindVideo(v);
   };
   ensureVideo();
-  const mo = new MutationObserver(ensureVideo);
+  const mo = new MutationObserver(() => {
+    ensureVideo();
+  });
   if (document.documentElement) {
     mo.observe(document.documentElement, { childList: true, subtree: true });
   } else {
@@ -157,6 +280,7 @@
     if (d.type === "QHUB_YT_PING") {
       ensureVideo();
       notifyReady();
+      tagYtElements();
       return;
     }
     if (d.type === "QHUB_YT_SET_RATE") {

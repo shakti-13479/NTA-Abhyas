@@ -67,12 +67,19 @@
   .status-dot.bad{border-color:var(--red);color:#ff9b9b;background:#2f1414}
 
   .nav-tabs{
-    display:grid;grid-template-columns:repeat(3,1fr);border-bottom:1px solid var(--border);background:#181511;
+    display:grid;grid-template-columns:repeat(4,1fr);border-bottom:1px solid var(--border);background:#181511;
   }
   .nav-tab{
     cursor:pointer;border:0;border-bottom:2px solid transparent;background:transparent;
-    color:var(--muted);font:700 11px monospace;padding:8px 6px;text-align:center;
+    color:var(--muted);font:700 10px monospace;padding:8px 4px;text-align:center;white-space:nowrap;
   }
+  .yt-ui-row{
+    display:flex;align-items:center;justify-content:space-between;gap:8px;
+    padding:8px 10px;background:var(--card);border:1.5px solid var(--border);margin-bottom:6px;
+  }
+  .yt-ui-row b{font:700 11.5px monospace;color:var(--ink)}
+  .yt-ui-row span{display:block;font:10px monospace;color:var(--muted)}
+  .yt-ui-row.hidden-el{border-color:#5b2b2b;background:#1a1313}
   .nav-tab.active{color:var(--gold);border-bottom-color:var(--gold);background:#201c16}
 
   .pane{display:none;padding:10px 12px 14px}
@@ -153,9 +160,10 @@
   </section>
 
   <nav class="nav-tabs">
-    <button type="button" class="nav-tab active" data-pane="vault">🔑 Vault (01–08)</button>
-    <button type="button" class="nav-tab" data-pane="backup">✨ AI &amp; Backup</button>
-    <button type="button" class="nav-tab" data-pane="launch">🚀 Quick Jump</button>
+    <button type="button" class="nav-tab active" data-pane="vault">🔑 Vault</button>
+    <button type="button" class="nav-tab" data-pane="backup">✨ AI</button>
+    <button type="button" class="nav-tab" data-pane="ytui">🎬 YT UI</button>
+    <button type="button" class="nav-tab" data-pane="launch">🚀 Jump</button>
   </nav>
 
   <main id="pane-vault" class="pane active">
@@ -208,6 +216,17 @@
       </div>
       <input type="file" id="importFileInput" accept="*/*" style="position:fixed;left:-9999px;opacity:0" />
     </div>
+  </main>
+
+  <main id="pane-ytui" class="pane">
+    <div class="sync-banner" style="margin-bottom:8px">
+      <span>Show or hide YouTube player elements <b>live</b> across all lectures.</span>
+    </div>
+    <div style="display:flex;gap:6px;margin-bottom:10px">
+      <button type="button" class="btn gold sm" id="ytUiCleanBtn" style="flex:1">✨ Clean Study Preset</button>
+      <button type="button" class="btn sm" id="ytUiShowAllBtn" style="flex:1">👁 Show All</button>
+    </div>
+    <div id="ytUiList"></div>
   </main>
 
   <main id="pane-launch" class="pane">
