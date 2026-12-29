@@ -96,3 +96,32 @@ The user wants a real Concept Lab feature added from the PW experience, analogou
 - `api/pitara.js` — upstream API proxy and account-aware discovery.
 
 The user's operating instruction for this handoff: **work through Pitara and future features one request at a time, using the prior app/site/decompiled references, and wait for the user's next step.**
+
+---
+
+## Latest Milestone Snapshot — 2026-12-29
+
+- **Branch / Commit:** `main-2` @ **`473a8be`** (`public/sw.js` → **`qhub-shell-v146`**)
+- **Android App (`android-app/`):** Untouched since grafted baseline `882b273` (no rebuild required).
+- **Major Additions:**
+  1. **Notes Canvas (`public/notebooks.html`, `/notebooks`)**
+     - Vertical scroll (default) + single-page toggle, `Next Page BG` header selector, per-page textures & independent Extra Pad (`nb_<id>::pad_<i>`), sticky sub-bar, live `<img>` thumbnails for Page 1 top portion, right-edge scrub dots (`4+` pages).
+     - **All Pages Modal:** duplicate page (`⧉`), zero-space insert-between `+`, FLIP hold-and-drag reorder (with full long-press menu/selection blocking & smooth edge auto-scroll), bookmarks (`★` + filter), and custom dark+gold delete confirmation modal.
+     - Whole-notebook **Multi-Page PDF** export, **Tag Editor** dialog (left of Edit icon) & `#tag` search.
+     - **100% Real-Time Synced:** `qhubNotebooksV1`, `shStylusInkV1` (with iframe `CloudSync` bridge + shifted/deleted key dirty tracking), and `shStylusInkPrefsV1`.
+  2. **StylusInk Pro (`public/stylus-ink.js` — shared by StylusHub & Notes Canvas)**
+     - Surgical circle-segment **Area Eraser**, **Calligraphy** chisel-nib engine (`nibAngle` & `nibRatio` sliders + `↺` reset icons + live preview), **Favorite Pens** preset bar.
+     - **Hold-to-Straighten** (Calligraphy & Highlighter, wired to Shapes `Hold-to-snap`), **Eraser** `Highlighter only` & `Auto-return to Pen`, **Smart Stamps** (`Axis`, `Num Line`, `Table`).
+     - **Lasso:** `Duplicate`, `Flip H / V`, universal corner `⤢` resize handle.
+     - **Shapes:** `Angle readout & snap (30°/45°/90°)` toggle.
+     - **More Tools:** lightweight **Image / Diagram Drop-In** (`Ctrl+V` supported, auto-compressed ≤1000px WebP/JPEG), **Time-Lapse Stroke Replay** (`2×/5×/10×`, 0% idle lag), and **Stylus-only Metallic Scratch-Off Foil** (`Reveal Tape → Foil`).
+     - Fixed **tab-resume stylus scrolling bug** (`penSeenInSession` keeps `sh-pen-hover` warm across blur/visibilitychange + `4000ms` release + `visualViewport` listener cleanup).
+  3. **MolView 2D↔3D Chemistry Studio (`public/molview.html`, `/molview`)**
+     - Lazy iframe (`0%` lag on other tabs) with **JSME** 2D chemical editor + **3Dmol.js** live 3D viewer (jsDelivr CDN, `Ball & Stick`, `Stick`, `VDW`, `Wire`, `Line`, `Surface`, `MEP` polarity, `Spin`, `Labels`, `H`, `Dist Å`, `Angle °`, `PNG`/`MOL`/`SDF` export).
+     - **PubChem live autocomplete search**, **118-element Periodic Table** (`Use "<Sym>" in JSME` via `setTemplate` + `setMenuXShortcuts`), **DBE** & PubChem **IR / ¹H NMR / ¹³C NMR / MS** links, Cloud-synced library (`qhubMolViewLibV1`).
+     - **`↗ Stylus`** copies pure **SmilesDrawer 2D vector SVG** (matching AI Guru's `public/chem-render.js`, zero 3D image).
+  4. **Earlier This Cycle:** MemoNEET NPCM Studio (`_npcm_hub.json.gz`), Hanging Ropes Vault, BRAHMASTRA Video Solutions (click-to-play + close), Crossword AI Solution + exact `<ol>` numbering (`ai-rich.js`), AI Guru Science Renderers (`ai-science.js`: `fbd`, `orbital`, `punnett`, `3Dmol.js`), NTA tab switch fix, and StylusHub `↻ Refresh Page`.
+- **Important Rules:**
+  - Always use `localhost:3006` (never `127.0.0.1`).
+  - Never edit existing `supabase/*.sql` files — always add a new standalone `.sql` file.
+  - Keep `public/sw.js` cache version bumped on every frontend change.
