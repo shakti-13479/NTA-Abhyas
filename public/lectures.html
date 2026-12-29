@@ -83,7 +83,7 @@ button,input,select,textarea{font:inherit}
 .lc-msg{position:absolute;inset:0;display:grid;place-items:center;background:rgba(0,0,0,.78);color:#e0b24a;font:700 11px "Space Mono",monospace;text-align:center;padding:18px;pointer-events:none}
 /* Touch Lock Shield + Multi-Tap Seek Ripple */
 .lc-lock-shield{position:absolute;inset:0;z-index:30;background:transparent;touch-action:none}
-.lc-lock-pill{position:fixed;right:14px;bottom:14px;z-index:240;border:2px solid #e0b24a;background:rgba(24,20,15,.92);color:#e0b24a;padding:7px 12px;border-radius:999px;font:800 10px "Space Mono",monospace;cursor:pointer;box-shadow:0 8px 24px rgba(0,0,0,.65);user-select:none}
+.lc-lock-pill{position:absolute;right:10px;bottom:10px;z-index:35;border:2px solid #e0b24a;background:rgba(24,20,15,.92);color:#e0b24a;padding:6px 11px;border-radius:999px;font:800 9.5px "Space Mono",monospace;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.65);user-select:none}
 .lc-seek-flash{position:absolute;top:50%;transform:translateY(-50%);z-index:22;padding:12px 18px;border-radius:999px;background:rgba(24,20,15,.82);border:2px solid #e0b24a;color:#e0b24a;font:800 15px "Space Mono",monospace;pointer-events:none;box-shadow:0 6px 20px rgba(0,0,0,.5);animation:lcSeekPop .45s ease-out forwards}
 .lc-seek-flash.left{left:12%}.lc-seek-flash.right{right:12%}
 @keyframes lcSeekPop{0%{opacity:0;transform:translateY(-50%) scale(.85)}25%{opacity:1;transform:translateY(-50%) scale(1.06)}100%{opacity:0;transform:translateY(-50%) scale(1.02)}}
@@ -764,24 +764,34 @@ button,input,select,textarea{font:inherit}
       e.currentTarget.classList.toggle("gold", Boolean(store.done[chapterId]));
     });
 
-    // Screen Touch-Lock Mode (anti-palm / anti-stylus accidental taps!)
-    ov.querySelector("#lcPLock").onclick = () => {
-      if (player.locked) return;
-      player.locked = true;
-      const shield = document.createElement("div");
-      shield.className = "lc-lock-shield";
-      ov.appendChild(shield);
-      const pill = document.createElement("button");
-      pill.id = "lcLockPill";
-      pill.type = "button";
-      pill.className = "lc-lock-pill";
-      pill.textContent = "🔒 Locked · Double-tap to unlock";
-      pill.ondblclick = () => { player.locked = false; shield.remove(); pill.remove(); toast("Controls unlocked"); };
-      document.body.appendChild(pill);
-      toast("Screen locked — double-tap bottom pill to unlock");
-    };
-
     const wrap = ov.querySelector("#lcVWrap");
+    // Video-Only Touch-Lock Mode (locks ONLY the video frame; controls, Notes & app stay unlocked!)
+    const lockBtn = ov.querySelector("#lcPLock");
+    const setVideoLocked = (on) => {
+      if (!player) return;
+      player.locked = Boolean(on);
+      wrap.querySelectorAll(".lc-lock-shield, #lcLockPill").forEach(el => el.remove());
+      if (player.locked) {
+        const shield = document.createElement("div");
+        shield.className = "lc-lock-shield";
+        wrap.appendChild(shield);
+        const pill = document.createElement("button");
+        pill.id = "lcLockPill";
+        pill.type = "button";
+        pill.className = "lc-lock-pill";
+        pill.textContent = "🔒 Video locked · Double-tap to unlock";
+        pill.ondblclick = () => { setVideoLocked(false); toast("Video unlocked"); };
+        wrap.appendChild(pill);
+        lockBtn.textContent = "🔓 Unlock";
+        lockBtn.classList.add("gold");
+        toast("Video player locked — controls & notes still work");
+      } else {
+        lockBtn.textContent = "🔒 Lock";
+        lockBtn.classList.remove("gold");
+      }
+    };
+    lockBtn.onclick = () => setVideoLocked(!player.locked);
+
     const msg = ov.querySelector("#lcVMsg");
     const showSeekFlash = (side, secs) => {
       wrap.querySelectorAll(`.lc-seek-flash.${side}`).forEach(x => x.remove());
