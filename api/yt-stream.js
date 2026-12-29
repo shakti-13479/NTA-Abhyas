@@ -1,50 +1,4 @@
-import { execFile } from "node:child_process";
-
-const STREAM_CACHE = new Map();
-const CACHE_TTL_MS = 2 * 60 * 60 * 1000;
-
-function validVideoId(id) {
-  return typeof id === "string" && /^[a-zA-Z0-9_-]{11}$/.test(id);
-}
-
-function resolveWithYtDlp(videoId, maxHeight) {
-  // Strongly prefer hardware-decoded H.264 (avc1) + AAC (m4a) instead of AV1!
-  // AV1 causes severe buffering/stuttering at 2.5x–4x on mobile/tablet WebViews.
-  const fmt = [
-    `b[ext=mp4][vcodec^=avc1][height<=${maxHeight}]`,
-    `b[ext=mp4][height<=${maxHeight}]`,
-    `bv*[ext=mp4][vcodec^=avc1][height<=${maxHeight}]+ba[ext=m4a]`,
-    `bv*[ext=mp4][vcodec^=avc][height<=${maxHeight}]+ba[ext=m4a]`,
-    `bv*[ext=mp4][height<=${maxHeight}]+ba[ext=m4a]`,
-    "b[ext=mp4]",
-    "b"
-  ].join("/");
-  const watchUrl = `https://www.youtube.com/watch?v=${videoId}`;
-  return new Promise((resolve, reject) => {
-    execFile(
-      "yt-dlp",
-      [
-        "--no-warnings",
-        "--no-playlist",
-        "--socket-timeout", "10",
-        "--no-check-certificates",
-        "-f", fmt,
-        "-g", watchUrl
-      ],
-      { timeout: 22000, maxBuffer: 1024 * 512 },
-      (err, stdout, stderr) => {
-        if (err) return reject(new Error(String(stderr || err.message || "yt-dlp failed").slice(0, 260)));
-        const lines = String(stdout || "")
-          .split(/\r?\n/)
-          .map(s => s.trim())
-          .filter(s => /^https?:\/\//.test(s));
-        if (!lines.length) return reject(new Error("No playable stream URL returned"));
-        resolve({ videoUrl: lines[0], audioUrl: lines[1] || null });
-      }
-    );
-  });
-}
-
+// Playlist metadata lookup only (yt-dlp stream extraction removed).
 function extractLockups(obj, out = [], seen = new Set()) {
   if (!obj || typeof obj !== "object") return out;
   if (obj.lockupViewModel) {
@@ -112,34 +66,8 @@ export default async function handler(req, res) {
     }
   }
 
-  // Resolve direct playable MP4 stream for true >2× playback via yt-dlp
-  const id = String(q.id || urlObj.searchParams.get("id") || "").trim();
-  const qRaw = parseInt(String(q.q || urlObj.searchParams.get("q") || "720"), 10);
-  const maxHeight = [360, 480, 720, 1080].includes(qRaw) ? qRaw : 720;
-
-  if (!validVideoId(id)) {
-    return res.status(400).json({ ok: false, error: "Invalid YouTube video ID" });
-  }
-
-  const cacheKey = `${id}::${maxHeight}`;
-  const hit = STREAM_CACHE.get(cacheKey);
-  if (hit && Date.now() - hit.ts < CACHE_TTL_MS) {
-    return res.status(200).json({ ok: true, url: hit.videoUrl, audioUrl: hit.audioUrl, quality: maxHeight, cached: true });
-  }
-
-  try {
-    const resolved = await resolveWithYtDlp(id, maxHeight);
-    if (STREAM_CACHE.size > 120) {
-      const oldestKey = STREAM_CACHE.keys().next().value;
-      if (oldestKey) STREAM_CACHE.delete(oldestKey);
-    }
-    STREAM_CACHE.set(cacheKey, { ...resolved, ts: Date.now() });
-    return res.status(200).json({ ok: true, url: resolved.videoUrl, audioUrl: resolved.audioUrl, quality: maxHeight, cached: false });
-  } catch (e) {
-    return res.status(200).json({
-      ok: false,
-      fallback: "iframe",
-      error: e?.message || "yt-dlp unavailable"
-    });
-  }
+  return res.status(410).json({
+    ok: false,
+    error: "yt-dlp stream extraction has been removed; use the official YouTube IFrame Player."
+  });
 }
