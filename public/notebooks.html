@@ -1261,6 +1261,12 @@ button,input,select{font:inherit}
     });
   }
 
+  const _urlP = new URLSearchParams(location.search);
+  const EMBED_OPEN_ID = (_urlP.get("open") || "").trim();
+  const EMBED_MODE = _urlP.get("embed") === "1" || Boolean(EMBED_OPEN_ID);
+  const EMBED_TITLE = (_urlP.get("title") || "").trim();
+  const EMBED_TEX = (_urlP.get("tex") || "white").trim();
+
   function renderEditor() {
     document.body.classList.add("nb-in-editor");
     try { window.StylusInk?.unmount?.(); } catch {}
@@ -1334,11 +1340,11 @@ button,input,select{font:inherit}
 
     root.innerHTML = `<div class="nb-editor">
       <header class="nb-bar">
-        <button type="button" class="nb-btn gold" id="nbBackBtn">← Grid</button>
+        ${EMBED_MODE ? "" : `<button type="button" class="nb-btn gold" id="nbBackBtn">← Grid</button>`}
         <input type="text" class="nb-ed-title" id="nbEdTitle" value="${esc(nb.title)}" aria-label="Notebook title">
         <button type="button" class="nb-btn ${state.scrollMode ? "gold" : "dark"}" id="nbScrollToggle" title="Toggle vertical scroll vs single page">${state.scrollMode ? "↕ Scroll" : "⇄ Page"}</button>
         <button type="button" class="nb-btn dark" id="nbPdfBtn" title="Export active page as PDF">⬇ PDF</button>
-        <button type="button" class="nb-icon-btn" id="nbMaxBtn" title="Maximize"><svg viewBox="0 0 24 24"><path d="M8 3H3v5M16 3h5v5M3 16v5h5M21 16v5h-5"/></svg></button>
+        ${EMBED_MODE ? "" : `<button type="button" class="nb-icon-btn" id="nbMaxBtn" title="Maximize"><svg viewBox="0 0 24 24"><path d="M8 3H3v5M16 3h5v5M3 16v5h5M21 16v5h-5"/></svg></button>`}
       </header>
       <div class="nb-ed-sub">
         ${!state.scrollMode ? `<button type="button" class="nb-btn" id="nbPrevPg" ${state.pageIdx <= 0 ? "disabled" : ""}>◀</button>
@@ -1385,8 +1391,8 @@ button,input,select{font:inherit}
       toast(`Added Page ${curTotal + 1} (${texById(chosenTex).label})`);
     };
 
-    root.querySelector("#nbBackBtn").onclick = () => { try { window.StylusInk?.unmount?.(); } catch {} renderGrid(); };
-    root.querySelector("#nbMaxBtn").onclick = toggleMax;
+    root.querySelector("#nbBackBtn")?.addEventListener("click", () => { try { window.StylusInk?.unmount?.(); } catch {} renderGrid(); });
+    root.querySelector("#nbMaxBtn")?.addEventListener("click", toggleMax);
     root.querySelector("#nbPdfBtn").onclick = e => exportNotebookPdf(nb, e.currentTarget);
     root.querySelector("#nbScrollToggle").onclick = () => { state.scrollMode = !state.scrollMode; renderEditor(); };
     root.querySelector("#nbPagesOverviewBtn").onclick = openPagesOverview;
@@ -1588,7 +1594,36 @@ button,input,select{font:inherit}
     try { parent.postMessage({ type: "NOTEBOOKS_SET_MAXIMIZED", maximized: state.maximized }, location.origin); } catch {}
   }
 
-  renderGrid();
+  if (EMBED_OPEN_ID) {
+    const list = loadBooks();
+    let hit = list.find(b => b.id === EMBED_OPEN_ID);
+    if (!hit) {
+      const validTex = TEXTURES.some(t => t.id === EMBED_TEX) ? EMBED_TEX : "white";
+      hit = {
+        id: EMBED_OPEN_ID,
+        title: EMBED_TITLE || "Lecture Notes",
+        texture: validTex,
+        pageTextures: [validTex],
+        pagePads: [null],
+        pageBookmarks: [false],
+        nextPageTex: validTex,
+        size: "a4",
+        pages: 1,
+        tags: ["Lectures"],
+        createdAt: Date.now(),
+        updatedAt: Date.now()
+      };
+      list.unshift(hit);
+      saveBooks(list);
+    }
+    state.activeId = hit.id;
+    state.nextPageTex = hit.nextPageTex || hit.texture || "white";
+    state.pageIdx = 0;
+    state.view = "editor";
+    renderEditor();
+  } else {
+    renderGrid();
+  }
 })();
 </script>
 </body>
