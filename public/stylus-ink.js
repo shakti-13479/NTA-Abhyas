@@ -22,7 +22,7 @@
 
   const DEFAULT_PREFS = {
     tool: "pen",
-    pen: { style: "fountain", color: "#1d4ed8", size: 3.2, thinning: 0.65, smoothing: 0.55, curve: "normal" },
+    pen: { style: "fountain", color: "#1d4ed8", size: 3.2, thinning: 0.65, smoothing: 0.55, curve: "normal", nibAngle: -40, nibRatio: 2.4 },
     highlighter: { color: "#fde047", size: 18, opacity: 0.36, straight: false },
     eraser: { mode: "stroke", size: 18 },
     shapes: { kind: "line", color: "#b91c1c", size: 2.6, fill: "none", fillOpacity: 0.22, holdSnap: true },
@@ -542,17 +542,25 @@
   }
 
   function drawCalligraphyStroke(ctx, scaled, s, w) {
-    const size = Math.max(2, (s.size || 3.2) * (w / Math.max(1, s.refW || w)));
-    const nibLen = size * 1.85;
-    const ang = -Math.PI * 0.22; // ~-40° classic chisel nib angle
-    const hx = Math.cos(ang) * nibLen * 0.5;
-    const hy = Math.sin(ang) * nibLen * 0.5;
+    const baseSize = Math.max(1.8, (s.size || 3.2) * (w / Math.max(1, s.refW || w)));
+    const ratio = Math.max(1.2, Math.min(4.5, Number(s.nibRatio ?? prefs.pen.nibRatio) || 2.4));
+    const deg = Number.isFinite(Number(s.nibAngle)) ? Number(s.nibAngle) : (Number(prefs.pen.nibAngle) || -40);
+    const ang = (deg * Math.PI) / 180;
+    const cosA = Math.cos(ang);
+    const sinA = Math.sin(ang);
+    const hasRealP = Boolean(s.hasRealPressure);
+    const color = s.color || "#1d4ed8";
+
     ctx.save();
-    ctx.fillStyle = s.color || "#1d4ed8";
-    ctx.strokeStyle = s.color || "#1d4ed8";
+    ctx.fillStyle = color;
+    ctx.strokeStyle = color;
+
     if (scaled.length === 1) {
-      const [x, y] = scaled[0];
-      ctx.lineWidth = Math.max(1.2, size * 0.45);
+      const [x, y, p] = scaled[0];
+      const nib = baseSize * ratio * (hasRealP ? (0.6 + 0.8 * (p ?? 0.5)) : 1);
+      const hx = cosA * nib * 0.5;
+      const hy = sinA * nib * 0.5;
+      ctx.lineWidth = Math.max(1.1, baseSize * 0.42);
       ctx.lineCap = "round";
       ctx.beginPath();
       ctx.moveTo(x - hx, y - hy);
@@ -561,17 +569,59 @@
       ctx.restore();
       return;
     }
-    // Single-pass ribbon polygon (0 lag, razor-thin cross-strokes, thick downstrokes!)
-    for (let i = 0; i < scaled.length - 1; i++) {
-      const [ax, ay] = scaled[i];
-      const [bx, by] = scaled[i + 1];
+
+    // Smooth spine interpolation (0-lag quadratic subdivision for silky cursive loops)
+    const smooth = [scaled[0]];
+    const n = scaled.length;
+    for (let i = 1; i < n - 1; i++) {
+      const p0 = scaled[i - 1], p1 = scaled[i], p2 = scaled[i + 1];
+      const d = Math.hypot(p2[0] - p0[0], p2[1] - p0[1]);
+      if (d > 2.2) {
+        const mx0 = (p0[0] + p1[0]) * 0.5, my0 = (p0[1] + p1[1]) * 0.5, mp0 = ((p0[2] ?? 0.5) + (p1[2] ?? 0.5)) * 0.5;
+        const mx1 = (p1[0] + p2[0]) * 0.5, my1 = (p1[1] + p2[1]) * 0.5, mp1 = ((p1[2] ?? 0.5) + (p2[2] ?? 0.5)) * 0.5;
+        const steps = d > 18 ? 4 : 2;
+        for (let t = 1; t <= steps; t++) {
+          const u = t / steps, iu = 1 - u;
+          const x = iu * iu * mx0 + 2 * iu * u * p1[0] + u * u * mx1;
+          const y = iu * iu * my0 + 2 * iu * u * p1[1] + u * u * my1;
+          const pr = iu * iu * mp0 + 2 * iu * u * (p1[2] ?? 0.5) + u * u * mp1;
+          smooth.push([x, y, pr]);
+        }
+      } else {
+        smooth.push(p1);
+      }
+    }
+    smooth.push(scaled[n - 1]);
+
+    // Continuous chisel-nib ribbon with zero-seam anti-alias seal & subtle pressure/velocity flow
+    ctx.lineJoin = "round";
+    ctx.lineWidth = 0.55;
+    const total = smooth.length;
+    const halfNib = (idx) => {
+      const pt = smooth[idx];
+      const p = hasRealP ? (0.55 + 0.9 * Math.max(0.08, Math.min(1, pt[2] ?? 0.5))) : 1;
+      // Subtle crisp entry/exit taper on very tips
+      let taper = 1;
+      if (idx === 0 || idx === total - 1) taper = 0.88;
+      return baseSize * ratio * 0.5 * p * taper;
+    };
+
+    let prevH = halfNib(0);
+    for (let i = 0; i < total - 1; i++) {
+      const [ax, ay] = smooth[i];
+      const [bx, by] = smooth[i + 1];
+      const nextH = halfNib(i + 1);
+      const ahx = cosA * prevH, ahy = sinA * prevH;
+      const bhx = cosA * nextH, bhy = sinA * nextH;
       ctx.beginPath();
-      ctx.moveTo(ax - hx, ay - hy);
-      ctx.lineTo(ax + hx, ay + hy);
-      ctx.lineTo(bx + hx, by + hy);
-      ctx.lineTo(bx - hx, by - hy);
+      ctx.moveTo(ax - ahx, ay - ahy);
+      ctx.lineTo(ax + ahx, ay + ahy);
+      ctx.lineTo(bx + bhy * 0 + bhx, by + bhy);
+      ctx.lineTo(bx - bhx, by - bhy);
       ctx.closePath();
       ctx.fill();
+      ctx.stroke(); // seals sub-pixel anti-alias seams between adjacent quads
+      prevH = nextH;
     }
     ctx.restore();
   }
@@ -1793,6 +1843,38 @@
     lassoBarEl.style.top = top + "px";
   }
 
+  // Exact analytical circle-segment clipping for pixel-precise, 0-lag Area Eraser
+  function subtractCircleFromSegment(p1, p2, cx, cy, r, w) {
+    const ax = p1[0] * w, ay = p1[1] * w, ap = p1[2] ?? 0.5;
+    const bx = p2[0] * w, by = p2[1] * w, bp = p2[2] ?? 0.5;
+    const dx = bx - ax, dy = by - ay;
+    const fx = ax - cx, fy = ay - cy;
+    const a = dx * dx + dy * dy;
+    const r2 = r * r;
+    if (a < 1e-6) {
+      // Degenerate zero-length segment
+      if (fx * fx + fy * fy <= r2) return { erased: true, parts: [] };
+      return { erased: false, parts: [[p1, p2]] };
+    }
+    const b = 2 * (fx * dx + fy * dy);
+    const c = fx * fx + fy * fy - r2;
+    const disc = b * b - 4 * a * c;
+    if (disc <= 0) {
+      // No crossing; either completely outside or tangent
+      return { erased: false, parts: [[p1, p2]] };
+    }
+    const sqrtD = Math.sqrt(disc);
+    const t1 = (-b - sqrtD) / (2 * a);
+    const t2 = (-b + sqrtD) / (2 * a);
+    if (t2 <= 0 || t1 >= 1) return { erased: false, parts: [[p1, p2]] };
+
+    const lerp = (t) => [p1[0] + (p2[0] - p1[0]) * t, p1[1] + (p2[1] - p1[1]) * t, ap + (bp - ap) * t];
+    const parts = [];
+    if (t1 > 0.001) parts.push([p1, lerp(t1)]);
+    if (t2 < 0.999) parts.push([lerp(t2), p2]);
+    return { erased: true, parts };
+  }
+
   function applyEraserAt(rec, key, x, y, w) {
     const r = prefs.eraser.size;
     if (prefs.eraser.mode === "stroke") {
@@ -1804,32 +1886,76 @@
       }
       return false;
     }
-    // Area eraser: split freehand strokes at points inside eraser radius
+    // Surgical pixel-precise Area Eraser: exact circle-segment intersection with O(1) bbox skip!
+    const ar = Math.max(3.5, r * 0.62);
     let changed = false;
     const next = [];
     for (const s of rec.strokes) {
-      if (s.type === "shape") {
-        if (hitTestStroke(s, x, y, r, w)) { changed = true; continue; }
+      if (s.type === "shape" || s.type === "text" || s.type === "chem" || s.type === "tape") {
+        if (hitTestStroke(s, x, y, ar, w)) { changed = true; continue; }
         next.push(s);
         continue;
       }
+      const pts = s.pts;
+      if (!pts || !pts.length) continue;
+      // Fast bbox reject so pages with 200+ strokes stay 0% lag
+      const bb = strokeBBox(s, w);
+      if (x + ar < bb.minX || x - ar > bb.maxX || y + ar < bb.minY || y - ar > bb.maxY) {
+        next.push(s);
+        continue;
+      }
+      if (pts.length === 1) {
+        if (Math.hypot(pts[0][0] * w - x, pts[0][1] * w - y) <= ar) { changed = true; continue; }
+        next.push(s);
+        continue;
+      }
+      let strokeErased = false;
       const chunks = [];
       let cur = [];
-      for (const pt of s.pts || []) {
-        const d = Math.hypot(pt[0] * w - x, pt[1] * w - y);
-        if (d <= r) {
-          changed = true;
-          if (cur.length >= 2) chunks.push(cur);
-          cur = [];
+      for (let i = 0; i < pts.length - 1; i++) {
+        const res = subtractCircleFromSegment(pts[i], pts[i + 1], x, y, ar, w);
+        if (!res.erased) {
+          if (!cur.length) cur.push(pts[i]);
+          cur.push(pts[i + 1]);
         } else {
-          cur.push(pt);
+          strokeErased = true;
+          if (res.parts.length === 0) {
+            if (cur.length >= 2) chunks.push(cur);
+            cur = [];
+          } else if (res.parts.length === 1) {
+            const [pa, pb] = res.parts[0];
+            if (pa === pts[i]) {
+              // Leading piece survives, trailing cut off
+              if (!cur.length) cur.push(pa);
+              cur.push(pb);
+              if (cur.length >= 2) chunks.push(cur);
+              cur = [];
+            } else {
+              // Leading cut off, trailing piece starts a new chunk
+              if (cur.length >= 2) chunks.push(cur);
+              cur = [pa, pb];
+            }
+          } else {
+            // Segment punched cleanly in the middle → 2 separate pieces!
+            const [pLead, pTrail] = res.parts;
+            if (!cur.length) cur.push(pLead[0]);
+            cur.push(pLead[1]);
+            if (cur.length >= 2) chunks.push(cur);
+            cur = [pTrail[0], pTrail[1]];
+          }
         }
       }
       if (cur.length >= 2) chunks.push(cur);
-      else if (cur.length === 1 && !changed) chunks.push(cur);
-      if (chunks.length === 1 && chunks[0].length === (s.pts || []).length) next.push(s);
-      else {
-        for (const pts of chunks) next.push({ ...s, id: uid(), pts });
+      if (!strokeErased) {
+        next.push(s);
+      } else {
+        changed = true;
+        for (const cPts of chunks) {
+          // Skip microscopic dust fragments (< 1.5px total length)
+          let len = 0;
+          for (let k = 1; k < cPts.length; k++) len += Math.hypot((cPts[k][0] - cPts[k - 1][0]) * w, (cPts[k][1] - cPts[k - 1][1]) * w);
+          if (len >= 1.5) next.push({ ...s, id: uid(), pts: cPts });
+        }
       }
     }
     if (changed) {
@@ -2347,6 +2473,8 @@
         refW: pt.w,
         hasRealPressure: pt.hasReal,
         straight: isHL && !!cfg.straight,
+        nibAngle: (!isHL && cfg.style === "calligraphy") ? (Number.isFinite(Number(cfg.nibAngle)) ? Number(cfg.nibAngle) : -40) : undefined,
+        nibRatio: (!isHL && cfg.style === "calligraphy") ? (Number(cfg.nibRatio) || 2.4) : undefined,
         pts: [[pt.nx, pt.ny, pt.p]]
       };
       activeSession = { pointerId: e.pointerId, zone, key, mode: "draw", stroke };
@@ -2873,20 +3001,37 @@
     if (tool === "pen") {
       title = "Pen";
       iconName = "pen";
+      const isCallig = prefs.pen.style === "calligraphy";
+      const curNibAng = Number.isFinite(Number(prefs.pen.nibAngle)) ? Number(prefs.pen.nibAngle) : -40;
+      const curNibRatio = Number(prefs.pen.nibRatio) || 2.4;
       bodyHtml = `
-        <div class="sh-ink-preview"><svg width="210" height="26" viewBox="0 0 210 26"><path d="M12 18 Q 52 4, 102 15 T 198 10" fill="none" stroke="${prefs.pen.color}" stroke-width="${Math.max(1.2, prefs.pen.size)}" stroke-linecap="round"/></svg></div>
+        <div class="sh-ink-preview">${isCallig
+          ? `<canvas id="shCalligPrevCv" width="420" height="68" style="width:210px;height:34px;display:block"></canvas>`
+          : `<svg width="210" height="26" viewBox="0 0 210 26"><path d="M12 18 Q 52 4, 102 15 T 198 10" fill="none" stroke="${prefs.pen.color}" stroke-width="${Math.max(1.2, prefs.pen.size)}" stroke-linecap="round"/></svg>`}</div>
         <div class="sh-ink-pop-sec">
           <div class="sh-ink-pop-lbl"><span>Style</span></div>
           <div class="sh-ink-seg" style="grid-template-columns:repeat(4,1fr)">
             ${[["fountain", "Fountain"], ["ballpoint", "Ball"], ["fine", "Fine"], ["calligraphy", "Callig"], ["brush", "Brush"], ["marker", "Marker"], ["dashed", "Dashed"], ["pencil", "Pencil"]].map(([k, l]) => `<button type="button" data-p-style="${k}" class="${prefs.pen.style === k ? "on" : ""}">${l}</button>`).join("")}
           </div>
         </div>
+        ${isCallig ? `
+        <div class="sh-ink-pop-sec" style="border-top:1px dashed rgba(224,178,74,.35);padding-top:7px">
+          <div class="sh-ink-pop-lbl"><span>Calligraphy Nib Angle</span><span class="sh-ink-pop-val" id="shPenAngVal">${curNibAng}°</span></div>
+          <input class="sh-ink-range" type="range" min="-90" max="90" step="1" value="${curNibAng}" data-p-ang>
+          <div class="sh-ink-seg" style="grid-template-columns:repeat(4,1fr);margin-top:5px">
+            ${[[-45, "-45°"], [-30, "-30°"], [0, "0°"], [30, "+30°"]].map(([v, lb]) => `<button type="button" data-p-ang-preset="${v}" class="${curNibAng === v ? "on" : ""}">${lb}</button>`).join("")}
+          </div>
+        </div>
+        <div class="sh-ink-pop-sec">
+          <div class="sh-ink-pop-lbl"><span>Nib Broadness</span><span class="sh-ink-pop-val" id="shPenRatVal">${curNibRatio.toFixed(1)}×</span></div>
+          <input class="sh-ink-range" type="range" min="1.2" max="4.5" step="0.1" value="${curNibRatio}" data-p-rat>
+        </div>` : `
         <div class="sh-ink-pop-sec">
           <div class="sh-ink-pop-lbl"><span>Pressure Curve</span></div>
           <div class="sh-ink-seg">
             ${[["soft", "Soft"], ["normal", "Normal"], ["firm", "Firm"]].map(([k, l]) => `<button type="button" data-p-curve="${k}" class="${(prefs.pen.curve || "normal") === k ? "on" : ""}">${l}</button>`).join("")}
           </div>
-        </div>
+        </div>`}
         <div class="sh-ink-pop-sec">
           <div class="sh-ink-pop-lbl"><span>Color</span><span class="sh-ink-lbl-dot" style="background:${prefs.pen.color}" title="${prefs.pen.color}"></span></div>
           <div class="sh-ink-swatches">
@@ -3155,6 +3300,7 @@
     document.body.appendChild(el);
     popEl = el;
     positionPopover();
+    updatePreview(el);
 
     el.querySelector("[data-pop-close]")?.addEventListener("click", closePopover);
 
@@ -3162,7 +3308,17 @@
     el.addEventListener("click", (ev) => {
       const b = ev.target.closest("button");
       if (!b) return;
-      if (b.dataset.pStyle) { prefs.pen.style = b.dataset.pStyle; savePrefs(); el.querySelectorAll("[data-p-style]").forEach(x => x.classList.toggle("on", x === b)); }
+      if (b.dataset.pStyle) { prefs.pen.style = b.dataset.pStyle; savePrefs(); openPopoverAgain("pen"); }
+      else if (b.dataset.pAngPreset !== undefined) {
+        prefs.pen.nibAngle = Number(b.dataset.pAngPreset);
+        savePrefs();
+        const r = el.querySelector("[data-p-ang]");
+        if (r) r.value = prefs.pen.nibAngle;
+        const v = el.querySelector("#shPenAngVal");
+        if (v) v.textContent = prefs.pen.nibAngle + "°";
+        el.querySelectorAll("[data-p-ang-preset]").forEach(x => x.classList.toggle("on", Number(x.dataset.pAngPreset) === prefs.pen.nibAngle));
+        updatePreview(el);
+      }
       else if (b.dataset.pCurve) { prefs.pen.curve = b.dataset.pCurve; savePrefs(); el.querySelectorAll("[data-p-curve]").forEach(x => x.classList.toggle("on", x === b)); }
       else if (b.dataset.pColor) { prefs.pen.color = b.dataset.pColor; savePrefs(); refreshToolbar(); openPopoverAgain("pen"); }
       else if (b.dataset.hColor) { prefs.highlighter.color = b.dataset.hColor; savePrefs(); refreshToolbar(); openPopoverAgain("highlighter"); }
@@ -3240,6 +3396,19 @@
       const t = ev.target;
       if (t.matches("[data-p-cpick]")) { prefs.pen.color = t.value; savePrefs(); refreshToolbar(); updatePreview(el); }
       else if (t.matches("[data-p-size]")) { prefs.pen.size = Number(t.value); savePrefs(); el.querySelector("#shPenSzVal").textContent = prefs.pen.size.toFixed(1) + "px"; updatePreview(el); }
+      else if (t.matches("[data-p-ang]")) {
+        prefs.pen.nibAngle = Number(t.value);
+        savePrefs();
+        el.querySelector("#shPenAngVal").textContent = prefs.pen.nibAngle + "°";
+        el.querySelectorAll("[data-p-ang-preset]").forEach(x => x.classList.toggle("on", Number(x.dataset.pAngPreset) === prefs.pen.nibAngle));
+        updatePreview(el);
+      }
+      else if (t.matches("[data-p-rat]")) {
+        prefs.pen.nibRatio = Number(t.value);
+        savePrefs();
+        el.querySelector("#shPenRatVal").textContent = prefs.pen.nibRatio.toFixed(1) + "×";
+        updatePreview(el);
+      }
       else if (t.matches("[data-p-thin]")) { prefs.pen.thinning = Number(t.value); savePrefs(); el.querySelector("#shPenThVal").textContent = Math.round(prefs.pen.thinning * 100) + "%"; }
       else if (t.matches("[data-p-smooth]")) { prefs.pen.smoothing = Number(t.value); savePrefs(); el.querySelector("#shPenSmVal").textContent = Math.round(prefs.pen.smoothing * 100) + "%"; }
       else if (t.matches("[data-h-cpick]")) { prefs.highlighter.color = t.value; savePrefs(); refreshToolbar(); updatePreview(el); }
@@ -3266,6 +3435,27 @@
 
   function updatePreview(el) {
     if (!el) return;
+    const cc = el.querySelector("#shCalligPrevCv");
+    if (cc) {
+      const ctx = cc.getContext("2d");
+      ctx.clearRect(0, 0, cc.width, cc.height);
+      const pts = [];
+      for (let i = 0; i <= 36; i++) {
+        const u = i / 36;
+        const x = 0.06 + u * 0.88;
+        const y = 0.085 - Math.sin(u * Math.PI * 2.15) * 0.042;
+        pts.push([x, y, 0.45 + 0.35 * Math.sin(u * Math.PI)]);
+      }
+      drawCalligraphyStroke(ctx, pts.map(([nx, ny, p]) => [nx * cc.width, ny * cc.height * 5.8, p]), {
+        size: prefs.pen.size * 1.45,
+        color: prefs.pen.color,
+        refW: cc.width,
+        nibAngle: prefs.pen.nibAngle,
+        nibRatio: prefs.pen.nibRatio,
+        hasRealPressure: true
+      }, cc.width);
+      return;
+    }
     const p = el.querySelector(".sh-ink-preview path");
     if (p) { p.setAttribute("stroke", prefs.pen.color); p.setAttribute("stroke-width", Math.max(1.2, prefs.pen.size)); }
     const l = el.querySelector(".sh-ink-preview line");
