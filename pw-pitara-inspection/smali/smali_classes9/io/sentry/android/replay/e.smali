@@ -1,6 +1,0 @@
-.class public final Lio/sentry/android/replay/e;
-.super Ljava/lang/Object;
-
-
-# static fields
-.field public static final sentry_privacy:I = 0x7f0a0fa7
