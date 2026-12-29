@@ -451,15 +451,17 @@
 
   async function deleteCardInk(cardId) {
     const prefix = `${cardId}::`;
+    const isTemp = String(cardId || "").startsWith("lec_temp_");
     for (const [k, rec] of qMap.entries()) {
       if (k.startsWith(prefix)) {
         rec.strokes = [];
         rec.undo = [];
         rec.redo = [];
-        scheduleFlush(k);
+        if (!isTemp) scheduleFlush(k);
         renderZoneByKey(k);
       }
     }
+    if (isTemp) return;
     await flushAllDirty();
     const db = await openDb();
     if (!db) return;
@@ -3922,11 +3924,12 @@
       else if (b.dataset.tpColor) { prefs.tape.color = b.dataset.tpColor; prefs.tool = "tape"; savePrefs(); refreshToolbar(); openPopoverAgain("tape"); }
       else if (b.hasAttribute("data-tp-peekall") || b.hasAttribute("data-tp-coverall")) {
         const reveal = b.hasAttribute("data-tp-peekall");
-        if (lastActiveKey) {
-          const rec = getRecord(lastActiveKey);
+        const targetKey = lastActiveKey || [...zoneEls.keys()][0];
+        if (targetKey) {
+          const rec = getRecord(targetKey);
           let changed = false;
           for (const s of rec.strokes) { if (s.type === "tape" && s.revealed !== reveal) { s.revealed = reveal; if (!reveal && s.texture === "foil") s.scratches = []; changed = true; } }
-          if (changed) { haptic(14); scheduleFlush(lastActiveKey); renderZoneByKey(lastActiveKey); }
+          if (changed) { haptic(14); scheduleFlush(targetKey); renderZoneByKey(targetKey); }
         }
       }
       else if (b.dataset.cpOpen && global.StylusColorPicker?.renderInto) {
@@ -3947,9 +3950,11 @@
         flipPopoverToColorPicker(backTool, target, init);
       }
       else if (b.hasAttribute("data-e-clear-q")) {
-        if (lastActiveKey) {
-          const rec = getRecord(lastActiveKey);
-          if (rec.strokes.length) { pushUndo(rec); rec.strokes = []; scheduleFlush(lastActiveKey); renderZoneByKey(lastActiveKey); }
+        const targetKey = lastActiveKey || [...zoneEls.keys()][0];
+        if (targetKey) {
+          const rec = getRecord(targetKey);
+          if (rec.strokes.length) { pushUndo(rec); rec.strokes = []; scheduleFlush(targetKey); renderZoneByKey(targetKey); }
+          clearLassoSelection();
         }
         closePopover();
       } else if (b.hasAttribute("data-e-clear-all")) {
@@ -4631,6 +4636,8 @@
         renderZone(zone);
       }
     });
+    if (lastActiveKey && !zoneEls.has(lastActiveKey)) lastActiveKey = null;
+    if (!lastActiveKey && zoneEls.size) lastActiveKey = [...zoneEls.keys()][0];
     updateHistoryButtons();
   }
 
@@ -4643,8 +4650,13 @@
     if (fabEl) { fabEl.remove(); fabEl = null; }
     if (zoneVisObs) { zoneVisObs.disconnect(); zoneVisObs = null; }
     if (resizeObs) { resizeObs.disconnect(); }
+    // Purge temporary lecture video ink from memory on unmount
+    for (const k of [...qMap.keys()]) {
+      if (String(k).startsWith("lec_temp_")) qMap.delete(k);
+    }
     visibleZones.clear();
     zoneEls.clear();
+    lastActiveKey = null;
     activeSession = null;
     if (mounted) {
       mounted = false;
