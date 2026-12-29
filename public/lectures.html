@@ -70,11 +70,12 @@ button,input,select,textarea{font:inherit}
 .lc-phd b{flex:1;min-width:140px;font:800 12px "Inter",sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .lc-pbody{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 310px;overflow:hidden;transition:grid-template-columns .18s ease}
 .lc-pbody.notes-wide{grid-template-columns:minmax(0,1fr) 46%}
-@media(max-width:860px){.lc-pbody,.lc-pbody.notes-wide{grid-template-columns:1fr;grid-template-rows:minmax(220px,42%) minmax(0,1fr)}}
-.lc-stage{position:relative;background:#000;display:flex;flex-direction:column;min-height:0}
-.lc-video-wrap{position:relative;flex:1;min-height:200px;display:flex;align-items:center;justify-content:center;background:#000;overflow:hidden}
+@media(max-width:860px){.lc-pbody,.lc-pbody.notes-wide{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr)}}
+.lc-stage{position:relative;background:#000;display:flex;flex-direction:column;min-height:0;width:100%}
+.lc-video-wrap{position:relative;width:100%;aspect-ratio:16/9;flex:none;display:flex;align-items:center;justify-content:center;background:#000;overflow:hidden}
+@media(min-width:861px){.lc-video-wrap{flex:1;aspect-ratio:auto;min-height:220px}}
 .lc-video-wrap video{width:100%;height:100%;object-fit:contain;border:0;background:#000}
-.lc-video-wrap iframe{width:100%;aspect-ratio:16/9;max-height:100%;height:auto;border:0;background:#000}
+.lc-video-wrap iframe{width:100%;height:100%;border:0;background:#000;display:block}
 .lc-side-tabs{display:flex;border-bottom:1.5px solid rgba(224,178,74,.45);background:#1b1713;flex:none}
 .lc-side-tab{flex:1;border:0;border-bottom:2.5px solid transparent;background:transparent;color:rgba(245,235,215,.72);padding:8px 6px;font:800 9.5px "Space Mono",monospace;cursor:pointer;text-transform:uppercase;letter-spacing:.03em}
 .lc-side-tab.on{color:#e0b24a;border-bottom-color:#e0b24a;background:rgba(224,178,74,.1)}
@@ -695,7 +696,7 @@ button,input,select,textarea{font:inherit}
       </div>`;
     document.body.appendChild(ov);
 
-    player = { videoId, title, durStr, chapterId, yt: null, pollTimer: 0, loopA: null, loopB: null, locked: false };
+    player = { videoId, title, durStr, chapterId, yt: null, pollTimer: 0, loopA: null, loopB: null, locked: false, isPlaying: false };
 
     // Wire switchable side tabs: 📌 Pins & Notes | 📓 My Notes (dedicated chapter canvas!)
     const pBody = ov.querySelector(".lc-pbody");
@@ -811,7 +812,6 @@ button,input,select,textarea{font:inherit}
         onReady: (ev) => {
           msg?.remove();
           try { ev.target.setPlaybackRate(store.speed); } catch {}
-          try { ev.target.playVideo(); } catch {}
           const d = ev.target.getDuration?.() || parseDur(durStr);
           if (d > 0) ov.querySelector("#lcTotTime").textContent = fmtSec(d);
           // Poll position smoothly for scrub bar, A-B loop & auto-resume persistence
@@ -821,14 +821,15 @@ button,input,select,textarea{font:inherit}
             try {
               const cur = player.yt.getCurrentTime?.() || 0;
               const tot = player.yt.getDuration?.() || parseDur(durStr);
-              if (player.loopA !== null && player.loopB !== null && cur >= player.loopB) {
+              // Only loop when actively playing so paused position is never overridden!
+              if (player.isPlaying && player.loopA !== null && player.loopB !== null && cur >= player.loopB) {
                 player.yt.seekTo(player.loopA, true);
               }
               const sc = ov.querySelector("#lcScrub");
               if (sc && !sc.dataset.dragging && tot > 0) sc.value = (cur / tot) * 100;
               ov.querySelector("#lcCurTime").textContent = fmtSec(cur);
               if (tot > 0) ov.querySelector("#lcTotTime").textContent = fmtSec(tot);
-              if (Date.now() - lastSave > 5000 && cur > 2) {
+              if (player.isPlaying && Date.now() - lastSave > 5000 && cur > 2) {
                 lastSave = Date.now();
                 savePos(videoId, cur, tot);
               }
@@ -838,9 +839,11 @@ button,input,select,textarea{font:inherit}
         onStateChange: (ev) => {
           const btn = ov.querySelector("#lcPlayBtn");
           if (ev.data === YT.PlayerState.PLAYING) {
+            player.isPlaying = true;
             if (btn) btn.textContent = "⏸";
             try { ev.target.setPlaybackRate(store.speed); } catch {}
           } else if (ev.data === YT.PlayerState.PAUSED || ev.data === YT.PlayerState.ENDED) {
+            player.isPlaying = false;
             if (btn) btn.textContent = "▶";
             try { savePos(videoId, ev.target.getCurrentTime?.() || 0, ev.target.getDuration?.() || parseDur(durStr)); } catch {}
           }
@@ -853,8 +856,11 @@ button,input,select,textarea{font:inherit}
     ov.querySelector("#lcPlayBtn").onclick = () => {
       try {
         const st = ytPlayer.getPlayerState?.();
-        if (st === YT.PlayerState.PLAYING) ytPlayer.pauseVideo();
-        else ytPlayer.playVideo();
+        if (st === YT.PlayerState.PLAYING || st === YT.PlayerState.BUFFERING || player.isPlaying) {
+          ytPlayer.pauseVideo();
+        } else {
+          ytPlayer.playVideo();
+        }
       } catch {}
     };
     ov.querySelector("#lcBack10").onclick = () => {
