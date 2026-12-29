@@ -101,9 +101,18 @@ The user's operating instruction for this handoff: **work through Pitara and fut
 
 ## Latest Milestone Snapshot — 2026-12-29
 
-- **Branch / Commit:** `main-2` @ **`473a8be`** (`public/sw.js` → **`qhub-shell-v146`**)
+- **Branch / Commit:** `main-2` (finalized after **`4a16b9d`**, `public/sw.js` → **`qhub-shell-v182`**, Extension → **`v1.3.2`**)
 - **Android App (`android-app/`):** Untouched since grafted baseline `882b273` (no rebuild required).
-- **Major Additions:**
+- **Latest Additions (Lectures & Q-Hub Extension):**
+  - **Lectures (`public/lectures.html`, `/lectures`)**: Official zero-buffer YouTube IFrame Player API mapped to 73 real playlist videos (`Bio 33`, `Phys 28`, `Chem 23`), all 11 short alias keys in `ROADMAP` verified against real 11-char YouTube IDs in `VIDEOS`.
+  - **Hardcoded verified chapter starting timestamps** (`b01` `7:23`, `b02` `5:40:12`, `b04` `8:11:00`, `b30` `7:42`, `b31` `2:30:17`, `b23` `6:09:09`, `c17` `5:58`, `c16` `4:02:30`) with per-chapter resume keys (`${videoId}::${chapterId}`).
+  - **Collapsible horizontal YouTube Chapters strip (`≡ Ch`)** left of `A` `B`, lazy-loaded via cached `?action=chapters&id=<vid>` in `api/yt-stream.js` (pure metadata fetch; `yt-dlp` stream extraction removed).
+  - **Instant startup:** `<link rel="preconnect">`, background `iframe_api` preload, thumbnail poster overlay until `PLAYING`, and deferred `180ms` `My Notes` iframe boot.
+  - **Single shared floating `StylusInk` toolbar** controlling both temporary `lec_temp_*` video ink (never hits IndexedDB/CloudSync, cleared via header Erase icon or on close) and permanent `📓 My Notes` canvas (`?syncToolbar=1`), with `Undo/Redo`, `Replay`, `Insert Image`, `Stamps`, `Tape Peek/Cover`, `Clear Q`, and `Clear All` routed to `My Notes`.
+  - **Top-level Refresh** (`(window.top || window).location.reload()`), **silent video-only Lock** (blocks finger, stylus keeps drawing), **blocked browser long-press menus & text selection** on all annotation toolbar UI, and fixed `LECTURES_SET_MAXIMIZED` / `MOLVIEW_SET_MAXIMIZED` in `public/index.html`.
+  - **Sync split:** `qhubLecturesV1` syncs progress/done/notes/custom/speed/dailyHrs; `qhubLecturesLocalV1` keeps `activeVideo`, `lastTab`, and `preferredQuality` device-local.
+  - **Q-Hub Companion Extension `v1.3.2`** (`qhub-extension/`, `qhub-extension.zip`, `public/qhub-extension.zip`): YouTube embed content script (`content-yt-embed.js`) for **real `0.75×–4×` speed**, **unlocked stylus/finger separation**, **live `🎬 YT UI` Element Manager tab** in popup with recursive top-bar title/channel hiding + `Copy Topbar DOM Debug`, **CORS-free image URL paste** (`FETCH_IMAGE_DATAURL`), and `*.trycloudflare.com` / `shakti.buzz` / `*.shakti.buzz` host support.
+- **Earlier Major Additions:**
   1. **Notes Canvas (`public/notebooks.html`, `/notebooks`)**
      - Vertical scroll (default) + single-page toggle, `Next Page BG` header selector, per-page textures & independent Extra Pad (`nb_<id>::pad_<i>`), sticky sub-bar, live `<img>` thumbnails for Page 1 top portion, right-edge scrub dots (`4+` pages).
      - **All Pages Modal:** duplicate page (`⧉`), zero-space insert-between `+`, FLIP hold-and-drag reorder (with full long-press menu/selection blocking & smooth edge auto-scroll), bookmarks (`★` + filter), and custom dark+gold delete confirmation modal.
