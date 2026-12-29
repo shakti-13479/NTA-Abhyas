@@ -99,7 +99,8 @@ button,input,select,textarea{font:inherit}
 /* Side Panel: Bookmarks + Notes + Up Next */
 .lc-side{background:#15120e;border-left:1.5px solid rgba(224,178,74,.35);display:flex;flex-direction:column;min-height:0;overflow:hidden}
 .lc-side-bd{flex:1;overflow:auto;padding:10px;display:flex;flex-direction:column;gap:8px}
-.lc-bm-row{display:flex;align-items:flex-start;gap:6px;padding:6px 8px;background:#221d18;border:1px solid rgba(224,178,74,.28);border-radius:4px;font-size:10px}
+.lc-bm-row{display:flex;align-items:flex-start;gap:6px;padding:6px 8px;background:#221d18;border:1px solid rgba(224,178,74,.28);border-radius:4px;font-size:10px;cursor:pointer;transition:background .12s,border-color .12s}
+.lc-bm-row:hover{background:#2d261e;border-color:#e0b24a}
 .lc-bm-ts{border:1px solid #e0b24a;background:#18140f;color:#e0b24a;padding:1px 5px;font:800 9px "Space Mono",monospace;cursor:pointer;flex:none}
 .lc-note-box{display:flex;gap:5px}
 .lc-note-box input{flex:1;min-width:0;padding:5px 7px;border:1.5px solid #e0b24a;background:#221d18;color:#f5ebd7;font:700 10px "Space Mono",monospace;outline:none}
@@ -651,6 +652,7 @@ button,input,select,textarea{font:inherit}
         <b>${esc(title)}</b>
         ${chapterId ? `<button type="button" class="lc-btn ${store.done[chapterId] ? "gold" : ""}" id="lcPDone">${store.done[chapterId] ? "✓ Done" : "Mark Done"}</button>` : ""}
         <button type="button" class="lc-btn" id="lcPLock" title="Lock touch controls (anti-palm/stylus)">🔒 Lock</button>
+        <button type="button" class="lc-btn${ui.maximized ? " gold" : ""}" id="lcPMax" title="Maximize">${ui.maximized ? "🗗" : "⛶"}</button>
         <button type="button" class="lc-btn red" id="lcPClose">✕ Close</button>
       </header>
       <div class="lc-pbody">
@@ -681,7 +683,7 @@ button,input,select,textarea{font:inherit}
         </section>
         <aside class="lc-side">
           <div class="lc-side-tabs">
-            <button type="button" class="lc-side-tab on" data-side-tab="pins">📌 Pins &amp; Notes</button>
+            <button type="button" class="lc-side-tab on" data-side-tab="pins">📌 Pins</button>
             <button type="button" class="lc-side-tab" data-side-tab="canvas">📓 My Notes</button>
           </div>
           <div class="lc-side-bd" id="lcSideBd">
@@ -727,16 +729,18 @@ button,input,select,textarea{font:inherit}
     const renderBms = () => {
       const box = ov.querySelector("#lcBmList");
       const list = store.notes[videoId] || [];
-      box.innerHTML = list.length ? list.map((b, i) => `<div class="lc-bm-row">
-        <button type="button" class="lc-bm-ts" data-bm-go="${b.t}">${fmtSec(b.t)}</button>
+      box.innerHTML = list.length ? list.map((b, i) => `<div class="lc-bm-row" data-bm-go="${b.t}" title="Jump to ${fmtSec(b.t)}">
+        <span class="lc-bm-ts">${fmtSec(b.t)}</span>
         <span style="flex:1;word-break:break-word">${esc(b.text)}</span>
-        <button type="button" data-bm-del="${i}" style="border:0;background:transparent;color:#ff8a80;cursor:pointer;font-weight:800">×</button>
+        <button type="button" data-bm-del="${i}" style="border:0;background:transparent;color:#ff8a80;cursor:pointer;font-weight:800;padding:0 4px">×</button>
       </div>`).join("") : `<div style="font-size:10px;opacity:.55;padding:12px 0">Pin key formulas or derivations at the exact timestamp!</div>`;
-      box.querySelectorAll("[data-bm-go]").forEach(b => b.onclick = () => {
-        const t = Number(b.dataset.bmGo);
+      box.querySelectorAll(".lc-bm-row").forEach(row => row.onclick = (e) => {
+        if (e.target.closest("[data-bm-del]")) return;
+        const t = Number(row.dataset.bmGo);
         if (player?.yt?.seekTo) { player.yt.seekTo(t, true); player.yt.playVideo?.(); }
       });
-      box.querySelectorAll("[data-bm-del]").forEach(b => b.onclick = () => {
+      box.querySelectorAll("[data-bm-del]").forEach(b => b.onclick = (e) => {
+        e.stopPropagation();
         store.notes[videoId].splice(Number(b.dataset.bmDel), 1);
         saveStore();
         renderBms();
@@ -757,6 +761,12 @@ button,input,select,textarea{font:inherit}
       toast(`Pinned @ ${fmtSec(t)}`);
     };
     ov.querySelector("#lcPClose").onclick = () => closePlayer(true);
+    ov.querySelector("#lcPMax").onclick = (e) => {
+      ui.maximized = !ui.maximized;
+      try { parent.postMessage({ type: "LECTURES_SET_MAXIMIZED", maximized: ui.maximized }, location.origin); } catch {}
+      e.currentTarget.textContent = ui.maximized ? "🗗" : "⛶";
+      e.currentTarget.classList.toggle("gold", ui.maximized);
+    };
     ov.querySelector("#lcPDone")?.addEventListener("click", e => {
       store.done[chapterId] = !store.done[chapterId];
       saveStore();
