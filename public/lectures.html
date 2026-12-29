@@ -68,11 +68,17 @@ button,input,select,textarea{font:inherit}
 .lc-pov{position:fixed;inset:0;z-index:200;background:rgba(10,8,6,.96);color:#f5ebd7;display:flex;flex-direction:column;overflow:hidden}
 .lc-phd{display:flex;align-items:center;gap:7px;padding:7px 10px;background:#18140f;border-bottom:1.5px solid #e0b24a;flex:none;flex-wrap:wrap}
 .lc-phd b{flex:1;min-width:140px;font:800 12px "Inter",sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.lc-pbody{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 300px;overflow:hidden}
-@media(max-width:860px){.lc-pbody{grid-template-columns:1fr;grid-template-rows:minmax(220px,auto) minmax(0,1fr)}}
+.lc-pbody{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 310px;overflow:hidden;transition:grid-template-columns .18s ease}
+.lc-pbody.notes-wide{grid-template-columns:minmax(0,1fr) 46%}
+@media(max-width:860px){.lc-pbody,.lc-pbody.notes-wide{grid-template-columns:1fr;grid-template-rows:minmax(220px,42%) minmax(0,1fr)}}
 .lc-stage{position:relative;background:#000;display:flex;flex-direction:column;min-height:0}
-.lc-video-wrap{position:relative;flex:1;min-height:220px;display:grid;place-items:center;background:#000;overflow:hidden}
-.lc-video-wrap video,.lc-video-wrap iframe{width:100%;height:100%;border:0;background:#000}
+.lc-video-wrap{position:relative;flex:1;min-height:200px;display:flex;align-items:center;justify-content:center;background:#000;overflow:hidden}
+.lc-video-wrap video{width:100%;height:100%;object-fit:contain;border:0;background:#000}
+.lc-video-wrap iframe{width:100%;aspect-ratio:16/9;max-height:100%;height:auto;border:0;background:#000}
+.lc-side-tabs{display:flex;border-bottom:1.5px solid rgba(224,178,74,.45);background:#1b1713;flex:none}
+.lc-side-tab{flex:1;border:0;border-bottom:2.5px solid transparent;background:transparent;color:rgba(245,235,215,.72);padding:8px 6px;font:800 9.5px "Space Mono",monospace;cursor:pointer;text-transform:uppercase;letter-spacing:.03em}
+.lc-side-tab.on{color:#e0b24a;border-bottom-color:#e0b24a;background:rgba(224,178,74,.1)}
+.lc-side-notes-frame{width:100%;height:100%;border:0;background:#f5ebd7;display:block}
 .lc-msg{position:absolute;inset:0;display:grid;place-items:center;background:rgba(0,0,0,.78);color:#e0b24a;font:700 11px "Space Mono",monospace;text-align:center;padding:18px;pointer-events:none}
 /* Touch Lock Shield + Multi-Tap Seek Ripple */
 .lc-lock-shield{position:absolute;inset:0;z-index:30;background:transparent;touch-action:none}
@@ -655,7 +661,10 @@ button,input,select,textarea{font:inherit}
           </div>
         </section>
         <aside class="lc-side">
-          <div style="padding:8px 10px;border-bottom:1px solid rgba(224,178,74,.35);font:800 10px monospace;color:#e0b24a">📌 TIMESTAMPED NOTES &amp; BOOKMARKS</div>
+          <div class="lc-side-tabs">
+            <button type="button" class="lc-side-tab on" data-side-tab="pins">📌 Pins &amp; Notes</button>
+            <button type="button" class="lc-side-tab" data-side-tab="canvas">📓 My Notes</button>
+          </div>
           <div class="lc-side-bd" id="lcSideBd">
             <div class="lc-note-box">
               <input type="text" id="lcBmInp" placeholder="e.g. Important formula…">
@@ -663,11 +672,33 @@ button,input,select,textarea{font:inherit}
             </div>
             <div id="lcBmList" style="display:flex;flex-direction:column;gap:5px"></div>
           </div>
+          <div id="lcSideCanvasPane" style="flex:1;min-height:0;display:none"></div>
         </aside>
       </div>`;
     document.body.appendChild(ov);
 
-    player = { videoId, title, durStr, chapterId, vidEl: null, loopA: null, loopB: null, locked: false };
+    player = { videoId, title, durStr, chapterId, vidEl: null, audEl: null, loopA: null, loopB: null, locked: false };
+
+    // Wire switchable side tabs: 📌 Pins & Notes | 📓 My Notes (100% identical Notes Canvas iframe!)
+    const pBody = ov.querySelector(".lc-pbody");
+    const sideBd = ov.querySelector("#lcSideBd");
+    const canvasPane = ov.querySelector("#lcSideCanvasPane");
+    ov.querySelectorAll("[data-side-tab]").forEach(tb => tb.onclick = () => {
+      const mode = tb.dataset.sideTab;
+      ov.querySelectorAll("[data-side-tab]").forEach(x => x.classList.toggle("on", x === tb));
+      if (mode === "canvas") {
+        sideBd.style.display = "none";
+        canvasPane.style.display = "block";
+        pBody.classList.add("notes-wide");
+        if (!canvasPane.querySelector("iframe")) {
+          canvasPane.innerHTML = `<iframe class="lc-side-notes-frame" src="/notebooks.html" title="Notes Canvas Studio" allow="fullscreen" allowfullscreen></iframe>`;
+        }
+      } else {
+        canvasPane.style.display = "none";
+        sideBd.style.display = "flex";
+        pBody.classList.remove("notes-wide");
+      }
+    });
 
     const renderBms = () => {
       const box = ov.querySelector("#lcBmList");
@@ -803,23 +834,36 @@ button,input,select,textarea{font:inherit}
         if (aud) aud.pause();
         savePos(videoId, v.currentTime, v.duration);
       });
-      // Avoid constant tiny seeks at 2.5x–4x (which cause audio hiccups & rebuffering!)
+      // Smooth zero-ping-pong A/V sync (fixes the 1-2s buffering loop at 2.5x–4x!)
       v.addEventListener("seeking", () => {
-        if (aud && Math.abs(aud.currentTime - v.currentTime) > 0.25) aud.currentTime = v.currentTime;
+        if (aud && Math.abs(aud.currentTime - v.currentTime) > 0.35) {
+          try { aud.currentTime = v.currentTime; } catch {}
+        }
       });
       const bufPill = document.createElement("div");
       bufPill.className = "lc-buf-pill";
       bufPill.textContent = "Buffering…";
       bufPill.hidden = true;
       wrap.appendChild(bufPill);
-      v.addEventListener("waiting", () => { bufPill.hidden = false; if (aud && !aud.paused) aud.pause(); });
-      v.addEventListener("playing", () => { bufPill.hidden = true; if (aud && aud.paused && !v.paused) { aud.currentTime = v.currentTime; aud.play().catch(() => {}); } });
-      v.addEventListener("canplay", () => { bufPill.hidden = true; });
+      let bufTimer = 0;
+      v.addEventListener("waiting", () => {
+        clearTimeout(bufTimer);
+        bufTimer = setTimeout(() => { bufPill.hidden = false; }, 650);
+      });
+      v.addEventListener("playing", () => {
+        clearTimeout(bufTimer);
+        bufPill.hidden = true;
+        if (aud && aud.paused && !v.paused) aud.play().catch(() => {});
+      });
+      v.addEventListener("canplay", () => {
+        clearTimeout(bufTimer);
+        bufPill.hidden = true;
+      });
       let lastSave = 0;
       v.addEventListener("timeupdate", () => {
-        // Gentle sync threshold (0.45s) prevents stuttering at high speed
-        if (aud && !v.paused && Math.abs(aud.currentTime - v.currentTime) > 0.45) {
-          aud.currentTime = v.currentTime;
+        // Wide 1.2s drift tolerance stops constant audio seeks/buffering at high playback speeds
+        if (aud && !v.paused && Math.abs(aud.currentTime - v.currentTime) > 1.2) {
+          try { aud.currentTime = v.currentTime; } catch {}
         }
         if (player.loopA !== null && player.loopB !== null && v.currentTime >= player.loopB) {
           v.currentTime = player.loopA;
