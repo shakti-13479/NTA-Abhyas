@@ -74,9 +74,15 @@ button,input,select,textarea{font:inherit}
 .lc-video-wrap{position:relative;flex:1;min-height:220px;display:grid;place-items:center;background:#000;overflow:hidden}
 .lc-video-wrap video,.lc-video-wrap iframe{width:100%;height:100%;border:0;background:#000}
 .lc-msg{position:absolute;inset:0;display:grid;place-items:center;background:rgba(0,0,0,.78);color:#e0b24a;font:700 11px "Space Mono",monospace;text-align:center;padding:18px;pointer-events:none}
-/* Touch Lock Shield */
+/* Touch Lock Shield + Multi-Tap Seek Ripple */
 .lc-lock-shield{position:absolute;inset:0;z-index:30;background:transparent;touch-action:none}
 .lc-lock-pill{position:fixed;right:14px;bottom:14px;z-index:240;border:2px solid #e0b24a;background:rgba(24,20,15,.92);color:#e0b24a;padding:7px 12px;border-radius:999px;font:800 10px "Space Mono",monospace;cursor:pointer;box-shadow:0 8px 24px rgba(0,0,0,.65);user-select:none}
+.lc-seek-flash{position:absolute;top:50%;transform:translateY(-50%);z-index:22;padding:12px 18px;border-radius:999px;background:rgba(24,20,15,.82);border:2px solid #e0b24a;color:#e0b24a;font:800 15px "Space Mono",monospace;pointer-events:none;box-shadow:0 6px 20px rgba(0,0,0,.5);animation:lcSeekPop .45s ease-out forwards}
+.lc-seek-flash.left{left:12%}.lc-seek-flash.right{right:12%}
+@keyframes lcSeekPop{0%{opacity:0;transform:translateY(-50%) scale(.85)}25%{opacity:1;transform:translateY(-50%) scale(1.06)}100%{opacity:0;transform:translateY(-50%) scale(1.02)}}
+.lc-buf-pill{position:absolute;top:12px;left:50%;transform:translateX(-50%);z-index:21;padding:4px 12px;border-radius:999px;background:rgba(24,20,15,.85);border:1.5px solid #e0b24a;color:#e0b24a;font:800 10px "Space Mono",monospace;pointer-events:none}
+.lc-scrub-wrap{position:relative;flex:1;min-width:100px;display:flex;align-items:center}
+.lc-scrub-tip{position:absolute;bottom:22px;transform:translateX(-50%);padding:2px 6px;background:#27201c;border:1px solid #e0b24a;color:#e0b24a;font:800 9px "Space Mono",monospace;border-radius:4px;pointer-events:none;white-space:nowrap}
 /* Player Controls Bar */
 .lc-pctrl{padding:7px 10px;background:#18140f;border-top:1px solid rgba(224,178,74,.35);display:flex;flex-direction:column;gap:6px;flex:none}
 .lc-prow{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
@@ -329,7 +335,7 @@ button,input,select,textarea{font:inherit}
         };
       }
     } catch {}
-    return { done: {}, progress: {}, notes: {}, custom: [], speed: 2.0, dailyHrs: 3, quality: 480, engine: "native" };
+    return { done: {}, progress: {}, notes: {}, custom: [], speed: 2.0, dailyHrs: 3, quality: 360, engine: "native" };
   }
   function saveStore() {
     try {
@@ -622,7 +628,10 @@ button,input,select,textarea{font:inherit}
               <button type="button" class="lc-sp" id="lcBack10">-10s</button>
               <button type="button" class="lc-sp" id="lcFwd10">+10s</button>
               <span id="lcCurTime" style="font-size:9.5px;min-width:52px">0:00</span>
-              <input type="range" class="lc-scrub" id="lcScrub" min="0" max="100" step="0.1" value="0">
+              <div class="lc-scrub-wrap">
+                <input type="range" class="lc-scrub" id="lcScrub" min="0" max="100" step="0.05" value="0">
+                <span class="lc-scrub-tip" id="lcScrubTip" hidden>0:00</span>
+              </div>
               <span id="lcTotTime" style="font-size:9.5px;min-width:52px;text-align:right">${esc(durStr || "--:--")}</span>
             </div>
             <div class="lc-prow">
@@ -786,14 +795,22 @@ button,input,select,textarea{font:inherit}
         if (aud) aud.pause();
         savePos(videoId, v.currentTime, v.duration);
       });
+      // Avoid constant tiny seeks at 2.5x–4x (which cause audio hiccups & rebuffering!)
       v.addEventListener("seeking", () => {
-        if (aud && Math.abs(aud.currentTime - v.currentTime) > 0.12) aud.currentTime = v.currentTime;
+        if (aud && Math.abs(aud.currentTime - v.currentTime) > 0.25) aud.currentTime = v.currentTime;
       });
-      v.addEventListener("waiting", () => { if (aud && !aud.paused) aud.pause(); });
-      v.addEventListener("playing", () => { if (aud && aud.paused && !v.paused) { aud.currentTime = v.currentTime; aud.play().catch(() => {}); } });
+      const bufPill = document.createElement("div");
+      bufPill.className = "lc-buf-pill";
+      bufPill.textContent = "Buffering…";
+      bufPill.hidden = true;
+      wrap.appendChild(bufPill);
+      v.addEventListener("waiting", () => { bufPill.hidden = false; if (aud && !aud.paused) aud.pause(); });
+      v.addEventListener("playing", () => { bufPill.hidden = true; if (aud && aud.paused && !v.paused) { aud.currentTime = v.currentTime; aud.play().catch(() => {}); } });
+      v.addEventListener("canplay", () => { bufPill.hidden = true; });
       let lastSave = 0;
       v.addEventListener("timeupdate", () => {
-        if (aud && !v.paused && Math.abs(aud.currentTime - v.currentTime) > 0.22) {
+        // Gentle sync threshold (0.45s) prevents stuttering at high speed
+        if (aud && !v.paused && Math.abs(aud.currentTime - v.currentTime) > 0.45) {
           aud.currentTime = v.currentTime;
         }
         if (player.loopA !== null && player.loopB !== null && v.currentTime >= player.loopB) {
@@ -801,16 +818,65 @@ button,input,select,textarea{font:inherit}
           if (aud) aud.currentTime = player.loopA;
         }
         const pct = v.duration ? (v.currentTime / v.duration) * 100 : 0;
-        ov.querySelector("#lcScrub").value = pct;
+        const sc = ov.querySelector("#lcScrub");
+        if (sc && !sc.dataset.dragging) sc.value = pct;
         ov.querySelector("#lcCurTime").textContent = fmtSec(v.currentTime);
         if (Date.now() - lastSave > 5000) { lastSave = Date.now(); savePos(videoId, v.currentTime, v.duration); }
       });
-      v.onclick = () => { if (v.paused) v.play().catch(() => {}); else v.pause(); };
+
+      // Multi-Tap Seek: Double tap = ±10s, Triple tap = ±20s, 4× tap = ±30s, etc.!
+      let tapCount = 0, tapSide = "", tapTimer = 0, seekAccum = 0;
+      const showSeekFlash = (side, secs) => {
+        wrap.querySelectorAll(`.lc-seek-flash.${side}`).forEach(x => x.remove());
+        const f = document.createElement("div");
+        f.className = `lc-seek-flash ${side}`;
+        f.textContent = side === "left" ? `« -${secs}s` : `+${secs}s »`;
+        wrap.appendChild(f);
+        setTimeout(() => f.remove(), 460);
+      };
+      v.addEventListener("click", (ev) => {
+        const vr = v.getBoundingClientRect();
+        const side = (ev.clientX - vr.left) < vr.width * 0.5 ? "left" : "right";
+        if (side !== tapSide) { tapCount = 0; seekAccum = 0; tapSide = side; }
+        tapCount++;
+        clearTimeout(tapTimer);
+        if (tapCount >= 2) {
+          const delta = side === "left" ? -10 : 10;
+          seekAccum += 10;
+          const target = Math.max(0, Math.min(v.duration || 999999, v.currentTime + delta));
+          v.currentTime = target;
+          if (aud) aud.currentTime = target;
+          showSeekFlash(side, seekAccum);
+          tapTimer = setTimeout(() => { tapCount = 0; seekAccum = 0; tapSide = ""; }, 420);
+        } else {
+          tapTimer = setTimeout(() => {
+            if (tapCount === 1) { if (v.paused) v.play().catch(() => {}); else v.pause(); }
+            tapCount = 0; seekAccum = 0; tapSide = "";
+          }, 260);
+        }
+      });
 
       ov.querySelector("#lcPlayBtn").onclick = () => { if (v.paused) v.play().catch(() => {}); else v.pause(); };
-      ov.querySelector("#lcBack10").onclick = () => { v.currentTime = Math.max(0, v.currentTime - 10); };
-      ov.querySelector("#lcFwd10").onclick = () => { v.currentTime = Math.min(v.duration || 0, v.currentTime + 10); };
-      ov.querySelector("#lcScrub").oninput = e => { if (v.duration) v.currentTime = (Number(e.target.value) / 100) * v.duration; };
+      ov.querySelector("#lcBack10").onclick = () => { const t = Math.max(0, v.currentTime - 10); v.currentTime = t; if (aud) aud.currentTime = t; showSeekFlash("left", 10); };
+      ov.querySelector("#lcFwd10").onclick = () => { const t = Math.min(v.duration || 0, v.currentTime + 10); v.currentTime = t; if (aud) aud.currentTime = t; showSeekFlash("right", 10); };
+      const scrubEl = ov.querySelector("#lcScrub");
+      const scrubTip = ov.querySelector("#lcScrubTip");
+      scrubEl.addEventListener("pointerdown", () => { scrubEl.dataset.dragging = "1"; });
+      scrubEl.oninput = e => {
+        if (!v.duration) return;
+        const val = Number(e.target.value);
+        const sec = (val / 100) * v.duration;
+        if (scrubTip) { scrubTip.hidden = false; scrubTip.textContent = fmtSec(sec); scrubTip.style.left = Math.max(4, Math.min(96, val)) + "%"; }
+      };
+      scrubEl.onchange = e => {
+        scrubEl.dataset.dragging = "";
+        if (scrubTip) scrubTip.hidden = true;
+        if (v.duration) {
+          const sec = (Number(e.target.value) / 100) * v.duration;
+          v.currentTime = sec;
+          if (aud) aud.currentTime = sec;
+        }
+      };
       ov.querySelectorAll("[data-sp]").forEach(b => b.onclick = () => applySpeed(Number(b.dataset.sp)));
       ov.querySelector("#lcQual").onchange = e => {
         store.quality = Number(e.target.value) || 480;
@@ -829,8 +895,9 @@ button,input,select,textarea{font:inherit}
       };
       ov.querySelector("#lcPipBtn").onclick = () => { v.requestPictureInPicture?.().catch(() => toast("PiP unavailable")); };
       ov.querySelector("#lcFsBtn").onclick = () => {
+        const stage = ov.querySelector(".lc-stage") || wrap;
         if (document.fullscreenElement) document.exitFullscreen?.();
-        else wrap.requestFullscreen?.().catch(() => {});
+        else stage.requestFullscreen?.().catch(() => {});
       };
     } catch {
       loadIframe("Stream lookup failed — switched to YouTube embed");

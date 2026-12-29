@@ -1,21 +1,37 @@
 import { execFile } from "node:child_process";
 
 const STREAM_CACHE = new Map();
-const CACHE_TTL_MS = 30 * 60 * 1000;
+const CACHE_TTL_MS = 2 * 60 * 60 * 1000;
 
 function validVideoId(id) {
   return typeof id === "string" && /^[a-zA-Z0-9_-]{11}$/.test(id);
 }
 
 function resolveWithYtDlp(videoId, maxHeight) {
-  // Prefer single muxed MP4 if available; otherwise return separate MP4 video + M4A audio URLs (synced in HTML5 player!)
-  const fmt = `b[ext=mp4][height<=${maxHeight}]/bv*[ext=mp4][height<=${maxHeight}]+ba[ext=m4a]/bv*[height<=${maxHeight}]+ba/b`;
+  // Strongly prefer hardware-decoded H.264 (avc1) + AAC (m4a) instead of AV1!
+  // AV1 causes severe buffering/stuttering at 2.5x–4x on mobile/tablet WebViews.
+  const fmt = [
+    `b[ext=mp4][vcodec^=avc1][height<=${maxHeight}]`,
+    `b[ext=mp4][height<=${maxHeight}]`,
+    `bv*[ext=mp4][vcodec^=avc1][height<=${maxHeight}]+ba[ext=m4a]`,
+    `bv*[ext=mp4][vcodec^=avc][height<=${maxHeight}]+ba[ext=m4a]`,
+    `bv*[ext=mp4][height<=${maxHeight}]+ba[ext=m4a]`,
+    "b[ext=mp4]",
+    "b"
+  ].join("/");
   const watchUrl = `https://www.youtube.com/watch?v=${videoId}`;
   return new Promise((resolve, reject) => {
     execFile(
       "yt-dlp",
-      ["--no-warnings", "--no-playlist", "-f", fmt, "-g", watchUrl],
-      { timeout: 28000, maxBuffer: 1024 * 512 },
+      [
+        "--no-warnings",
+        "--no-playlist",
+        "--socket-timeout", "10",
+        "--no-check-certificates",
+        "-f", fmt,
+        "-g", watchUrl
+      ],
+      { timeout: 22000, maxBuffer: 1024 * 512 },
       (err, stdout, stderr) => {
         if (err) return reject(new Error(String(stderr || err.message || "yt-dlp failed").slice(0, 260)));
         const lines = String(stdout || "")
