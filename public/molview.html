@@ -879,31 +879,76 @@ M  END`;
     saveLib(lib.slice(0, 120));
     toast(`✓ Saved "${name.trim()}" (synced)`);
   };
-  document.getElementById("mvStylusBtn").onclick = () => {
+  // Lazy-load smiles-drawer@2.1.7 (exact same 2D vector renderer as AI Guru chat!)
+  let sdPromise = null;
+  function loadSmilesDrawer() {
+    if (window.SmilesDrawer) return Promise.resolve(window.SmilesDrawer);
+    if (sdPromise) return sdPromise;
+    sdPromise = new Promise((resolve, reject) => {
+      const s = document.createElement("script");
+      s.src = "https://cdn.jsdelivr.net/npm/smiles-drawer@2.1.7/dist/smiles-drawer.min.js";
+      s.async = true;
+      s.onload = () => window.SmilesDrawer ? resolve(window.SmilesDrawer) : reject(new Error("SmilesDrawer missing"));
+      s.onerror = () => { sdPromise = null; reject(new Error("Offline — could not load 2D vector renderer")); };
+      document.head.appendChild(s);
+    });
+    return sdPromise;
+  }
+
+  document.getElementById("mvStylusBtn").onclick = async () => {
+    const btn = document.getElementById("mvStylusBtn");
+    let smiles = curMol.smiles || "";
+    try { if (!smiles && jsmeApplet) smiles = jsmeApplet.smiles() || ""; } catch {}
+    if (!smiles) {
+      toast("Draw or load a molecule first.");
+      return;
+    }
+    const old = btn.textContent;
+    btn.textContent = "…";
     try {
-      let png = "";
-      if (viewer) {
-        try { viewer.render(); png = viewer.pngURI() || ""; } catch {}
-      }
-      if (!png || !png.startsWith("data:image/")) {
-        toast("Wait for 3D molecule to finish rendering, then tap ↗ Stylus.");
-        return;
-      }
+      const SD = await loadSmilesDrawer();
+      const svgEl = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      svgEl.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+      svgEl.setAttribute("viewBox", "0 0 270 195");
+      svgEl.setAttribute("width", "270");
+      svgEl.setAttribute("height", "195");
+      const drawer = new SD.SvgDrawer({
+        width: 270,
+        height: 195,
+        bondThickness: 1.5,
+        bondLength: 20,
+        shortBondLength: 0.85,
+        fontSizeLarge: 9,
+        fontSizeSmall: 6,
+        padding: 18,
+        terminalCarbons: false,
+        explicitHydrogens: false
+      });
+      await new Promise((resolve, reject) => {
+        SD.parse(smiles, tree => {
+          try { drawer.draw(tree, svgEl, "light", null); resolve(); } catch (e) { reject(e); }
+        }, err => reject(err || new Error("Invalid SMILES")));
+      });
+      const svgStr = new XMLSerializer().serializeToString(svgEl);
       const title = curMol.name || curMol.formula || "Molecule";
       const sub = [curMol.formula, curMol.mw ? curMol.mw + " g/mol" : ""].filter(Boolean).join(" · ");
-      const svgBg = viewState.bg === "#ffffff" ? "#ffffff" : (viewState.bg === "#fffaf0" ? "#fffaf0" : "#111317");
-      const svgStr = `<svg xmlns="http://www.w3.org/2000/svg" width="420" height="300" viewBox="0 0 420 300"><rect width="420" height="300" rx="10" fill="${svgBg}"/><image href="${png}" x="8" y="8" width="404" height="284" preserveAspectRatio="xMidYMid meet"/></svg>`;
+      // Exact same payload format as AI Guru's public/chem-render.js!
       localStorage.setItem("qhubChemClipboardV1", JSON.stringify({
         title,
-        labels: sub ? [sub] : [],
+        smiles,
+        reaction: null,
         arrow: "",
+        labels: sub ? [sub] : [],
         svgs: [svgStr],
-        smiles: curMol.smiles || "",
-        formula: curMol.formula || "",
         copiedAt: Date.now()
       }));
-      toast("✓ Sent to StylusHub & Notes (More Tools → Paste Structure)");
-    } catch { toast("Could not copy structure."); }
+      btn.textContent = "✓ Ready!";
+      setTimeout(() => { btn.textContent = old; }, 1600);
+      toast("✓ 2D structure copied — use More Tools → Paste Structure");
+    } catch (e) {
+      btn.textContent = old;
+      toast(e?.message || "Could not copy 2D structure.");
+    }
   };
   document.getElementById("mvMaxBtn").onclick = () => {
     maximized = !maximized;
