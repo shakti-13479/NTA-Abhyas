@@ -1318,6 +1318,7 @@ button,input,select{font:inherit}
         <div class="nb-page-hd">
           <span>Page ${i + 1} / ${totalPages} · ${esc(pTex.label)}</span>
           <span style="display:inline-flex;gap:5px;align-items:center">
+            <button type="button" class="nb-btn gold" data-pg-replay="${i}" title="Replay page stroke-by-stroke" style="padding:1px 6px;font-size:9px">▶</button>
             <select class="nb-pg-tex-sel" data-pg-tex="${i}" title="Change this page's background" style="height:20px;font-size:9px;padding:0 4px;border:1px solid #e0b24a;background:#18140f;color:#e0b24a">
               ${TEXTURES.map(t => `<option value="${t.id}"${t.id === pTex.id ? " selected" : ""}>${t.label}</option>`).join("")}
             </select>
@@ -1424,6 +1425,11 @@ button,input,select{font:inherit}
       }
       const hdSpan = document.querySelector(`#nbPgBlock_${pi} .nb-page-hd > span`);
       if (hdSpan) hdSpan.textContent = `Page ${pi + 1} / ${totalPages} · ${texById(val).label}`;
+    });
+    root.querySelectorAll("[data-pg-replay]").forEach(btn => btn.onclick = () => {
+      const pi = Number(btn.dataset.pgReplay);
+      const pKey = `nb_${nb.id}::p_${pi}`;
+      window.StylusInk?.replayZone?.(pKey, 2);
     });
     root.querySelectorAll("[data-pg-del]").forEach(btn => btn.onclick = () => {
       const pi = Number(btn.dataset.pgDel);

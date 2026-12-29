@@ -46,7 +46,8 @@
     ["dots", "Dots"],
     ["solid", "Solid"],
     ["hatch", "Hatch"],
-    ["frosted", "Frost"]
+    ["frosted", "Frost"],
+    ["foil", "Foil"]
   ];
   const TAPE_COLORS = ["#eab308", "#27201c", "#f43f5e", "#10b981", "#3b82f6", "#8b5cf6"];
   const NOTE_BG_COLORS = ["#fef3c7", "#dbeafe", "#dcfce7", "#fce7f3", "#f3e8ff", "#ffffff"];
@@ -67,6 +68,25 @@
     pcv.height = sz;
     const p = pcv.getContext("2d");
     const dark = darkenHex(baseColor, 0.28);
+    if (texture === "foil") {
+      const grad = p.createLinearGradient(0, 0, sz, sz);
+      grad.addColorStop(0, "#cbd5e1");
+      grad.addColorStop(0.32, "#f8fafc");
+      grad.addColorStop(0.58, "#94a3b8");
+      grad.addColorStop(0.84, "#e2e8f0");
+      grad.addColorStop(1, "#64748b");
+      p.fillStyle = grad;
+      p.fillRect(0, 0, sz, sz);
+      // Brushed diagonal metallic grain + micro sparkles
+      p.strokeStyle = "rgba(255,255,255,0.45)";
+      p.lineWidth = 0.8;
+      p.beginPath(); p.moveTo(-2, 10); p.lineTo(10, -2); p.moveTo(4, 18); p.lineTo(18, 4); p.stroke();
+      p.fillStyle = "rgba(15,23,42,0.16)";
+      p.fillRect(3, 5, 1.5, 1); p.fillRect(11, 2, 1.5, 1); p.fillRect(8, 12, 1.5, 1); p.fillRect(13, 9, 1, 1.5);
+      p.fillStyle = "rgba(255,255,255,0.85)";
+      p.fillRect(6, 3, 1.2, 1.2); p.fillRect(12, 13, 1.2, 1.2);
+      return ctx.createPattern(pcv, "repeat");
+    }
     if (texture === "frosted") {
       p.fillStyle = "rgba(255,255,255,0.72)";
       p.fillRect(0, 0, sz, sz);
@@ -964,6 +984,43 @@
     const len = Math.max(th, Math.hypot(dx, dy));
     const angle = Math.atan2(dy, dx);
     const r = Math.min(6, th * 0.28);
+    if (!s.revealed && texture === "foil" && Array.isArray(s.scratches) && s.scratches.length) {
+      // Punch real metallic scratch-off holes using reused offscreen buffer (0% extra DOM/GPU bloat!)
+      const pad = Math.ceil(th + 8);
+      const minX = Math.floor(Math.min(x1, x2) - pad);
+      const minY = Math.floor(Math.min(y1, y2) - pad);
+      const bw = Math.max(16, Math.ceil(Math.abs(dx) + pad * 2));
+      const bh = Math.max(16, Math.ceil(Math.abs(dy) + pad * 2));
+      if (!tapeOutlineCanvas) tapeOutlineCanvas = document.createElement("canvas");
+      if (tapeOutlineCanvas.width < bw) tapeOutlineCanvas.width = bw;
+      if (tapeOutlineCanvas.height < bh) tapeOutlineCanvas.height = bh;
+      const oc = tapeOutlineCanvas.getContext("2d");
+      oc.save();
+      oc.clearRect(0, 0, bw, bh);
+      oc.translate(x1 - minX, y1 - minY);
+      oc.rotate(angle);
+      oc.beginPath();
+      oc.roundRect ? oc.roundRect(-th * 0.25, -th / 2, len + th * 0.5, th, r) : oc.rect(-th * 0.25, -th / 2, len + th * 0.5, th);
+      const pat = getCachedTapePattern(oc, texture, baseColor);
+      oc.fillStyle = pat || "#cbd5e1";
+      oc.fill();
+      oc.strokeStyle = "#475569";
+      oc.lineWidth = 1.5;
+      oc.stroke();
+      oc.restore();
+      // Punch rubbed stylus scratch circles cleanly out of the foil
+      oc.save();
+      oc.globalCompositeOperation = "destination-out";
+      for (const [snx, sny, sr] of s.scratches) {
+        oc.beginPath();
+        oc.arc(snx * w - minX, sny * w - minY, Math.max(7, (sr || 0.018) * w), 0, Math.PI * 2);
+        oc.fill();
+      }
+      oc.restore();
+      ctx.drawImage(tapeOutlineCanvas, 0, 0, bw, bh, minX, minY, bw, bh);
+      ctx.restore();
+      return;
+    }
     ctx.translate(x1, y1);
     ctx.rotate(angle);
     ctx.beginPath();
@@ -981,7 +1038,7 @@
       const pat = getCachedTapePattern(ctx, texture, baseColor);
       ctx.fillStyle = pat || baseColor;
       ctx.fill();
-      ctx.strokeStyle = border;
+      ctx.strokeStyle = texture === "foil" ? "#475569" : border;
       ctx.lineWidth = 1.5;
       ctx.stroke();
     }
@@ -1738,6 +1795,23 @@
           ctx.textBaseline = "middle";
           ctx.fillText("⤢", hx, hy + 0.5);
         }
+        ctx.restore();
+      }
+    }
+
+    // Foil scratch dust particles (auto-clears the millisecond they fade — 0% idle lag!)
+    if (foilParticles.length) {
+      const nowP = performance.now();
+      for (const fp of foilParticles) {
+        if (fp.key !== key) continue;
+        const age = (nowP - fp.born) / fp.life;
+        if (age >= 1) continue;
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, 1 - age);
+        ctx.fillStyle = fp.color;
+        ctx.beginPath();
+        ctx.arc(fp.x + fp.vx * age, fp.y + fp.vy * age + 18 * age * age, fp.r * (1 - age * 0.4), 0, Math.PI * 2);
+        ctx.fill();
         ctx.restore();
       }
     }
@@ -2597,10 +2671,23 @@
       }
 
       if (tool === "tape") {
-        // If tapping an existing tape strip (straight OR freeform), toggle reveal/cover immediately!
+        // Check existing tape strip under stylus
         const existingTape = [...rec.strokes].reverse().find(s => hitTestTape(s, pt.x, pt.y, pt.w));
         if (existingTape) {
+          // Real Stylus-ONLY Scratch-Off Foil! Rubbing uncovers it with metallic dust particles
+          if (existingTape.texture === "foil" && !existingTape.revealed && e.pointerType === "pen") {
+            pushUndo(rec);
+            if (!Array.isArray(existingTape.scratches)) existingTape.scratches = [];
+            const sr = Math.max(0.014, (existingTape.height || 24) * 0.52 / Math.max(1, pt.w));
+            existingTape.scratches.push([pt.nx, pt.ny, sr]);
+            spawnFoilDust(key, pt.x, pt.y);
+            activeSession = { pointerId: e.pointerId, zone, key, mode: "foil-scratch", target: existingTape, sr, lastX: pt.x, lastY: pt.y };
+            scheduleFlush(key);
+            renderZone(zone);
+            return;
+          }
           existingTape.revealed = !existingTape.revealed;
+          if (!existingTape.revealed && existingTape.texture === "foil") existingTape.scratches = [];
           haptic(12);
           scheduleFlush(key);
           renderZone(zone);
@@ -2736,6 +2823,31 @@
           activeSession.poly.push([pt.nx, pt.ny]);
         }
         renderZone(zone);
+        return;
+      }
+
+      if (activeSession.mode === "foil-scratch" && activeSession.target) {
+        const pt = zonePoint(zone, e);
+        if (Math.hypot(pt.x - activeSession.lastX, pt.y - activeSession.lastY) >= 5) {
+          activeSession.lastX = pt.x;
+          activeSession.lastY = pt.y;
+          const t = activeSession.target;
+          if (!Array.isArray(t.scratches)) t.scratches = [];
+          if (t.scratches.length < 180) t.scratches.push([pt.nx, pt.ny, activeSession.sr]);
+          spawnFoilDust(key, pt.x, pt.y);
+          // Auto-reveal once ~65% of the foil strip has been scratched
+          if (t.mode !== "freeform") {
+            const len = Math.max(24, Math.hypot((t.x2 - t.x1) * pt.w, (t.y2 - t.y1) * pt.w));
+            const needed = Math.max(10, Math.round((len / Math.max(10, (t.height || 24) * 0.65)) * 1.15));
+            if (t.scratches.length >= needed) {
+              t.revealed = true;
+              spawnFoilDust(key, pt.x, pt.y, 14);
+              haptic(16);
+            }
+          }
+          scheduleFlush(key);
+          renderZone(zone);
+        }
         return;
       }
 
@@ -3472,6 +3584,7 @@
               <button type="button" class="sh-ink-more-btn" data-more-stamp="numline" style="justify-content:center;padding:6px 4px;font-size:10px" title="Stamp editable Number Line">Num Line</button>
               <button type="button" class="sh-ink-more-btn" data-more-stamp="table" style="justify-content:center;padding:6px 4px;font-size:10px" title="Stamp editable 3×3 Blank Table">Table</button>
             </div>
+            <button type="button" class="sh-ink-more-btn" style="grid-column:1 / -1" data-more-replay title="Watch page draw itself stroke-by-stroke"><svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg> Replay Time-Lapse</button>
             <button type="button" class="sh-ink-more-btn" style="grid-column:1 / -1" data-more-img title="Insert image or diagram (annotate on top)"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg> Insert Image / Diagram</button>
             <button type="button" class="sh-ink-more-btn ${curTool === "chem" ? "on" : ""}" style="grid-column:1 / -1" data-more-chem ${chemClip ? "" : "disabled"}>${ico("chem", 16)} ${chemClip ? `Paste: ${String(chemClip.title || "Structure").slice(0, 22)}` : "Paste Structure (empty)"}</button>
             <button type="button" class="sh-ink-more-btn" style="grid-column:1 / -1" data-more-refresh title="Refresh page"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg> Refresh Page</button>
@@ -3702,6 +3815,11 @@
         closePopover();
         location.reload();
       }
+      else if (b.hasAttribute("data-more-replay")) {
+        closePopover();
+        const targetKey = lastActiveKey || [...zoneEls.keys()][0];
+        if (targetKey) replayZone(targetKey, 2);
+      }
       else if (b.hasAttribute("data-more-img")) {
         closePopover();
         const inp = document.createElement("input");
@@ -3792,7 +3910,7 @@
         if (lastActiveKey) {
           const rec = getRecord(lastActiveKey);
           let changed = false;
-          for (const s of rec.strokes) { if (s.type === "tape" && s.revealed !== reveal) { s.revealed = reveal; changed = true; } }
+          for (const s of rec.strokes) { if (s.type === "tape" && s.revealed !== reveal) { s.revealed = reveal; if (!reveal && s.texture === "foil") s.scratches = []; changed = true; } }
           if (changed) { haptic(14); scheduleFlush(lastActiveKey); renderZoneByKey(lastActiveKey); }
         }
       }
@@ -4719,6 +4837,188 @@
     }
   });
 
+  // ===== Foil Scratch Dust Particles (zero cost when idle) =====
+  let foilParticles = [];
+  let foilRaf = 0;
+  function spawnFoilDust(key, x, y, count = 6) {
+    const now = performance.now();
+    const colors = ["#e2e8f0", "#f8fafc", "#cbd5e1", "#fde047", "#94a3b8"];
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const sp = 14 + Math.random() * 28;
+      foilParticles.push({
+        key,
+        x: x + (Math.random() - 0.5) * 8,
+        y: y + (Math.random() - 0.5) * 8,
+        vx: Math.cos(a) * sp,
+        vy: Math.sin(a) * sp - 10,
+        r: 1.4 + Math.random() * 2.2,
+        color: colors[i % colors.length],
+        born: now,
+        life: 320 + Math.random() * 220
+      });
+    }
+    if (foilParticles.length > 90) foilParticles = foilParticles.slice(-90);
+    if (!foilRaf) {
+      const step = () => {
+        const t = performance.now();
+        const touchedKeys = new Set();
+        foilParticles = foilParticles.filter(p => {
+          const alive = (t - p.born) < p.life;
+          touchedKeys.add(p.key);
+          return alive;
+        });
+        for (const k of touchedKeys) renderZoneByKey(k);
+        if (foilParticles.length) foilRaf = requestAnimationFrame(step);
+        else foilRaf = 0;
+      };
+      foilRaf = requestAnimationFrame(step);
+    }
+  }
+
+  // ===== Time-Lapse Stroke Replay Engine (0% cost when idle) =====
+  let replayState = null;
+  function stopReplay() {
+    if (!replayState) return;
+    if (replayState.raf) cancelAnimationFrame(replayState.raf);
+    const rk = replayState.key;
+    replayState.hud?.remove();
+    replayState = null;
+    if (rk) renderZoneByKey(rk);
+  }
+
+  function replayZone(key, initSpeed = 2) {
+    stopReplay();
+    const zone = zoneEls.get(key);
+    const rec = getRecord(key);
+    if (!zone || !rec || !rec.strokes.length) return;
+    const cv = zone.querySelector(":scope > .sh-ink-canvas");
+    if (!cv) return;
+    const strokes = rec.strokes.slice();
+    // Compute lightweight step count (freehand strokes animate point-by-point, others pop in)
+    const weights = strokes.map(s => {
+      if (Array.isArray(s.pts) && s.pts.length > 1) return Math.min(80, Math.max(6, Math.round(s.pts.length * 0.65)));
+      if (s.type === "shape") return 14;
+      return 8;
+    });
+    const totalSteps = Math.max(1, weights.reduce((a, b) => a + b, 0));
+
+    const hud = document.createElement("div");
+    hud.style.cssText = "position:fixed;left:50%;bottom:74px;transform:translateX(-50%);z-index:260;display:flex;align-items:center;gap:7px;padding:6px 11px;border-radius:999px;background:#18140f;border:2px solid #e0b24a;color:#f5ebd7;box-shadow:0 12px 32px rgba(0,0,0,.65);font:800 10px 'Space Mono',monospace;user-select:none";
+    hud.innerHTML = `
+      <button type="button" data-rp-tog style="border:1px solid #e0b24a;background:#e0b24a;color:#18140f;border-radius:999px;width:24px;height:24px;font:900 11px/1 sans-serif;cursor:pointer">⏸</button>
+      <div style="width:96px;height:6px;border-radius:999px;background:rgba(245,235,215,.2);overflow:hidden"><div data-rp-bar style="height:100%;width:0%;background:#e0b24a"></div></div>
+      <span data-rp-pct style="min-width:28px;text-align:right;color:#e0b24a">0%</span>
+      ${[2, 5, 10].map(sp => `<button type="button" data-rp-sp="${sp}" style="border:1px solid rgba(224,178,74,.5);background:${sp === initSpeed ? "#e0b24a" : "transparent"};color:${sp === initSpeed ? "#18140f" : "#e0b24a"};border-radius:999px;padding:2px 6px;font:800 9px monospace;cursor:pointer">${sp}×</button>`).join("")}
+      <button type="button" data-rp-close style="border:1px solid #b3261e;background:#fff5f3;color:#b3261e;border-radius:999px;width:22px;height:22px;font:800 12px/1 sans-serif;cursor:pointer">×</button>
+    `;
+    document.body.appendChild(hud);
+
+    const st = {
+      key, zone, cv, strokes, weights, totalSteps,
+      cursor: 0,
+      speed: initSpeed,
+      paused: false,
+      lastTs: performance.now(),
+      raf: 0,
+      hud
+    };
+    replayState = st;
+
+    const barEl = hud.querySelector("[data-rp-bar]");
+    const pctEl = hud.querySelector("[data-rp-pct]");
+    const togEl = hud.querySelector("[data-rp-tog]");
+
+    hud.addEventListener("click", (ev) => {
+      const b = ev.target.closest("button");
+      if (!b) return;
+      if (b.hasAttribute("data-rp-close")) { stopReplay(); return; }
+      if (b.hasAttribute("data-rp-tog")) {
+        if (st.cursor >= st.totalSteps) st.cursor = 0;
+        st.paused = !st.paused;
+        togEl.textContent = st.paused ? "▶" : "⏸";
+        st.lastTs = performance.now();
+        return;
+      }
+      if (b.dataset.rpSp) {
+        st.speed = Number(b.dataset.rpSp) || 2;
+        hud.querySelectorAll("[data-rp-sp]").forEach(x => {
+          const on = Number(x.dataset.rpSp) === st.speed;
+          x.style.background = on ? "#e0b24a" : "transparent";
+          x.style.color = on ? "#18140f" : "#e0b24a";
+        });
+      }
+    });
+
+    const renderFrame = (progress) => {
+      if (!document.body.contains(zone)) { stopReplay(); return; }
+      const rect = zone.getBoundingClientRect();
+      const w = Math.max(1, rect.width);
+      const h = Math.max(1, rect.height);
+      const ctx = cv.getContext("2d");
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, w, h);
+      let rem = progress;
+      // Draw images first up to cursor so ink always sits on top during replay
+      let acc = 0;
+      for (let i = 0; i < strokes.length; i++) {
+        if (acc >= progress) break;
+        const s = strokes[i];
+        if (s.type === "img") drawImageStamp(ctx, s, w, zone);
+        acc += weights[i];
+      }
+      for (let i = 0; i < strokes.length && rem > 0; i++) {
+        const s = strokes[i];
+        const wt = weights[i];
+        const frac = Math.min(1, rem / wt);
+        rem -= wt;
+        if (s.type === "img") continue;
+        if (s.type === "shape") {
+          if (frac < 1 && (s.kind === "line" || s.kind === "arrow" || s.kind === "carrow" || s.kind === "darrow")) {
+            drawShape(ctx, { ...s, x2: s.x1 + (s.x2 - s.x1) * frac, y2: s.y1 + (s.y2 - s.y1) * frac }, w);
+          } else {
+            drawShape(ctx, s, w);
+          }
+        } else if (s.type === "text") {
+          drawTextNote(ctx, s, w);
+        } else if (s.type === "tape") {
+          drawTapeStrip(ctx, s, w);
+        } else if (s.type === "chem") {
+          drawChemStamp(ctx, s, w, zone);
+        } else if (Array.isArray(s.pts) && s.pts.length) {
+          if (frac < 1) {
+            const cnt = Math.max(1, Math.ceil(s.pts.length * frac));
+            drawFreehand(ctx, { ...s, pts: s.pts.slice(0, cnt) }, w, false);
+          } else {
+            drawFreehand(ctx, s, w, true);
+          }
+        }
+      }
+    };
+
+    const tick = (now) => {
+      if (replayState !== st) return;
+      const dt = Math.min(64, Math.max(0, now - st.lastTs));
+      st.lastTs = now;
+      if (!st.paused && st.cursor < st.totalSteps) {
+        st.cursor = Math.min(st.totalSteps, st.cursor + (dt / 1000) * 32 * st.speed);
+        renderFrame(st.cursor);
+        const pct = Math.min(100, Math.round((st.cursor / st.totalSteps) * 100));
+        if (barEl) barEl.style.width = pct + "%";
+        if (pctEl) pctEl.textContent = pct + "%";
+        if (st.cursor >= st.totalSteps) {
+          st.paused = true;
+          if (togEl) togEl.textContent = "↻";
+          renderZone(zone);
+        }
+      }
+      st.raf = requestAnimationFrame(tick);
+    };
+    renderFrame(0);
+    st.raf = requestAnimationFrame(tick);
+  }
+
   global.StylusInk = {
     mount,
     syncZones,
@@ -4729,6 +5029,8 @@
     hasWork,
     getAllLocalRows,
     applyRemoteInk,
-    clearAllLocalInk
+    clearAllLocalInk,
+    replayZone,
+    stopReplay
   };
 })(window);
