@@ -187,6 +187,9 @@ button,input,select{font:inherit}
 <script>
 (() => {
   "use strict";
+  // Bridge iframe CloudSync & BackupManager to parent so StylusInk pushes live strokes in real time!
+  try { if (!window.CloudSync && parent && parent !== window && parent.CloudSync) window.CloudSync = parent.CloudSync; } catch {}
+  try { if (!window.BackupManager && parent && parent !== window && parent.BackupManager) window.BackupManager = parent.BackupManager; } catch {}
   const NB_KEY = "qhubNotebooksV1";
   const TEXTURES = [
     { id: "cream", label: "Cream", cls: "tex-cream", pdfBg: "#fffaf0" },
@@ -257,7 +260,11 @@ button,input,select{font:inherit}
           c.onsuccess = ev => {
             const cur = ev.target.result;
             if (!cur) return;
-            if (String(cur.key || "").startsWith(pref)) st.delete(cur.key);
+            if (String(cur.key || "").startsWith(pref)) {
+              const delKey = String(cur.key);
+              st.delete(cur.key);
+              try { (window.CloudSync || parent.CloudSync)?.markInkDirty?.(delKey, null, true); } catch {}
+            }
             cur.continue();
           };
         } catch {}
@@ -724,6 +731,8 @@ button,input,select{font:inherit}
       if (rpad) oldRowsPad.set(i, rpad);
     }
     const maxLen = Math.max(totalBefore, orderArr.length);
+    const cs = (() => { try { return window.CloudSync || parent.CloudSync || null; } catch { return null; } })();
+    const writtenKeys = new Set();
     await new Promise(resolve => {
       try {
         const tx = db.transaction("questions", "readwrite");
@@ -741,6 +750,8 @@ button,input,select{font:inherit}
             copy.cardId = `nb_${nbId}`;
             copy.updatedAt = Date.now();
             st.put(copy);
+            writtenKeys.add(copy.key);
+            try { cs?.markInkDirty?.(copy.key, copy, false); } catch {}
           }
           const spad = oldRowsPad.get(oldIdx);
           if (spad) {
@@ -749,8 +760,17 @@ button,input,select{font:inherit}
             copy.cardId = `nb_${nbId}`;
             copy.updatedAt = Date.now();
             st.put(copy);
+            writtenKeys.add(copy.key);
+            try { cs?.markInkDirty?.(copy.key, copy, false); } catch {}
           }
         });
+        // Mark any cleared/shifted-out slots as deleted in cloud sync too!
+        for (let i = 0; i < maxLen; i++) {
+          const kp = `nb_${nbId}::p_${i}`;
+          const kpad = `nb_${nbId}::pad_${i}`;
+          if (!writtenKeys.has(kp)) { try { cs?.markInkDirty?.(kp, null, true); } catch {} }
+          if (!writtenKeys.has(kpad)) { try { cs?.markInkDirty?.(kpad, null, true); } catch {} }
+        }
         tx.oncomplete = () => resolve();
         tx.onerror = () => resolve();
       } catch { resolve(); }
