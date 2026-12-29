@@ -649,6 +649,15 @@ html.sh-pen-hover .lc-video-ink-zone{pointer-events:auto!important}
     } else {
       if (fsInkObserver) { fsInkObserver.disconnect(); fsInkObserver = null; }
       reparentInkUiTo(document.body);
+      requestAnimationFrame(() => {
+        const bar = document.querySelector(".sh-ink-bar");
+        if (!bar) return;
+        const w = (window.visualViewport && window.visualViewport.width) || window.innerWidth;
+        const rect = bar.getBoundingClientRect();
+        bar.style.left = Math.max(8, Math.min(w - rect.width - 8, (w - rect.width) / 2)) + "px";
+        bar.style.top = "auto";
+        bar.style.bottom = "14px";
+      });
     }
   }
   document.addEventListener("fullscreenchange", onFullscreenInkChange);
@@ -760,8 +769,21 @@ html.sh-pen-hover .lc-video-ink-zone{pointer-events:auto!important}
       } catch {}
     };
     window.__onStylusInkPrefsChange = syncPrefsToNotesFrame;
+    const snapInkBarToBottom = () => {
+      const bar = document.querySelector(".sh-ink-bar");
+      if (!bar) return;
+      const w = (window.visualViewport && window.visualViewport.width) || window.innerWidth;
+      const rect = bar.getBoundingClientRect();
+      const left = Math.max(8, Math.min(w - rect.width - 8, (w - rect.width) / 2));
+      bar.style.left = left + "px";
+      bar.style.top = "auto";
+      bar.style.bottom = "14px";
+    };
     try {
       window.StylusInk?.mount?.(tempInkId);
+      // Always start the Lecture annotation toolbar anchored near the bottom (never over the video!)
+      requestAnimationFrame(snapInkBarToBottom);
+      setTimeout(snapInkBarToBottom, 120);
     } catch (err) {
       console.error("Lecture video StylusInk mount failed:", err);
     }
