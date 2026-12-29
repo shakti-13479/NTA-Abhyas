@@ -198,6 +198,7 @@
   let activePenDown = false;
   let activePenPointerId = null;
   let penHoverTimer = null;
+  let penSeenInSession = false;
   function setPenHoverLock(on) {
     try {
       if (on) {
@@ -209,7 +210,7 @@
       }
     } catch {}
   }
-  function schedulePenHoverRelease(ms = 450) {
+  function schedulePenHoverRelease(ms = 4000) {
     if (penHoverTimer) clearTimeout(penHoverTimer);
     penHoverTimer = setTimeout(() => {
       penHoverTimer = null;
@@ -240,12 +241,12 @@
     snapAnchor = null;
   }
 
-  function resetStuckPointers() {
+  function resetStuckPointers(keepHoverWarm = false) {
     clearSnapTimer();
     activePenDown = false;
     activePenPointerId = null;
     isPeeking = false;
-    setPenHoverLock(false);
+    if (!keepHoverWarm) setPenHoverLock(false);
     if (laserRafId) { cancelAnimationFrame(laserRafId); laserRafId = null; }
     laserTrails = [];
     if (activeSession) {
@@ -256,13 +257,22 @@
     }
   }
 
+  function onWinBlur() { resetStuckPointers(penSeenInSession && prefs.visible); }
+
   function onVisibilityOrFocusChange() {
     if (document.hidden) {
-      resetStuckPointers();
+      resetStuckPointers(true);
       flushAllDirty();
     } else {
-      resetStuckPointers();
+      const keepWarm = penSeenInSession && prefs.visible;
+      resetStuckPointers(keepWarm);
+      if (keepWarm) {
+        setPenHoverLock(true);
+        // Gentle compositor touch-action wake-up after Chromium tab resume/bfcache
+        try { void document.documentElement.offsetHeight; } catch {}
+      }
       refreshToolbar();
+      syncZones();
       renderAllZones();
     }
   }
@@ -274,6 +284,7 @@
     const inInkUi = e.target && e.target.closest && e.target.closest(".sh-ink-bar, .sh-ink-fab, .sh-ink-popover, .sh-ink-lasso-bar, .sh-cp-modal, .sh-drop-overlay, .sh-pad-launcher, .sh-pad-collapsed, .sh-pad-actions, .sh-pad-resize-edge, .mn-ncert-btn, .mn-fc-card, .mn-mp-item, .mn-mp-reset, .mn-fu-input, .mn-fu-btn, .mn-or-chip, .mn-or-slot, .mn-or-reset, .mn-ncm-ai, #mnNcertModalOv");
     if (inInkUi) return;
     if (isStylusTouchEvent(e) || activePenDown) {
+      if (isStylusTouchEvent(e)) { penSeenInSession = true; if (prefs.visible) setPenHoverLock(true); }
       if (inZone && prefs.visible && e.cancelable) {
         e.preventDefault();
       }
@@ -308,6 +319,7 @@
 
   function onDocPointerDownTrack(e) {
     if (e.pointerType === "pen") {
+      penSeenInSession = true;
       if (prefs.visible) {
         activePenDown = true;
         activePenPointerId = e.pointerId;
@@ -322,8 +334,9 @@
   function onDocPointerHoverTrack(e) {
     if (!prefs.visible) return;
     if (e.pointerType === "pen") {
+      penSeenInSession = true;
       setPenHoverLock(true);
-      if (!activePenDown) schedulePenHoverRelease(500);
+      if (!activePenDown) schedulePenHoverRelease(4000);
     } else if (e.pointerType === "touch" && !activePenDown) {
       lastFingerTouchAt = Date.now();
       setPenHoverLock(false);
@@ -334,7 +347,7 @@
     if (e.pointerType === "pen" && (activePenPointerId === null || e.pointerId === activePenPointerId)) {
       activePenDown = false;
       activePenPointerId = null;
-      schedulePenHoverRelease(400);
+      schedulePenHoverRelease(4000);
     }
   }
 
@@ -4519,7 +4532,7 @@
       window.addEventListener("scroll", onWinScroll, { passive: true });
       window.addEventListener("pagehide", flushAllDirty);
       window.addEventListener("pageshow", onVisibilityOrFocusChange);
-      window.addEventListener("blur", resetStuckPointers);
+      window.addEventListener("blur", onWinBlur);
       window.addEventListener("focus", onVisibilityOrFocusChange);
       document.addEventListener("visibilitychange", onVisibilityOrFocusChange);
       document.addEventListener("pointerdown", onDocPointerDown);
@@ -4634,9 +4647,10 @@
     if (mounted) {
       mounted = false;
       window.removeEventListener("resize", onWinResize);
+      window.visualViewport?.removeEventListener("resize", onWinResize);
       window.removeEventListener("scroll", onWinScroll);
       window.removeEventListener("pageshow", onVisibilityOrFocusChange);
-      window.removeEventListener("blur", resetStuckPointers);
+      window.removeEventListener("blur", onWinBlur);
       window.removeEventListener("focus", onVisibilityOrFocusChange);
       document.removeEventListener("visibilitychange", onVisibilityOrFocusChange);
       document.removeEventListener("pointerdown", onDocPointerDown);
