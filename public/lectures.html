@@ -652,6 +652,11 @@ html.sh-pen-hover .lc-video-ink-zone{pointer-events:auto!important}
       requestAnimationFrame(() => {
         const bar = document.querySelector(".sh-ink-bar");
         if (!bar) return;
+        if (bar.classList.contains("vertical")) {
+          bar.style.bottom = "auto";
+          if (!bar.style.top || bar.style.top === "auto") bar.style.top = "84px";
+          return;
+        }
         const w = (window.visualViewport && window.visualViewport.width) || window.innerWidth;
         const rect = bar.getBoundingClientRect();
         bar.style.left = Math.max(8, Math.min(w - rect.width - 8, (w - rect.width) / 2)) + "px";
@@ -710,7 +715,7 @@ html.sh-pen-hover .lc-video-ink-zone{pointer-events:auto!important}
       <header class="lc-phd">
         <b>${esc(title)}</b>
         ${chapterId ? `<button type="button" class="lc-btn ${store.done[chapterId] ? "gold" : ""}" id="lcPDone">${store.done[chapterId] ? "✓ Done" : "Mark Done"}</button>` : ""}
-        <button type="button" class="lc-btn" id="lcPInk" title="Lock video surface to stylus drawing mode (temporary ink, cleared on close)">✎ Ink</button>
+        <button type="button" class="lc-btn" id="lcPClearInk" title="Clear all annotations on video" aria-label="Clear video annotations"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/></svg></button>
         <button type="button" class="lc-btn" id="lcPLock" title="Lock touch controls (anti-palm/stylus)">🔒 Lock</button>
         <button type="button" class="lc-btn${ui.maximized ? " gold" : ""}" id="lcPMax" title="Maximize">${ui.maximized ? "🗗" : "⛶"}</button>
         <button type="button" class="lc-btn red" id="lcPClose">✕ Close</button>
@@ -772,6 +777,12 @@ html.sh-pen-hover .lc-video-ink-zone{pointer-events:auto!important}
     const snapInkBarToBottom = () => {
       const bar = document.querySelector(".sh-ink-bar");
       if (!bar) return;
+      if (bar.classList.contains("vertical")) {
+        // Never leave both top & bottom set on a vertical bar (causes full-height stretch!)
+        bar.style.bottom = "auto";
+        if (!bar.style.top || bar.style.top === "auto") bar.style.top = "84px";
+        return;
+      }
       const w = (window.visualViewport && window.visualViewport.width) || window.innerWidth;
       const rect = bar.getBoundingClientRect();
       const left = Math.max(8, Math.min(w - rect.width - 8, (w - rect.width) / 2));
@@ -789,18 +800,10 @@ html.sh-pen-hover .lc-video-ink-zone{pointer-events:auto!important}
     }
 
     const inkZone = ov.querySelector("#lcVideoInkZone");
-    const inkBtn = ov.querySelector("#lcPInk");
-    const setInkDrawMode = (on) => {
-      if (!player || !inkZone || !inkBtn) return;
-      player.inkDrawOn = Boolean(on);
-      inkZone.classList.toggle("ink-draw-on", player.inkDrawOn);
-      inkBtn.classList.toggle("gold", player.inkDrawOn);
-      inkBtn.textContent = player.inkDrawOn ? "✎ Ink ON" : "✎ Ink";
-      if (player.inkDrawOn) {
-        toast("Stylus draw ON (temporary — clears on close). Use bottom bar for video controls.");
-      }
+    ov.querySelector("#lcPClearInk").onclick = () => {
+      if (!player?.tempInkId) return;
+      try { window.StylusInk?.clearCardInk?.(player.tempInkId); } catch {}
     };
-    inkBtn.onclick = () => setInkDrawMode(!player.inkDrawOn);
 
     // Wire switchable side tabs: 📌 Pins & Notes | 📓 My Notes (dedicated chapter canvas!)
     const pBody = ov.querySelector(".lc-pbody");

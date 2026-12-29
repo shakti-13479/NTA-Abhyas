@@ -3182,6 +3182,7 @@
     if (!barEl) return;
     prefs.orientation = ori === "vertical" ? "vertical" : "horizontal";
     barEl.classList.toggle("vertical", prefs.orientation === "vertical");
+    barEl.style.bottom = "auto";
     savePrefs();
     const r = barEl.getBoundingClientRect();
     let left = anchorLeft !== undefined ? anchorLeft : r.left;
