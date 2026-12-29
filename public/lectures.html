@@ -475,7 +475,6 @@ button,input,select,textarea{font:inherit}
       <header class="lc-bar">
         <span class="lc-brand">🎬 LECTURE ROADMAP</span>
         <button type="button" class="lc-btn gold" id="lcAddBtn">+ Add</button>
-        <button type="button" class="lc-btn ${store.engine === "native" ? "on" : ""}" id="lcEngBtn" title="Switch between Native >2× (yt-dlp) and YouTube Iframe">${store.engine === "native" ? "Native 4×" : "YT Iframe"}</button>
         <button type="button" class="lc-icon-btn" id="lcMaxBtn" title="Maximize"><svg viewBox="0 0 24 24"><path d="M8 3H3v5M16 3h5v5M3 16v5h5M21 16v5h-5"/></svg></button>
       </header>
       <section class="lc-stats">
@@ -483,7 +482,7 @@ button,input,select,textarea{font:inherit}
         <div class="lc-stat"><small>Watched / Total</small><b>${fmtHrs(st.watchedSec)} / ${fmtHrs(st.totalSec)}</b></div>
         <div class="lc-stat"><small>Left @ ${store.speed}×</small><b>${fmtHrs(st.remSecAtSpeed)}</b></div>
         <div class="lc-stat"><small>Daily Goal (hrs)</small><b><input id="lcDailyInp" type="number" min="0.5" max="16" step="0.5" value="${store.dailyHrs}"> · ETA ${esc(etaDate)}</b></div>
-        <div class="lc-stat"><small>Default Speed</small><b><select id="lcDefSpd" style="border:1.5px solid #1e1a17;background:#fffdf8;font:800 10.5px monospace">${[1, 1.5, 1.75, 2, 2.25, 2.5, 3, 3.5, 4].map(s => `<option value="${s}"${store.speed === s ? " selected" : ""}>${s}×</option>`).join("")}</select></b></div>
+        <div class="lc-stat"><small>Default Speed</small><b><select id="lcDefSpd" style="border:1.5px solid #1e1a17;background:#fffdf8;font:800 10.5px monospace">${[0.75, 1, 1.25, 1.5, 1.75, 2].map(s => `<option value="${s}"${store.speed === s ? " selected" : ""}>${s}×</option>`).join("")}</select></b></div>
       </section>
       <div class="lc-prog-wrap"><div class="lc-prog-fill" style="width:${st.pct.toFixed(1)}%"></div></div>
       <nav class="lc-controls">
@@ -497,12 +496,6 @@ button,input,select,textarea{font:inherit}
     root.querySelector("#lcMaxBtn").onclick = () => {
       ui.maximized = !ui.maximized;
       try { parent.postMessage({ type: "LECTURES_SET_MAXIMIZED", maximized: ui.maximized }, location.origin); } catch {}
-    };
-    root.querySelector("#lcEngBtn").onclick = () => {
-      store.engine = store.engine === "native" ? "iframe" : "native";
-      saveStore();
-      render();
-      toast(store.engine === "native" ? "Native <video> engine (up to 4× via yt-dlp)" : "YouTube Iframe engine (0.5×–2×)");
     };
     root.querySelector("#lcAddBtn").onclick = openAddModal;
     root.querySelector("#lcAddCustomBtn")?.addEventListener("click", openAddModal);
@@ -595,14 +588,38 @@ button,input,select,textarea{font:inherit}
     };
   }
 
-  // ===== Fullscreen Supercharged Video Player (Option A: Native <video> up to 4× + Iframe Fallback) =====
+  // Clamp saved speed to YouTube IFrame API range (0.5×–2×)
+  if (store.speed > 2) store.speed = 2;
+
+  // Lazy-load official YouTube IFrame Player API once
+  let ytApiPromise = null;
+  function loadYtApi() {
+    if (window.YT && window.YT.Player) return Promise.resolve(window.YT);
+    if (ytApiPromise) return ytApiPromise;
+    ytApiPromise = new Promise((resolve) => {
+      const prev = window.onYouTubeIframeAPIReady;
+      window.onYouTubeIframeAPIReady = () => {
+        if (typeof prev === "function") try { prev(); } catch {}
+        resolve(window.YT);
+      };
+      const s = document.createElement("script");
+      s.src = "https://www.youtube.com/iframe_api";
+      s.async = true;
+      document.head.appendChild(s);
+    });
+    return ytApiPromise;
+  }
+
+  // ===== Fullscreen Zero-Buffer YouTube IFrame Player API =====
   function closePlayer(clearActive = true) {
-    if (player?.vidEl) {
-      try { savePos(player.videoId, player.vidEl.currentTime, player.vidEl.duration || parseDur(player.durStr)); } catch {}
-      try { player.vidEl.pause(); player.vidEl.src = ""; } catch {}
-    }
-    if (player?.audEl) {
-      try { player.audEl.pause(); player.audEl.src = ""; } catch {}
+    if (player?.pollTimer) { clearInterval(player.pollTimer); player.pollTimer = 0; }
+    if (player?.yt) {
+      try {
+        const cur = player.yt.getCurrentTime?.() || 0;
+        const dur = player.yt.getDuration?.() || parseDur(player.durStr);
+        if (cur > 2) savePos(player.videoId, cur, dur);
+      } catch {}
+      try { player.yt.destroy?.(); } catch {}
     }
     document.getElementById("lcPlayerOv")?.remove();
     document.getElementById("lcLockPill")?.remove();
@@ -633,13 +650,13 @@ button,input,select,textarea{font:inherit}
         <b>${esc(title)}</b>
         ${chapterId ? `<button type="button" class="lc-btn ${store.done[chapterId] ? "gold" : ""}" id="lcPDone">${store.done[chapterId] ? "✓ Done" : "Mark Done"}</button>` : ""}
         <button type="button" class="lc-btn" id="lcPLock" title="Lock touch controls (anti-palm/stylus)">🔒 Lock</button>
-        <button type="button" class="lc-btn" id="lcPEng">${store.engine === "native" ? "Native 4×" : "YT Iframe"}</button>
         <button type="button" class="lc-btn red" id="lcPClose">✕ Close</button>
       </header>
       <div class="lc-pbody">
         <section class="lc-stage">
           <div class="lc-video-wrap" id="lcVWrap">
-            <div class="lc-msg" id="lcVMsg">Resolving direct stream for ${store.speed}× playback…</div>
+            <div id="lcYtMount" style="width:100%;height:100%;display:flex;align-items:center;justify-content:center"></div>
+            <div class="lc-msg" id="lcVMsg">Loading YouTube player…</div>
           </div>
           <div class="lc-pctrl" id="lcPCtrl">
             <div class="lc-prow">
@@ -654,13 +671,9 @@ button,input,select,textarea{font:inherit}
               <span id="lcTotTime" style="font-size:9.5px;min-width:52px;text-align:right">${esc(durStr || "--:--")}</span>
             </div>
             <div class="lc-prow">
-              ${[1, 1.5, 2, 2.25, 2.5, 3, 3.5, 4].map(sp => `<button type="button" class="lc-sp${store.speed === sp ? " on" : ""}" data-sp="${sp}">${sp}×</button>`).join("")}
-              <select id="lcQual" class="lc-sp" style="margin-left:auto" title="Stream Quality">
-                ${[360, 480, 720].map(q => `<option value="${q}"${store.quality === q ? " selected" : ""}>${q}p</option>`).join("")}
-              </select>
-              <button type="button" class="lc-sp" id="lcLoopA" title="Set A-B loop start">A</button>
+              ${[0.75, 1, 1.25, 1.5, 1.75, 2].map(sp => `<button type="button" class="lc-sp${store.speed === sp ? " on" : ""}" data-sp="${sp}">${sp}×</button>`).join("")}
+              <button type="button" class="lc-sp" id="lcLoopA" style="margin-left:auto" title="Set A-B loop start">A</button>
               <button type="button" class="lc-sp" id="lcLoopB" title="Set A-B loop end">B</button>
-              <button type="button" class="lc-sp" id="lcPipBtn" title="Picture in Picture">PiP</button>
               <button type="button" class="lc-sp" id="lcFsBtn" title="Fullscreen">⛶</button>
             </div>
           </div>
@@ -682,9 +695,9 @@ button,input,select,textarea{font:inherit}
       </div>`;
     document.body.appendChild(ov);
 
-    player = { videoId, title, durStr, chapterId, vidEl: null, audEl: null, loopA: null, loopB: null, locked: false };
+    player = { videoId, title, durStr, chapterId, yt: null, pollTimer: 0, loopA: null, loopB: null, locked: false };
 
-    // Wire switchable side tabs: 📌 Pins & Notes | 📓 My Notes (100% identical Notes Canvas iframe!)
+    // Wire switchable side tabs: 📌 Pins & Notes | 📓 My Notes (dedicated chapter canvas!)
     const pBody = ov.querySelector(".lc-pbody");
     const sideBd = ov.querySelector("#lcSideBd");
     const canvasPane = ov.querySelector("#lcSideCanvasPane");
@@ -720,8 +733,7 @@ button,input,select,textarea{font:inherit}
       </div>`).join("") : `<div style="font-size:10px;opacity:.55;padding:12px 0">Pin key formulas or derivations at the exact timestamp!</div>`;
       box.querySelectorAll("[data-bm-go]").forEach(b => b.onclick = () => {
         const t = Number(b.dataset.bmGo);
-        if (player?.vidEl) { player.vidEl.currentTime = t; player.vidEl.play().catch(() => {}); }
-        else toast(`Jump to ${fmtSec(t)}`);
+        if (player?.yt?.seekTo) { player.yt.seekTo(t, true); player.yt.playVideo?.(); }
       });
       box.querySelectorAll("[data-bm-del]").forEach(b => b.onclick = () => {
         store.notes[videoId].splice(Number(b.dataset.bmDel), 1);
@@ -734,7 +746,7 @@ button,input,select,textarea{font:inherit}
     ov.querySelector("#lcBmAdd").onclick = () => {
       const inp = ov.querySelector("#lcBmInp");
       const txt = inp.value.trim() || "Bookmark";
-      const t = Math.floor(player?.vidEl?.currentTime || store.progress[videoId]?.pos || 0);
+      const t = Math.floor(player?.yt?.getCurrentTime?.() || store.progress[videoId]?.pos || 0);
       if (!Array.isArray(store.notes[videoId])) store.notes[videoId] = [];
       store.notes[videoId].push({ t, text: txt, ts: Date.now() });
       store.notes[videoId].sort((a, b) => a.t - b.t);
@@ -743,18 +755,13 @@ button,input,select,textarea{font:inherit}
       renderBms();
       toast(`Pinned @ ${fmtSec(t)}`);
     };
-    ov.querySelector("#lcPClose").onclick = closePlayer;
+    ov.querySelector("#lcPClose").onclick = () => closePlayer(true);
     ov.querySelector("#lcPDone")?.addEventListener("click", e => {
       store.done[chapterId] = !store.done[chapterId];
       saveStore();
       e.currentTarget.textContent = store.done[chapterId] ? "✓ Done" : "Mark Done";
       e.currentTarget.classList.toggle("gold", Boolean(store.done[chapterId]));
     });
-    ov.querySelector("#lcPEng").onclick = () => {
-      store.engine = store.engine === "native" ? "iframe" : "native";
-      saveStore();
-      openPlayer(videoId, title, durStr, chapterId);
-    };
 
     // Screen Touch-Lock Mode (anti-palm / anti-stylus accidental taps!)
     ov.querySelector("#lcPLock").onclick = () => {
@@ -775,195 +782,125 @@ button,input,select,textarea{font:inherit}
 
     const wrap = ov.querySelector("#lcVWrap");
     const msg = ov.querySelector("#lcVMsg");
-
-    const loadIframe = (reason) => {
-      msg.remove();
-      const startParam = startAt > 5 ? `&start=${startAt}` : "";
-      wrap.innerHTML = `<iframe src="https://www.youtube.com/embed/${encodeURIComponent(videoId)}?autoplay=1&rel=0&playsinline=1${startParam}" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen></iframe>`;
-      if (reason) toast(reason);
+    const showSeekFlash = (side, secs) => {
+      wrap.querySelectorAll(`.lc-seek-flash.${side}`).forEach(x => x.remove());
+      const f = document.createElement("div");
+      f.className = `lc-seek-flash ${side}`;
+      f.textContent = side === "left" ? `« -${secs}s` : `+${secs}s »`;
+      wrap.appendChild(f);
+      setTimeout(() => f.remove(), 460);
     };
 
-    if (store.engine === "iframe") {
-      loadIframe("Playing via YouTube embed (max 2× speed)");
-      return;
-    }
+    const YT = await loadYtApi();
+    if (!document.body.contains(ov) || !player || player.videoId !== videoId) return;
 
-    // Try Native <video> via /api/yt-stream (true >2× playback!)
-    try {
-      const r = await fetch(`/api/yt-stream?id=${encodeURIComponent(videoId)}&q=${store.quality}`);
-      const j = await r.json();
-      if (!j.ok || !j.url) {
-        loadIframe("Using YouTube embed fallback (yt-dlp unavailable here)");
-        return;
+    const ytDiv = ov.querySelector("#lcYtMount");
+    const ytPlayer = new YT.Player(ytDiv, {
+      width: "100%",
+      height: "100%",
+      videoId,
+      playerVars: {
+        autoplay: 1,
+        rel: 0,
+        modestbranding: 1,
+        playsinline: 1,
+        controls: 1,
+        start: startAt > 5 ? startAt : 0
+      },
+      events: {
+        onReady: (ev) => {
+          msg?.remove();
+          try { ev.target.setPlaybackRate(store.speed); } catch {}
+          try { ev.target.playVideo(); } catch {}
+          const d = ev.target.getDuration?.() || parseDur(durStr);
+          if (d > 0) ov.querySelector("#lcTotTime").textContent = fmtSec(d);
+          // Poll position smoothly for scrub bar, A-B loop & auto-resume persistence
+          let lastSave = 0;
+          player.pollTimer = setInterval(() => {
+            if (!player?.yt) return;
+            try {
+              const cur = player.yt.getCurrentTime?.() || 0;
+              const tot = player.yt.getDuration?.() || parseDur(durStr);
+              if (player.loopA !== null && player.loopB !== null && cur >= player.loopB) {
+                player.yt.seekTo(player.loopA, true);
+              }
+              const sc = ov.querySelector("#lcScrub");
+              if (sc && !sc.dataset.dragging && tot > 0) sc.value = (cur / tot) * 100;
+              ov.querySelector("#lcCurTime").textContent = fmtSec(cur);
+              if (tot > 0) ov.querySelector("#lcTotTime").textContent = fmtSec(tot);
+              if (Date.now() - lastSave > 5000 && cur > 2) {
+                lastSave = Date.now();
+                savePos(videoId, cur, tot);
+              }
+            } catch {}
+          }, 500);
+        },
+        onStateChange: (ev) => {
+          const btn = ov.querySelector("#lcPlayBtn");
+          if (ev.data === YT.PlayerState.PLAYING) {
+            if (btn) btn.textContent = "⏸";
+            try { ev.target.setPlaybackRate(store.speed); } catch {}
+          } else if (ev.data === YT.PlayerState.PAUSED || ev.data === YT.PlayerState.ENDED) {
+            if (btn) btn.textContent = "▶";
+            try { savePos(videoId, ev.target.getCurrentTime?.() || 0, ev.target.getDuration?.() || parseDur(durStr)); } catch {}
+          }
+        }
       }
-      msg.remove();
-      const v = document.createElement("video");
-      v.src = j.url;
-      v.playsInline = true;
-      v.preload = "auto";
-      v.preservesPitch = true;
-      v.controls = false;
-      wrap.appendChild(v);
-      player.vidEl = v;
+    });
+    player.yt = ytPlayer;
 
-      // Sync separate M4A audio stream cleanly when YouTube serves DASH video-only + audio-only
-      let aud = null;
-      if (j.audioUrl) {
-        aud = document.createElement("audio");
-        aud.src = j.audioUrl;
-        aud.preload = "auto";
-        aud.preservesPitch = true;
-        wrap.appendChild(aud);
-        player.audEl = aud;
-        v.muted = true; // audio comes exclusively from M4A track
-      }
-
-      const applySpeed = sp => {
-        store.speed = sp;
-        v.playbackRate = sp;
-        v.preservesPitch = true;
-        if (aud) { aud.playbackRate = sp; aud.preservesPitch = true; }
-        saveStore();
-        ov.querySelectorAll("[data-sp]").forEach(b => b.classList.toggle("on", Number(b.dataset.sp) === sp));
-      };
-      v.addEventListener("loadedmetadata", () => {
-        if (startAt > 5 && startAt < v.duration - 5) {
-          v.currentTime = startAt;
-          if (aud) aud.currentTime = startAt;
-        }
-        applySpeed(store.speed);
-        ov.querySelector("#lcTotTime").textContent = fmtSec(v.duration);
-        v.play().catch(() => {});
-      });
-      v.addEventListener("play", () => {
-        ov.querySelector("#lcPlayBtn").textContent = "⏸";
-        if (aud) { aud.currentTime = v.currentTime; aud.play().catch(() => {}); }
-      });
-      v.addEventListener("pause", () => {
-        ov.querySelector("#lcPlayBtn").textContent = "▶";
-        if (aud) aud.pause();
-        savePos(videoId, v.currentTime, v.duration);
-      });
-      // Smooth zero-ping-pong A/V sync (fixes the 1-2s buffering loop at 2.5x–4x!)
-      v.addEventListener("seeking", () => {
-        if (aud && Math.abs(aud.currentTime - v.currentTime) > 0.35) {
-          try { aud.currentTime = v.currentTime; } catch {}
-        }
-      });
-      const bufPill = document.createElement("div");
-      bufPill.className = "lc-buf-pill";
-      bufPill.textContent = "Buffering…";
-      bufPill.hidden = true;
-      wrap.appendChild(bufPill);
-      let bufTimer = 0;
-      v.addEventListener("waiting", () => {
-        clearTimeout(bufTimer);
-        bufTimer = setTimeout(() => { bufPill.hidden = false; }, 650);
-      });
-      v.addEventListener("playing", () => {
-        clearTimeout(bufTimer);
-        bufPill.hidden = true;
-        if (aud && aud.paused && !v.paused) aud.play().catch(() => {});
-      });
-      v.addEventListener("canplay", () => {
-        clearTimeout(bufTimer);
-        bufPill.hidden = true;
-      });
-      let lastSave = 0;
-      v.addEventListener("timeupdate", () => {
-        // Wide 1.2s drift tolerance stops constant audio seeks/buffering at high playback speeds
-        if (aud && !v.paused && Math.abs(aud.currentTime - v.currentTime) > 1.2) {
-          try { aud.currentTime = v.currentTime; } catch {}
-        }
-        if (player.loopA !== null && player.loopB !== null && v.currentTime >= player.loopB) {
-          v.currentTime = player.loopA;
-          if (aud) aud.currentTime = player.loopA;
-        }
-        const pct = v.duration ? (v.currentTime / v.duration) * 100 : 0;
-        const sc = ov.querySelector("#lcScrub");
-        if (sc && !sc.dataset.dragging) sc.value = pct;
-        ov.querySelector("#lcCurTime").textContent = fmtSec(v.currentTime);
-        if (Date.now() - lastSave > 5000) { lastSave = Date.now(); savePos(videoId, v.currentTime, v.duration); }
-      });
-
-      // Multi-Tap Seek: Double tap = ±10s, Triple tap = ±20s, 4× tap = ±30s, etc.!
-      let tapCount = 0, tapSide = "", tapTimer = 0, seekAccum = 0;
-      const showSeekFlash = (side, secs) => {
-        wrap.querySelectorAll(`.lc-seek-flash.${side}`).forEach(x => x.remove());
-        const f = document.createElement("div");
-        f.className = `lc-seek-flash ${side}`;
-        f.textContent = side === "left" ? `« -${secs}s` : `+${secs}s »`;
-        wrap.appendChild(f);
-        setTimeout(() => f.remove(), 460);
-      };
-      v.addEventListener("click", (ev) => {
-        const vr = v.getBoundingClientRect();
-        const side = (ev.clientX - vr.left) < vr.width * 0.5 ? "left" : "right";
-        if (side !== tapSide) { tapCount = 0; seekAccum = 0; tapSide = side; }
-        tapCount++;
-        clearTimeout(tapTimer);
-        if (tapCount >= 2) {
-          const delta = side === "left" ? -10 : 10;
-          seekAccum += 10;
-          const target = Math.max(0, Math.min(v.duration || 999999, v.currentTime + delta));
-          v.currentTime = target;
-          if (aud) aud.currentTime = target;
-          showSeekFlash(side, seekAccum);
-          tapTimer = setTimeout(() => { tapCount = 0; seekAccum = 0; tapSide = ""; }, 420);
-        } else {
-          tapTimer = setTimeout(() => {
-            if (tapCount === 1) { if (v.paused) v.play().catch(() => {}); else v.pause(); }
-            tapCount = 0; seekAccum = 0; tapSide = "";
-          }, 260);
-        }
-      });
-
-      ov.querySelector("#lcPlayBtn").onclick = () => { if (v.paused) v.play().catch(() => {}); else v.pause(); };
-      ov.querySelector("#lcBack10").onclick = () => { const t = Math.max(0, v.currentTime - 10); v.currentTime = t; if (aud) aud.currentTime = t; showSeekFlash("left", 10); };
-      ov.querySelector("#lcFwd10").onclick = () => { const t = Math.min(v.duration || 0, v.currentTime + 10); v.currentTime = t; if (aud) aud.currentTime = t; showSeekFlash("right", 10); };
-      const scrubEl = ov.querySelector("#lcScrub");
-      const scrubTip = ov.querySelector("#lcScrubTip");
-      scrubEl.addEventListener("pointerdown", () => { scrubEl.dataset.dragging = "1"; });
-      scrubEl.oninput = e => {
-        if (!v.duration) return;
-        const val = Number(e.target.value);
-        const sec = (val / 100) * v.duration;
-        if (scrubTip) { scrubTip.hidden = false; scrubTip.textContent = fmtSec(sec); scrubTip.style.left = Math.max(4, Math.min(96, val)) + "%"; }
-      };
-      scrubEl.onchange = e => {
-        scrubEl.dataset.dragging = "";
-        if (scrubTip) scrubTip.hidden = true;
-        if (v.duration) {
-          const sec = (Number(e.target.value) / 100) * v.duration;
-          v.currentTime = sec;
-          if (aud) aud.currentTime = sec;
-        }
-      };
-      ov.querySelectorAll("[data-sp]").forEach(b => b.onclick = () => applySpeed(Number(b.dataset.sp)));
-      ov.querySelector("#lcQual").onchange = e => {
-        store.quality = Number(e.target.value) || 480;
-        saveStore();
-        openPlayer(videoId, title, durStr, chapterId);
-      };
-      ov.querySelector("#lcLoopA").onclick = e => {
-        if (player.loopA === null) { player.loopA = v.currentTime; e.currentTarget.classList.add("on"); toast(`Loop A: ${fmtSec(player.loopA)}`); }
-        else { player.loopA = null; player.loopB = null; e.currentTarget.classList.remove("on"); ov.querySelector("#lcLoopB").classList.remove("on"); toast("Loop cleared"); }
-      };
-      ov.querySelector("#lcLoopB").onclick = e => {
-        if (player.loopA === null) { toast("Set A first"); return; }
-        player.loopB = Math.max(player.loopA + 2, v.currentTime);
-        e.currentTarget.classList.add("on");
-        toast(`Loop B: ${fmtSec(player.loopB)}`);
-      };
-      ov.querySelector("#lcPipBtn").onclick = () => { v.requestPictureInPicture?.().catch(() => toast("PiP unavailable")); };
-      ov.querySelector("#lcFsBtn").onclick = () => {
-        const stage = ov.querySelector(".lc-stage") || wrap;
-        if (document.fullscreenElement) document.exitFullscreen?.();
-        else stage.requestFullscreen?.().catch(() => {});
-      };
-    } catch {
-      loadIframe("Stream lookup failed — switched to YouTube embed");
-    }
+    // Wire custom bottom control bar to YouTube IFrame API
+    ov.querySelector("#lcPlayBtn").onclick = () => {
+      try {
+        const st = ytPlayer.getPlayerState?.();
+        if (st === YT.PlayerState.PLAYING) ytPlayer.pauseVideo();
+        else ytPlayer.playVideo();
+      } catch {}
+    };
+    ov.querySelector("#lcBack10").onclick = () => {
+      try { const t = Math.max(0, (ytPlayer.getCurrentTime?.() || 0) - 10); ytPlayer.seekTo(t, true); showSeekFlash("left", 10); } catch {}
+    };
+    ov.querySelector("#lcFwd10").onclick = () => {
+      try { const t = Math.min(ytPlayer.getDuration?.() || 999999, (ytPlayer.getCurrentTime?.() || 0) + 10); ytPlayer.seekTo(t, true); showSeekFlash("right", 10); } catch {}
+    };
+    const scrubEl = ov.querySelector("#lcScrub");
+    const scrubTip = ov.querySelector("#lcScrubTip");
+    scrubEl.addEventListener("pointerdown", () => { scrubEl.dataset.dragging = "1"; });
+    scrubEl.oninput = e => {
+      const tot = ytPlayer.getDuration?.() || parseDur(durStr);
+      if (!tot) return;
+      const val = Number(e.target.value);
+      if (scrubTip) { scrubTip.hidden = false; scrubTip.textContent = fmtSec((val / 100) * tot); scrubTip.style.left = Math.max(4, Math.min(96, val)) + "%"; }
+    };
+    scrubEl.onchange = e => {
+      scrubEl.dataset.dragging = "";
+      if (scrubTip) scrubTip.hidden = true;
+      const tot = ytPlayer.getDuration?.() || parseDur(durStr);
+      if (tot) ytPlayer.seekTo((Number(e.target.value) / 100) * tot, true);
+    };
+    ov.querySelectorAll("[data-sp]").forEach(b => b.onclick = () => {
+      const sp = Number(b.dataset.sp);
+      store.speed = sp;
+      saveStore();
+      try { ytPlayer.setPlaybackRate(sp); } catch {}
+      ov.querySelectorAll("[data-sp]").forEach(x => x.classList.toggle("on", Number(x.dataset.sp) === sp));
+    });
+    ov.querySelector("#lcLoopA").onclick = e => {
+      const cur = ytPlayer.getCurrentTime?.() || 0;
+      if (player.loopA === null) { player.loopA = cur; e.currentTarget.classList.add("on"); toast(`Loop A: ${fmtSec(cur)}`); }
+      else { player.loopA = null; player.loopB = null; e.currentTarget.classList.remove("on"); ov.querySelector("#lcLoopB").classList.remove("on"); toast("Loop cleared"); }
+    };
+    ov.querySelector("#lcLoopB").onclick = e => {
+      if (player.loopA === null) { toast("Set A first"); return; }
+      player.loopB = Math.max(player.loopA + 2, ytPlayer.getCurrentTime?.() || 0);
+      e.currentTarget.classList.add("on");
+      toast(`Loop B: ${fmtSec(player.loopB)}`);
+    };
+    ov.querySelector("#lcFsBtn").onclick = () => {
+      const stage = ov.querySelector(".lc-stage") || wrap;
+      if (document.fullscreenElement) document.exitFullscreen?.();
+      else stage.requestFullscreen?.().catch(() => {});
+    };
   }
 
   render();
