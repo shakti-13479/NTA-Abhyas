@@ -4,6 +4,33 @@
   if (window.__qhubYtEmbedBridgeLoaded) return;
   window.__qhubYtEmbedBridgeLoaded = true;
 
+  // Clean YouTube embed CSS: hide title, channel avatar, CC, Share, Watch Later, "More videos" shelf & watermark
+  // Keep ONLY: Volume, Settings gear, and the complete seekbar section (time, chapter, progress bar, fullscreen)
+  function injectCleanEmbedCss() {
+    if (document.getElementById("qhubYtCleanCss")) return;
+    const style = document.createElement("style");
+    style.id = "qhubYtCleanCss";
+    style.textContent = [
+      ".ytp-title, .ytp-title-channel, .ytp-title-text, .ytp-title-link, .ytp-gradient-top,",
+      ".ytp-subtitles-button, .ytp-share-button, .ytp-watch-later-button, .ytp-copylink-button,",
+      ".ytp-youtube-button, .ytp-watermark, .iv-branding, .annotation,",
+      ".ytp-pause-overlay, .ytp-pause-overlay-container, .ytp-scroll-min,",
+      ".ytp-embed-related-videos, .ytp-endscreen-content, .ytp-ce-element,",
+      ".ytp-cards-teaser, .ytp-cards-button, .ytp-suggested-action,",
+      ".ytp-show-cards-title, .ytp-paid-content-overlay, .ytp-chrome-top .ytp-chrome-top-buttons > :not(.ytp-mute-button):not(.ytp-volume-area):not(.ytp-settings-button):not(.ytp-overflow-button),",
+      ".ytp-chrome-bottom .ytp-youtube-button, .ytp-chrome-bottom .ytp-share-button, .ytp-chrome-bottom .ytp-watch-later-button,",
+      ".ytm-embed-related-videos, .ytp-fullscreen-metadata, .ytp-related-on-error-overlay,",
+      ".ytp-overflow-panel-close, .ytp-menuitem[aria-label*='Copy link'],",
+      "ytm-custom-control .player-controls-top > *:not(.volume-button):not(.settings-button)",
+      "{ display: none !important; opacity: 0 !important; pointer-events: none !important; }"
+    ].join("\n");
+    (document.head || document.documentElement)?.appendChild(style);
+  }
+  injectCleanEmbedCss();
+  if (!document.head) {
+    document.addEventListener("DOMContentLoaded", injectCleanEmbedCss, { once: true });
+  }
+
   let desiredRate = 0; // 0 = let YouTube manage rate; >0 = enforce extension speed (up to 4x)
   let applyingRate = false;
   let boundVideo = null;

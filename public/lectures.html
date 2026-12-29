@@ -341,7 +341,32 @@ html.sh-pen-hover .lc-video-ink-zone,.lc-video-ink-zone.locked-full,.lc-video-in
     ]
   };
 
-  // Persistent State (synced via qhubLecturesV1)
+  // Persistent State (synced via qhubLecturesV1 — excludes device-local UI state!)
+  const LOCAL_STORE_KEY = "qhubLecturesLocalV1";
+  function loadLocalState() {
+    try {
+      const l = JSON.parse(localStorage.getItem(LOCAL_STORE_KEY) || "null");
+      if (l && typeof l === "object") {
+        return {
+          lastTab: l.lastTab || "biology",
+          activeVideo: l.activeVideo || null,
+          preferredQuality: l.preferredQuality || "hd720"
+        };
+      }
+    } catch {}
+    // One-time migration from legacy fields inside qhubLecturesV1
+    try {
+      const s = JSON.parse(localStorage.getItem(STORE_KEY) || "null");
+      if (s && (s.lastTab || s.activeVideo)) {
+        return { lastTab: s.lastTab || "biology", activeVideo: s.activeVideo || null, preferredQuality: "hd720" };
+      }
+    } catch {}
+    return { lastTab: "biology", activeVideo: null, preferredQuality: "hd720" };
+  }
+  function saveLocalState() {
+    try { localStorage.setItem(LOCAL_STORE_KEY, JSON.stringify(localState)); } catch {}
+  }
+
   function loadStore() {
     try {
       const s = JSON.parse(localStorage.getItem(STORE_KEY) || "null");
@@ -352,13 +377,11 @@ html.sh-pen-hover .lc-video-ink-zone,.lc-video-ink-zone.locked-full,.lc-video-in
           notes: s.notes || {},       // videoId -> [{ t, text, ts }]
           custom: Array.isArray(s.custom) ? s.custom : [], // custom playlists/videos
           speed: Number(s.speed) || 2.0,
-          dailyHrs: Number(s.dailyHrs) || 3,
-          lastTab: s.lastTab || "biology",
-          activeVideo: s.activeVideo || null
+          dailyHrs: Number(s.dailyHrs) || 3
         };
       }
     } catch {}
-    return { done: {}, progress: {}, notes: {}, custom: [], speed: 2.0, dailyHrs: 3, lastTab: "biology", activeVideo: null };
+    return { done: {}, progress: {}, notes: {}, custom: [], speed: 2.0, dailyHrs: 3 };
   }
   function saveStore() {
     try {
@@ -368,8 +391,9 @@ html.sh-pen-hover .lc-video-ink-zone,.lc-video-ink-zone.locked-full,.lc-video-in
     } catch {}
   }
 
+  let localState = loadLocalState();
   let store = loadStore();
-  let ui = { tab: store.lastTab || "biology", filter: "all", search: "", maximized: false };
+  let ui = { tab: localState.lastTab || "biology", filter: "all", search: "", maximized: false };
   let player = null; // active player state
 
   function getStats() {
@@ -524,7 +548,7 @@ html.sh-pen-hover .lc-video-ink-zone,.lc-video-ink-zone.locked-full,.lc-video-in
       saveStore();
       render();
     };
-    root.querySelectorAll("[data-lc-tab]").forEach(b => b.onclick = () => { ui.tab = b.dataset.lcTab; store.lastTab = ui.tab; saveStore(); render(); });
+    root.querySelectorAll("[data-lc-tab]").forEach(b => b.onclick = () => { ui.tab = b.dataset.lcTab; localState.lastTab = ui.tab; saveLocalState(); render(); });
     root.querySelectorAll("[data-lc-f]").forEach(b => b.onclick = () => { ui.filter = b.dataset.lcF; render(); });
     const si = root.querySelector("#lcSearch");
     if (si) si.oninput = () => { const p = si.selectionStart || 0; ui.search = si.value; render(); const n = document.getElementById("lcSearch"); if (n) { n.focus(); try { n.setSelectionRange(p, p); } catch {} } };
@@ -690,7 +714,7 @@ html.sh-pen-hover .lc-video-ink-zone,.lc-video-ink-zone.locked-full,.lc-video-in
     document.getElementById("lcPlayerOv")?.remove();
     document.getElementById("lcLockPill")?.remove();
     player = null;
-    if (clearActive) { store.activeVideo = null; saveStore(); }
+    if (clearActive) { localState.activeVideo = null; saveLocalState(); }
     render();
   }
 
@@ -704,8 +728,8 @@ html.sh-pen-hover .lc-video-ink-zone,.lc-video-ink-zone.locked-full,.lc-video-in
 
   async function openPlayer(videoId, title, durStr, chapterId = "") {
     closePlayer(false);
-    store.activeVideo = { videoId, title, durStr: durStr || "", chapterId: chapterId || "" };
-    saveStore();
+    localState.activeVideo = { videoId, title, durStr: durStr || "", chapterId: chapterId || "" };
+    saveLocalState();
     const saved = store.progress[videoId];
     const startAt = saved?.pos && saved.pct < 96 ? Math.floor(saved.pos) : 0;
     const tempInkId = `lec_temp_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
@@ -1078,6 +1102,9 @@ html.sh-pen-hover .lc-video-ink-zone,.lc-video-ink-zone.locked-full,.lc-video-in
           msg?.remove();
           pingYtExt();
           try { ev.target.setPlaybackRate(Math.min(2, store.speed || 1)); } catch {}
+          if (localState.preferredQuality) {
+            try { ev.target.setPlaybackQuality?.(localState.preferredQuality); } catch {}
+          }
           if (isExtPresent()) sendRateToYtExt(store.speed);
           setTimeout(() => { pingYtExt(); if (isExtPresent()) sendRateToYtExt(store.speed); }, 600);
           const d = ev.target.getDuration?.() || parseDur(durStr);
@@ -1114,12 +1141,22 @@ html.sh-pen-hover .lc-video-ink-zone,.lc-video-ink-zone.locked-full,.lc-video-in
             } catch {}
           }, 500);
         },
+        onPlaybackQualityChange: (ev) => {
+          const q = ev?.data;
+          if (q && typeof q === "string" && q !== "auto") {
+            localState.preferredQuality = q;
+            saveLocalState();
+          }
+        },
         onStateChange: (ev) => {
           const btn = ov.querySelector("#lcPlayBtn");
           if (ev.data === YT.PlayerState.PLAYING) {
             player.isPlaying = true;
             if (btn) btn.textContent = "⏸";
             try { ev.target.setPlaybackRate(Math.min(2, store.speed || 1)); } catch {}
+            if (localState.preferredQuality) {
+              try { ev.target.setPlaybackQuality?.(localState.preferredQuality); } catch {}
+            }
             if (isExtPresent()) sendRateToYtExt(store.speed);
           } else if (ev.data === YT.PlayerState.PAUSED || ev.data === YT.PlayerState.ENDED) {
             player.isPlaying = false;
@@ -1183,8 +1220,8 @@ html.sh-pen-hover .lc-video-ink-zone,.lc-video-ink-zone.locked-full,.lc-video-in
 
   render();
   // Auto-resume the exact lecture video if the page was refreshed while watching!
-  if (store.activeVideo && store.activeVideo.videoId) {
-    const av = store.activeVideo;
+  if (localState.activeVideo && localState.activeVideo.videoId) {
+    const av = localState.activeVideo;
     setTimeout(() => { openPlayer(av.videoId, av.title || "Lecture", av.durStr || "", av.chapterId || ""); }, 60);
   }
 })();

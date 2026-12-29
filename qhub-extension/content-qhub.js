@@ -79,6 +79,13 @@
       chrome.runtime.sendMessage({ type: "STUDYRAYS_FETCH", url, method, headers, body, setSecCookie }, (res) => {
         window.postMessage({ type: "QHUB_EXT_STUDYRAYS_FETCH_RES", reqId, ...(res || { ok: false, error: "Extension unavailable" }) }, location.origin);
       });
+      return;
+    }
+    if (ev.data.type === "QHUB_EXT_FETCH_IMAGE") {
+      const { reqId, url } = ev.data;
+      chrome.runtime.sendMessage({ type: "FETCH_IMAGE_DATAURL", url }, (res) => {
+        window.postMessage({ type: "QHUB_EXT_FETCH_IMAGE_RES", reqId, ...(res || { ok: false, error: "Extension unavailable" }) }, location.origin);
+      });
     }
   });
 })();

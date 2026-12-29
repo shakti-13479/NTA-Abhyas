@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Q-Hub Companion",
   "short_name": "Q-Hub Ext",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Dedicated Q-Hub Credential Vault & Quick Launcher for Lemur Browser",
   "permissions": [
     "alarms",
@@ -35,7 +35,10 @@
         "http://localhost/*",
         "http://127.0.0.1/*",
         "https://*.vercel.app/*",
-        "https://*.up.railway.app/*"
+        "https://*.up.railway.app/*",
+        "https://*.trycloudflare.com/*",
+        "https://shakti.buzz/*",
+        "https://*.shakti.buzz/*"
       ],
       "js": ["content-qhub.js"],
       "all_frames": true,

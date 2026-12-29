@@ -503,6 +503,33 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
       return;
     }
 
+    if (msg.type === "FETCH_IMAGE_DATAURL") {
+      const imgUrl = String(msg.url || "").trim();
+      if (!/^https?:\/\//i.test(imgUrl)) {
+        sendResponse({ ok: false, error: "Invalid image URL" });
+        return;
+      }
+      try {
+        const r = await fetch(imgUrl);
+        if (!r.ok) {
+          sendResponse({ ok: false, error: `HTTP ${r.status}` });
+          return;
+        }
+        const mime = r.headers.get("content-type") || "image/png";
+        const buf = await r.arrayBuffer();
+        const bytes = new Uint8Array(buf);
+        let bin = "";
+        const chunk = 0x8000;
+        for (let i = 0; i < bytes.length; i += chunk) {
+          bin += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+        }
+        sendResponse({ ok: true, mimeType: mime, dataUrl: `data:${mime};base64,${btoa(bin)}` });
+      } catch (e) {
+        sendResponse({ ok: false, error: e?.message || "Image fetch failed" });
+      }
+      return;
+    }
+
     if (msg.type === "GENERATE_ECDH") {
       const jwk = await generateEcdhJwk();
       await saveStaged({ ntaEcdhKeyJwk: jwk });

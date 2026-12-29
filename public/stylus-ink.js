@@ -4941,7 +4941,8 @@
     renderAllZones();
   }
 
-  // Global clipboard image paste support (Ctrl+V any screenshot onto active canvas!)
+  // Global clipboard image paste support (Ctrl+V any screenshot or image URL onto active canvas!)
+  // Uses Q-Hub Companion extension for CORS-free image URL fetching when available.
   document.addEventListener("paste", (e) => {
     const t = e.target;
     if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
@@ -4952,6 +4953,26 @@
         const f = it.getAsFile();
         if (f) { e.preventDefault(); compressAndInsertImageFile(f); return; }
       }
+    }
+    const text = (e.clipboardData?.getData("text/plain") || "").trim();
+    if (/^https?:\/\/\S+\.(png|jpe?g|webp|gif|svg)(\?\S*)?$/i.test(text)) {
+      const extActive = document.documentElement.dataset.qhubExt === "1";
+      if (!extActive) return;
+      e.preventDefault();
+      const reqId = `img_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+      const onRes = (ev) => {
+        if (ev.origin !== location.origin || !ev.data || ev.data.type !== "QHUB_EXT_FETCH_IMAGE_RES" || ev.data.reqId !== reqId) return;
+        window.removeEventListener("message", onRes);
+        if (ev.data.ok && ev.data.dataUrl) {
+          fetch(ev.data.dataUrl).then(r => r.blob()).then(blob => {
+            const f = new File([blob], "pasted-image.png", { type: ev.data.mimeType || blob.type || "image/png" });
+            compressAndInsertImageFile(f);
+          }).catch(() => {});
+        }
+      };
+      window.addEventListener("message", onRes);
+      setTimeout(() => window.removeEventListener("message", onRes), 12000);
+      window.postMessage({ type: "QHUB_EXT_FETCH_IMAGE", reqId, url: text }, location.origin);
     }
   });
 
