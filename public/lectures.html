@@ -4,6 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Lecture Roadmap — Q-Hub</title>
+<link rel="preconnect" href="https://www.youtube.com">
+<link rel="preconnect" href="https://s.ytimg.com">
+<link rel="preconnect" href="https://i.ytimg.com">
+<link rel="preconnect" href="https://www.google.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;700;800&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/stylus-ink.css">
 <link rel="stylesheet" href="/stylus-color-picker.css">
@@ -104,7 +108,9 @@ html.sh-pen-hover .lc-video-ink-zone,.lc-video-ink-zone.locked-full,.lc-video-in
 .lc-side-tab{flex:1;border:0;border-bottom:2.5px solid transparent;background:transparent;color:rgba(245,235,215,.72);padding:8px 6px;font:800 9.5px "Space Mono",monospace;cursor:pointer;text-transform:uppercase;letter-spacing:.03em}
 .lc-side-tab.on{color:#e0b24a;border-bottom-color:#e0b24a;background:rgba(224,178,74,.1)}
 .lc-side-notes-frame{width:100%;height:100%;border:0;background:#f5ebd7;display:block}
-.lc-msg{position:absolute;inset:0;display:grid;place-items:center;background:rgba(0,0,0,.78);color:#e0b24a;font:700 11px "Space Mono",monospace;text-align:center;padding:18px;pointer-events:none}
+.lc-msg{position:absolute;inset:0;display:grid;place-items:center;background:#000 center/cover no-repeat;color:#e0b24a;font:700 11px "Space Mono",monospace;text-align:center;padding:18px;pointer-events:none;z-index:10;transition:opacity .2s}
+.lc-msg::before{content:"";position:absolute;inset:0;background:rgba(0,0,0,.48)}
+.lc-msg span{position:relative;z-index:1;padding:6px 12px;border-radius:999px;background:rgba(20,16,12,.82);border:1.5px solid rgba(224,178,74,.65)}
 /* Touch Lock Shield + Multi-Tap Seek Ripple */
 .lc-lock-shield{position:absolute;inset:0;z-index:12;background:transparent;touch-action:none}
 .lc-lock-pill{position:absolute;right:10px;bottom:10px;z-index:35;border:2px solid #e0b24a;background:rgba(24,20,15,.92);color:#e0b24a;padding:6px 11px;border-radius:999px;font:800 9.5px "Space Mono",monospace;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.65);user-select:none}
@@ -763,7 +769,7 @@ html.sh-pen-hover .lc-video-ink-zone,.lc-video-ink-zone.locked-full,.lc-video-in
           <div class="lc-video-wrap" id="lcVWrap">
             <div id="lcYtMount" style="width:100%;height:100%;display:flex;align-items:center;justify-content:center"></div>
             <div class="lc-video-ink-zone sh-ink-zone" id="lcVideoInkZone" data-sh-qkey="${tempInkId}::vid"></div>
-            <div class="lc-msg" id="lcVMsg">Loading YouTube player…</div>
+            <div class="lc-msg" id="lcVMsg" style="background-image:url('https://i.ytimg.com/vi/${encodeURIComponent(videoId)}/hqdefault.jpg')"><span>Starting lecture…</span></div>
           </div>
           <div class="lc-pctrl" id="lcPCtrl">
             <div class="lc-prow">
@@ -1012,8 +1018,16 @@ html.sh-pen-hover .lc-video-ink-zone,.lc-video-ink-zone.locked-full,.lc-video-in
         pBody.classList.remove("notes-wide");
       }
     });
-    // Default to "My Notes" tab whenever a lecture video opens!
-    ov.querySelector('[data-side-tab="canvas"]')?.click();
+    // Default to "My Notes" tab visually right away; defer iframe boot slightly so YouTube loads first!
+    ov.querySelectorAll("[data-side-tab]").forEach(x => x.classList.toggle("on", x.dataset.sideTab === "canvas"));
+    sideBd.style.display = "none";
+    canvasPane.style.display = "block";
+    pBody.classList.add("notes-wide");
+    setTimeout(() => {
+      if (document.body.contains(ov) && !canvasPane.querySelector("iframe") && canvasPane.style.display !== "none") {
+        ov.querySelector('[data-side-tab="canvas"]')?.click();
+      }
+    }, 180);
 
     const renderBms = () => {
       const box = ov.querySelector("#lcBmList");
@@ -1114,7 +1128,8 @@ html.sh-pen-hover .lc-video-ink-zone,.lc-video-ink-zone.locked-full,.lc-video-in
       },
       events: {
         onReady: (ev) => {
-          msg?.remove();
+          try { ev.target.playVideo?.(); } catch {}
+          setTimeout(() => { if (msg && msg.isConnected) msg.remove(); }, 1800);
           pingYtExt();
           try { ev.target.setPlaybackRate(Math.min(2, store.speed || 1)); } catch {}
           if (localState.preferredQuality) {
@@ -1168,6 +1183,7 @@ html.sh-pen-hover .lc-video-ink-zone,.lc-video-ink-zone.locked-full,.lc-video-in
           const btn = ov.querySelector("#lcPlayBtn");
           if (ev.data === YT.PlayerState.PLAYING) {
             player.isPlaying = true;
+            msg?.remove();
             if (btn) btn.textContent = "⏸";
             try { ev.target.setPlaybackRate(Math.min(2, store.speed || 1)); } catch {}
             if (localState.preferredQuality) {
@@ -1296,6 +1312,8 @@ html.sh-pen-hover .lc-video-ink-zone,.lc-video-ink-zone.locked-full,.lc-video-in
   }
 
   render();
+  // Preload YouTube IFrame API in background on idle so tapping any lecture opens instantly (0ms API wait!)
+  setTimeout(() => { try { loadYtApi(); } catch {} }, 400);
   // Auto-resume the exact lecture video if the page was refreshed while watching!
   if (localState.activeVideo && localState.activeVideo.videoId) {
     const av = localState.activeVideo;
