@@ -409,6 +409,7 @@
   }
 
   function scheduleFlush(key) {
+    if (String(key).startsWith("lec_temp_")) return;
     dirtyKeys.add(key);
     if (flushTimer) clearTimeout(flushTimer);
     flushTimer = setTimeout(() => { flushAllDirty(); }, 180);
@@ -416,9 +417,10 @@
 
   async function flushAllDirty() {
     if (!dirtyKeys.size) return;
-    const keys = [...dirtyKeys];
+    const keys = [...dirtyKeys].filter((k) => !String(k).startsWith("lec_temp_"));
     dirtyKeys.clear();
     if (flushTimer) { clearTimeout(flushTimer); flushTimer = null; }
+    if (!keys.length) return;
     const db = await openDb();
     if (!db) return;
     try {

@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Lecture Roadmap — Q-Hub</title>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;700;800&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/stylus-ink.css">
 <style>
 :root{--bg:#f5ebd7;--card:#fffaf0;--tan:#f4eddc;--ink:#1e1a17;--muted:#6b6254;--gold:#e0b24a;--shade:#dcc58f;--red:#b3261e;--green:#15803d;--blue:#1d4ed8;--purple:#7e22ce;--teal:#0f766e}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -76,6 +77,14 @@ button,input,select,textarea{font:inherit}
 @media(min-width:861px){.lc-video-wrap{flex:1;aspect-ratio:auto;min-height:220px}}
 .lc-video-wrap video{width:100%;height:100%;object-fit:contain;border:0;background:#000}
 .lc-video-wrap iframe{width:100%;height:100%;border:0;background:#000;display:block}
+/* Temporary transparent stylus-only annotation overlay on the lecture video */
+.lc-video-ink-zone{position:absolute!important;inset:0;z-index:15;margin:0!important;padding:0!important;border:0!important;background:transparent!important;pointer-events:none;overflow:hidden}
+.lc-video-ink-zone.ink-draw-on{pointer-events:auto!important;touch-action:none}
+html.sh-pen-hover .lc-video-ink-zone{pointer-events:auto!important}
+.lc-video-ink-zone > .sh-ink-canvas{pointer-events:none;z-index:1}
+.lc-video-ink-zone .sh-pad-launcher,.lc-video-ink-zone .sh-pad-collapsed{display:none!important}
+.lc-stage:fullscreen,.lc-stage:-webkit-full-screen{width:100vw!important;height:100vh!important;background:#000}
+.lc-stage:fullscreen .lc-video-wrap,.lc-stage:-webkit-full-screen .lc-video-wrap{flex:1!important;aspect-ratio:auto!important;min-height:0!important}
 .lc-side-tabs{display:flex;border-bottom:1.5px solid rgba(224,178,74,.45);background:#1b1713;flex:none}
 .lc-side-tab{flex:1;border:0;border-bottom:2.5px solid transparent;background:transparent;color:rgba(245,235,215,.72);padding:8px 6px;font:800 9.5px "Space Mono",monospace;cursor:pointer;text-transform:uppercase;letter-spacing:.03em}
 .lc-side-tab.on{color:#e0b24a;border-bottom-color:#e0b24a;background:rgba(224,178,74,.1)}
@@ -115,6 +124,8 @@ button,input,select,textarea{font:inherit}
 </head>
 <body>
 <div id="lcRoot" style="display:flex;flex-direction:column;flex:1;min-height:0"></div>
+<script src="/vendor/perfect-freehand.js"></script>
+<script src="/stylus-ink.js"></script>
 <script>
 (() => {
   "use strict";
@@ -613,8 +624,42 @@ button,input,select,textarea{font:inherit}
   }
 
   // ===== Fullscreen Zero-Buffer YouTube IFrame Player API =====
+  const INK_UI_SEL = ".sh-ink-bar, .sh-ink-fab, .sh-ink-popover, .sh-ink-lasso-bar, .sh-ink-replay-hud, #shInkConfirmModal";
+  let fsInkObserver = null;
+  function reparentInkUiTo(target) {
+    if (!target) return;
+    document.querySelectorAll(INK_UI_SEL).forEach(el => {
+      if (el.parentNode !== target) target.appendChild(el);
+    });
+  }
+  function onFullscreenInkChange() {
+    const fsEl = document.fullscreenElement || document.webkitFullscreenElement || null;
+    if (fsEl && player) {
+      reparentInkUiTo(fsEl);
+      if (!fsInkObserver) {
+        fsInkObserver = new MutationObserver(() => {
+          const curFs = document.fullscreenElement || document.webkitFullscreenElement || null;
+          if (curFs) reparentInkUiTo(curFs);
+        });
+        fsInkObserver.observe(document.body, { childList: true });
+      }
+    } else {
+      if (fsInkObserver) { fsInkObserver.disconnect(); fsInkObserver = null; }
+      reparentInkUiTo(document.body);
+    }
+  }
+  document.addEventListener("fullscreenchange", onFullscreenInkChange);
+  document.addEventListener("webkitfullscreenchange", onFullscreenInkChange);
+
   function closePlayer(clearActive = true) {
     if (player?.pollTimer) { clearInterval(player.pollTimer); player.pollTimer = 0; }
+    if (fsInkObserver) { fsInkObserver.disconnect(); fsInkObserver = null; }
+    reparentInkUiTo(document.body);
+    try { window.StylusInk?.stopReplay?.(); } catch {}
+    try { window.StylusInk?.unmount?.(); } catch {}
+    if (player?.tempInkId) {
+      try { window.StylusInk?.clearCardInk?.(player.tempInkId); } catch {}
+    }
     if (player?.yt) {
       try {
         const cur = player.yt.getCurrentTime?.() || 0;
@@ -644,6 +689,7 @@ button,input,select,textarea{font:inherit}
     saveStore();
     const saved = store.progress[videoId];
     const startAt = saved?.pos && saved.pct < 96 ? Math.floor(saved.pos) : 0;
+    const tempInkId = `lec_temp_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
     const ov = document.createElement("div");
     ov.id = "lcPlayerOv";
     ov.className = "lc-pov";
@@ -651,6 +697,7 @@ button,input,select,textarea{font:inherit}
       <header class="lc-phd">
         <b>${esc(title)}</b>
         ${chapterId ? `<button type="button" class="lc-btn ${store.done[chapterId] ? "gold" : ""}" id="lcPDone">${store.done[chapterId] ? "✓ Done" : "Mark Done"}</button>` : ""}
+        <button type="button" class="lc-btn" id="lcPInk" title="Lock video surface to stylus drawing mode (temporary ink, cleared on close)">✎ Ink</button>
         <button type="button" class="lc-btn" id="lcPLock" title="Lock touch controls (anti-palm/stylus)">🔒 Lock</button>
         <button type="button" class="lc-btn${ui.maximized ? " gold" : ""}" id="lcPMax" title="Maximize">${ui.maximized ? "🗗" : "⛶"}</button>
         <button type="button" class="lc-btn red" id="lcPClose">✕ Close</button>
@@ -659,6 +706,7 @@ button,input,select,textarea{font:inherit}
         <section class="lc-stage">
           <div class="lc-video-wrap" id="lcVWrap">
             <div id="lcYtMount" style="width:100%;height:100%;display:flex;align-items:center;justify-content:center"></div>
+            <div class="lc-video-ink-zone sh-ink-zone" id="lcVideoInkZone" data-sh-qkey="${tempInkId}::vid"></div>
             <div class="lc-msg" id="lcVMsg">Loading YouTube player…</div>
           </div>
           <div class="lc-pctrl" id="lcPCtrl">
@@ -698,7 +746,28 @@ button,input,select,textarea{font:inherit}
       </div>`;
     document.body.appendChild(ov);
 
-    player = { videoId, title, durStr, chapterId, yt: null, pollTimer: 0, loopA: null, loopB: null, locked: false, isPlaying: false };
+    player = { videoId, title, durStr, chapterId, tempInkId, inkDrawOn: false, yt: null, pollTimer: 0, loopA: null, loopB: null, locked: false, isPlaying: false };
+
+    // Mount temporary StylusInk annotation toolbar & invisible canvas overlay on the video frame
+    try {
+      window.StylusInk?.mount?.(tempInkId);
+    } catch (err) {
+      console.error("Lecture video StylusInk mount failed:", err);
+    }
+
+    const inkZone = ov.querySelector("#lcVideoInkZone");
+    const inkBtn = ov.querySelector("#lcPInk");
+    const setInkDrawMode = (on) => {
+      if (!player || !inkZone || !inkBtn) return;
+      player.inkDrawOn = Boolean(on);
+      inkZone.classList.toggle("ink-draw-on", player.inkDrawOn);
+      inkBtn.classList.toggle("gold", player.inkDrawOn);
+      inkBtn.textContent = player.inkDrawOn ? "✎ Ink ON" : "✎ Ink";
+      if (player.inkDrawOn) {
+        toast("Stylus draw ON (temporary — clears on close). Use bottom bar for video controls.");
+      }
+    };
+    inkBtn.onclick = () => setInkDrawMode(!player.inkDrawOn);
 
     // Wire switchable side tabs: 📌 Pins & Notes | 📓 My Notes (dedicated chapter canvas!)
     const pBody = ov.querySelector(".lc-pbody");
